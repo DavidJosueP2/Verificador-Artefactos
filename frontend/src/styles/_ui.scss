@@ -1,0 +1,140 @@
+
+@layer components {
+  .ui-button {
+    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4
+      font-ui text-sm font-semibold transition-colors ease-standard;
+    @apply bg-primary text-primary-foreground hover:bg-primary-hover;
+  }
+  .ui-button[data-size='sm'] { @apply h-8 px-3; }
+  .ui-button[data-size='lg'] { @apply h-11 px-6; }
+  .ui-button[data-size='icon'] { @apply size-10 p-0; }
+  .ui-button[data-variant='secondary'] { @apply bg-secondary text-secondary-foreground hover:bg-secondary-hover; }
+  .ui-button[data-variant='outline'] { @apply border border-border bg-transparent text-foreground hover:bg-accent; }
+  .ui-button[data-variant='ghost'] { @apply bg-transparent text-foreground hover:bg-accent; }
+  .ui-button[data-variant='destructive'] { @apply bg-destructive text-destructive-foreground hover:brightness-95; }
+  .ui-button[data-variant='link'] { @apply bg-transparent text-foreground underline-offset-4 hover:bg-transparent hover:underline; }
+  .ui-button:disabled, .ui-button[aria-disabled='true'] { @apply pointer-events-none opacity-50; }
+  .ui-button svg, .ui-button lucide-icon { @apply size-4 shrink-0; }
+  .ui-button-group { @apply inline-flex items-stretch; }
+  .ui-button-group:has(> [aria-pressed]) > .ui-button { @apply border border-border; }
+  .ui-button-group > :not(:first-child) { margin-inline-start: -1px; border-start-start-radius: 0; border-end-start-radius: 0; }
+  .ui-button-group > :not(:last-child) { border-start-end-radius: 0; border-end-end-radius: 0; }
+  .ui-button-group > :focus-visible { z-index: 1; }
+
+  .ui-card { @apply rounded-surface bg-card text-card-foreground; }
+  .ui-card-header, .ui-card-content, .ui-card-footer { @apply px-5 py-4 sm:px-6; }
+  .ui-card-header { @apply pb-0; }
+  .ui-card-footer { @apply flex flex-wrap items-center gap-2 pt-0; }
+  .ui-card-title { @apply font-heading text-lg font-semibold leading-snug; }
+  .ui-card-description, .ui-field-description { @apply text-sm text-muted-foreground; }
+  .ui-alert { @apply grid gap-2 rounded-surface border border-border bg-popover p-4 text-sm; }
+  .ui-alert[data-variant='destructive'] { @apply border-transparent bg-destructive-surface text-destructive; }
+  .ui-badge, .ui-marker { @apply inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold; }
+  .ui-badge { @apply bg-primary text-primary-foreground; }
+  .ui-badge[data-variant='secondary'], .ui-marker { @apply bg-secondary text-secondary-foreground; }
+  .ui-badge[data-variant='outline'] { @apply border border-border bg-transparent text-foreground; }
+  .ui-badge[data-variant='destructive'] { @apply bg-destructive-surface text-destructive; }
+  .ui-badge[data-variant='success'] { @apply bg-success-surface text-success; }
+  .ui-avatar { @apply relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-xs font-semibold text-accent-foreground; }
+  .ui-avatar img { @apply absolute inset-0 size-full object-cover; }
+  .ui-breadcrumb, .ui-navigation-menu, .ui-menubar { @apply flex flex-wrap items-center gap-2 text-sm; }
+  .ui-breadcrumb { @apply text-muted-foreground; }
+  .ui-breadcrumb a:hover { @apply text-foreground underline; }
+  .ui-breadcrumb [aria-current='page'] { @apply font-semibold text-foreground; }
+  .ui-aspect-ratio { aspect-ratio: var(--aspect-ratio, 16 / 9); @apply overflow-hidden rounded-surface; }
+  .ui-aspect-ratio > img, .ui-aspect-ratio > video { @apply size-full object-cover; }
+  .ui-empty { @apply grid justify-items-center gap-2 rounded-surface border border-dashed border-border p-8 text-center; }
+  .ui-item, .ui-attachment { @apply flex min-w-0 items-center gap-3 rounded-control border border-border px-3 py-2.5; }
+  .ui-item-body { @apply min-w-0 flex-1; }
+  .ui-kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1 font-mono text-xs; }
+  .ui-separator { @apply m-0 h-px w-full shrink-0 border-0 bg-border; }
+  .ui-separator[aria-orientation='vertical'] { @apply h-auto w-px self-stretch; }
+  .ui-scroll-area { @apply max-h-72 overflow-auto overscroll-contain; }
+  .ui-skeleton { @apply animate-pulse rounded-control bg-secondary motion-reduce:animate-none; }
+  .ui-spinner { @apply inline-block size-4 animate-spin rounded-full border-2 border-current border-e-transparent motion-reduce:animate-none; }
+  .ui-bubble { @apply w-fit max-w-prose whitespace-pre-wrap rounded-surface bg-secondary px-3.5 py-2.5 text-sm text-secondary-foreground; }
+  .ui-bubble[data-side='end'] { @apply ms-auto bg-primary text-primary-foreground; }
+  .ui-message { @apply grid min-w-0 gap-1 py-1; }
+  .ui-trace { @apply grid gap-3 text-sm; list-style: none; }
+  .ui-trace-line { @apply relative border-s border-border ps-4; }
+  .ui-trace-line::before { @apply absolute -start-1 top-1.5 size-2 rounded-full bg-primary; content: ''; }
+
+  .ui-field, .ui-questionnaire { @apply grid gap-2; }
+  .ui-label, .ui-field > label { @apply text-sm font-semibold; }
+  .ui-field-error { @apply text-sm text-destructive; }
+  .ui-input {
+    @apply block h-10 w-full min-w-0 rounded-control border border-transparent bg-input px-3
+      text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-50;
+  }
+  .ui-input[aria-invalid='true'], .ui-input.ng-invalid.ng-touched { @apply border-destructive; }
+  textarea.ui-input { @apply h-auto min-h-24 py-2; }
+  .ui-input-group { @apply flex items-center gap-2 rounded-control bg-input px-3; }
+  .ui-input-group .ui-input { @apply border-0 bg-transparent px-0; }
+  .ui-input-group:focus-within { @apply outline outline-2 outline-offset-2 outline-ring; }
+  .ui-input-group .ui-input:focus-visible { outline: none; }
+  .ui-radio, .ui-slider { accent-color: var(--primary); }
+  .ui-checkbox, .ui-radio { @apply size-4 shrink-0; }
+  .ui-checkbox { @apply relative appearance-none rounded border border-ring bg-transparent checked:bg-primary indeterminate:bg-primary disabled:opacity-50; }
+  .ui-checkbox:checked::after { content: ''; @apply absolute start-1 top-[1px] h-2.5 w-1.5 rotate-45 border-b-2 border-e-2 border-primary-foreground; }
+  .ui-checkbox:indeterminate::after { content: ''; @apply absolute inset-x-0.5 top-1/2 h-0.5 -translate-y-1/2 bg-primary-foreground; }
+  .ui-slider { @apply w-full; }
+  .ui-radio-group { @apply grid gap-2; }
+  .ui-control-label { @apply inline-flex items-center gap-2 text-sm; }
+  .ui-switch {
+    @apply relative m-0 h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-secondary
+      transition-colors checked:bg-primary disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .ui-switch::after {
+    @apply absolute start-0.5 top-0.5 size-5 rounded-full bg-foreground transition-transform;
+    content: '';
+  }
+  .ui-switch:checked::after { @apply translate-x-5 bg-primary-foreground rtl:-translate-x-5; }
+
+  .ui-accordion details, .ui-collapsible { @apply border-b border-border; }
+  .ui-accordion summary, .ui-collapsible summary { @apply flex cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold; }
+  .ui-accordion summary::-webkit-details-marker, .ui-collapsible summary::-webkit-details-marker { display: none; }
+  .ui-accordion summary::after, .ui-collapsible summary::after {
+    @apply me-1 size-2 shrink-0 rotate-45 border-b border-e border-current transition-transform;
+    content: '';
+  }
+  .ui-accordion details[open] > summary::after, .ui-collapsible[open] > summary::after { @apply -rotate-[135deg]; }
+  .ui-disclosure-body { @apply pb-4 text-sm text-muted-foreground; }
+  .ui-tabs-list { @apply inline-flex max-w-full flex-wrap gap-1 rounded-surface bg-secondary p-1 sm:rounded-full; }
+  .ui-tabs-list button { @apply rounded-full px-3 py-1.5 text-sm font-semibold text-muted-foreground disabled:opacity-50; }
+  .ui-tabs-list button[aria-selected='true'] { @apply bg-popover text-popover-foreground; }
+  .ui-tabs-panel { @apply mt-3; }
+
+  .ui-overlay-surface, .ui-menu {
+    @apply max-h-[min(26rem,70vh)] min-w-40 overflow-auto rounded-surface border border-border bg-popover
+      p-2 text-popover-foreground shadow-[0_12px_28px_-16px_rgba(20,25,17,0.45)];
+  }
+  .ui-menu-item { @apply flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-start text-sm hover:bg-accent focus:bg-accent disabled:opacity-50; }
+  .ui-menu-item:focus { outline-offset: -2px; }
+  .ui-command { @apply grid gap-2; }
+  .ui-tooltip {
+    @apply rounded-control bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground;
+  }
+  .ui-dialog-backdrop { background: rgb(11 16 10 / 0.5); }
+  .ui-dialog {
+    @apply relative block max-h-[90vh] w-full overflow-auto rounded-surface bg-popover p-5 text-popover-foreground sm:p-6;
+  }
+  .ui-dialog-heading { @apply pe-10 font-heading text-xl font-semibold; }
+  .ui-dialog-footer { @apply mt-5 flex flex-wrap justify-end gap-2; }
+  .ui-sheet .ui-dialog { @apply h-full max-h-none rounded-none; }
+  .ui-drawer .ui-dialog { @apply rounded-b-none; }
+  .ui-drawer-handle { @apply mx-auto mb-3 grid h-6 w-16 touch-none cursor-grab place-items-center rounded-full; }
+  .ui-drawer-handle span { @apply h-1 w-9 rounded-full bg-border; }
+  .ui-toast-viewport { @apply pointer-events-none fixed inset-x-4 bottom-4 z-[1100] grid gap-2 sm:start-auto sm:w-96; }
+  .ui-toast { @apply pointer-events-auto flex items-start gap-3 rounded-surface border border-border bg-popover p-3 text-sm text-popover-foreground; }
+
+  .ui-table-wrapper { @apply w-full overflow-x-auto; }
+  .ui-table { @apply w-full border-collapse text-start text-sm; }
+  .ui-table th, .ui-table td { @apply border-b border-border px-3 py-2.5 text-start align-middle; }
+  .ui-table th { @apply font-semibold; }
+  .ui-table tbody tr:hover { @apply bg-muted; }
+  .ui-table caption { @apply caption-bottom py-2 text-sm text-muted-foreground; }
+  .ui-pagination { @apply flex flex-wrap items-center gap-2; }
+  .ui-sidebar { @apply w-60 shrink-0 rounded-surface bg-sidebar p-3 text-sidebar-foreground; }
+  .ui-sidebar-content { @apply grid gap-1; }
+  .ui-sidebar-content [aria-current='page'] { @apply bg-sidebar-accent text-sidebar-accent-foreground; }
+}

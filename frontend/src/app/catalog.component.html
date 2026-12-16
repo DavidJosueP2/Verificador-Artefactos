@@ -1,0 +1,241 @@
+<div class="mx-auto max-w-5xl px-5 pb-16 pt-9 sm:px-8 sm:pt-12">
+  <nav aria-label="Ruta" class="ui-breadcrumb mb-4">
+    <a routerLink="/">Inicio</a><span aria-hidden="true">/</span><span aria-current="page">Componentes</span>
+  </nav>
+  <h1 class="font-serif text-4xl font-medium tracking-tight">Componentes</h1>
+  <p class="mb-6 mt-2 text-muted-foreground">Ejemplos interactivos de la interfaz.</p>
+
+  <ui-tabs label="Familias de componentes">
+    <ng-template uiTab="Básicos">
+      <div class="grid gap-5">
+        <section class="ui-card" aria-labelledby="basicos">
+          <header class="ui-card-header"><h2 id="basicos" class="ui-card-title">Botones y estados</h2></header>
+          <div class="ui-card-content grid gap-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" uiButton (click)="avisar('Revisión registrada.')">Registrar</button>
+              <button type="button" uiButton variant="secondary" (click)="avisar('Borrador guardado.')">Guardar</button>
+              <button type="button" uiButton variant="outline" matTooltip="Validar los datos disponibles" (click)="avisar('Datos comprobados.')">Comprobar</button>
+              <button type="button" uiButton variant="destructive" [uiDialogTrigger]="confirmar" dialogKind="alert-dialog" dialogLabel="Descartar el borrador">Descartar</button>
+              <span class="ui-button-group" role="group" aria-label="Vista">
+                <button type="button" [(pressed)]="examinar" uiToggle>Detalle</button>
+                <button type="button" uiButton variant="outline" (click)="avisar('Informe de ejemplo preparado.')">Informe</button>
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span uiBadge variant="success">Cumple</span>
+              <span uiBadge variant="destructive">Incumple</span>
+              <span uiBadge variant="secondary">Indeterminado</span>
+              <span class="ui-marker"><span class="size-2 rounded-full bg-current"></span>Muestra</span>
+              <kbd class="ui-kbd">Esc</kbd>
+              <span class="ui-spinner" role="status" aria-label="Cargando"></span>
+            </div>
+            <hr class="ui-separator">
+            <div class="ui-alert" role="status">
+              <strong>Evidencia pendiente</strong><span>Aún no se ha adjuntado la firma a este ejemplo.</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="grid gap-5 md:grid-cols-2">
+          <section class="ui-card" aria-labelledby="mensajes">
+            <div class="ui-card-header"><h2 id="mensajes" class="ui-card-title">Mensajes y adjuntos</h2></div>
+            <div class="ui-card-content grid gap-3">
+              <div class="ui-item"><ui-avatar label="Equipo de revisión"></ui-avatar><strong class="ui-item-body">Equipo de revisión</strong></div>
+              <ui-message-scroller label="Conversación de ejemplo">
+                <article class="ui-message"><p class="ui-bubble">La ficha de evidencia está disponible.</p></article>
+                <article class="ui-message"><p class="ui-bubble" data-side="end">Gracias, la revisaré.</p></article>
+              </ui-message-scroller>
+              <div class="ui-attachment">
+                <div class="ui-item-body"><strong>inventario.json</strong><p class="text-sm text-muted-foreground">Ejemplo de archivo adjunto</p></div>
+                <button type="button" uiButton size="sm" variant="outline" (click)="avisar('Adjunto de demostración.')">Ver</button>
+              </div>
+              <ui-social-feedback></ui-social-feedback>
+            </div>
+          </section>
+          <section class="ui-card" aria-labelledby="trazabilidad">
+            <div class="ui-card-header"><h2 id="trazabilidad" class="ui-card-title">Trazabilidad</h2></div>
+            <div class="ui-card-content grid gap-4">
+              <ol class="ui-trace">
+                <li class="ui-trace-line"><strong>Artefacto recibido</strong><p class="text-muted-foreground">Registro de demostración.</p></li>
+                <li class="ui-trace-line"><strong>En espera de evidencias</strong></li>
+              </ol>
+              <div class="ui-skeleton h-3 w-4/5" aria-hidden="true"></div>
+              <section class="ui-empty"><strong>Sin informes</strong><p class="text-sm text-muted-foreground">Los informes aparecerán al completar una revisión.</p></section>
+            </div>
+          </section>
+        </div>
+      </div>
+    </ng-template>
+
+    <ng-template uiTab="Formularios">
+      <div class="grid gap-5 md:grid-cols-2">
+        <section class="ui-card" aria-labelledby="campos">
+          <header class="ui-card-header"><h2 id="campos" class="ui-card-title">Campos y selección</h2></header>
+          <div class="ui-card-content grid gap-4">
+            <div class="ui-field"><label for="nombre-demo">Nombre del candidato</label><input uiInput id="nombre-demo" placeholder="incidencias.war"></div>
+            <div class="ui-field"><label for="ref-demo">Referencia</label><div class="ui-input-group"><span class="text-xs font-semibold">REF</span><input uiInput id="ref-demo" placeholder="2027-001"></div></div>
+            <div class="ui-field"><label for="nota-demo">Observaciones</label><textarea uiTextarea id="nota-demo" rows="2"></textarea></div>
+            <ui-select label="Formato" [options]="formatos" [(ngModel)]="format"></ui-select>
+            <ui-combobox label="Buscar formato" [options]="formatos" [(ngModel)]="selected"></ui-combobox>
+            <div class="ui-field"><label for="estado-demo">Estado</label><select id="estado-demo" uiNativeSelect><option>Pendiente</option><option>Completada</option></select></div>
+          </div>
+        </section>
+        <section class="ui-card" aria-labelledby="controles">
+          <header class="ui-card-header"><h2 id="controles" class="ui-card-title">Controles y fechas</h2></header>
+          <div class="ui-card-content grid gap-4">
+            <label class="ui-control-label"><input type="checkbox" class="ui-checkbox"> Comparar SHA-256</label>
+            <label class="ui-control-label"><input type="checkbox" uiSwitch> Revisar firma</label>
+            <fieldset class="ui-radio-group">
+              <legend class="ui-label mb-1">Origen</legend>
+              <label class="ui-control-label"><input type="radio" class="ui-radio" name="origen" checked> Manual</label>
+              <label class="ui-control-label"><input type="radio" class="ui-radio" name="origen"> Pipeline</label>
+            </fieldset>
+            <div class="ui-field"><label for="umbral-demo">Umbral</label><input class="ui-slider" id="umbral-demo" type="range" min="0" max="100" value="75"></div>
+            <div class="ui-field"><label for="otp-demo">Código de seis dígitos</label><input uiInput uiInputOtp id="otp-demo" type="text" pattern="[0-9]{6}" placeholder="000000"></div>
+            <ui-date-picker label="Fecha de revisión" [(ngModel)]="fecha"></ui-date-picker>
+            <ui-calendar [(value)]="fecha"></ui-calendar>
+          </div>
+        </section>
+        <section class="ui-card md:col-span-2" aria-labelledby="cuestionario">
+          <header class="ui-card-header"><h2 id="cuestionario" class="ui-card-title">Cuestionario</h2></header>
+          <div class="ui-card-content">
+            <ui-questionnaire (completed)="avisar('Ejemplo completado.')">
+              <ng-template uiQuestion="Nombre de la revisión" [validate]="validarTitulo">
+                <div class="ui-field"><label for="titulo-demo">Nombre</label><input uiInput id="titulo-demo" [(ngModel)]="titulo"></div>
+              </ng-template>
+              <ng-template uiQuestion="Observaciones adicionales" [optional]="true">
+                <div class="ui-field"><label for="otra-nota">Observaciones</label><textarea uiTextarea id="otra-nota"></textarea></div>
+              </ng-template>
+            </ui-questionnaire>
+          </div>
+        </section>
+      </div>
+    </ng-template>
+
+    <ng-template uiTab="Interacciones">
+      <div class="grid gap-5">
+        <section class="ui-card" aria-labelledby="superficies">
+          <header class="ui-card-header"><h2 id="superficies" class="ui-card-title">Diálogos y menús</h2></header>
+          <div class="ui-card-content grid gap-4">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" uiButton [uiDialogTrigger]="informacion" dialogLabel="Detalle de revisión">Abrir diálogo</button>
+              <button type="button" uiButton variant="outline" [uiDialogTrigger]="informacion" dialogKind="sheet" dialogLabel="Panel lateral">Panel lateral</button>
+              <button type="button" uiButton variant="outline" [uiDialogTrigger]="informacion" dialogKind="drawer" dialogLabel="Panel inferior">Panel inferior</button>
+              <button type="button" uiButton variant="outline" [uiPopover]="contexto" popoverLabel="Contexto de la revisión">Popover</button>
+              <button type="button" uiButton variant="ghost" [uiPopover]="contexto" popoverMode="hover" popoverLabel="Información rápida">Información rápida</button>
+              <button type="button" uiButton variant="secondary" [cdkMenuTriggerFor]="acciones">Menú de acciones</button>
+              <button type="button" uiButton variant="outline" [cdkContextMenuTriggerFor]="acciones" [cdkMenuTriggerFor]="acciones">Menú contextual</button>
+              <button type="button" uiButton variant="outline" [uiDialogTrigger]="comando" dialogLabel="Buscar una acción">Buscar acción</button>
+            </div>
+            <div cdkMenuBar class="ui-menubar" aria-label="Opciones de edición">
+              <button type="button" class="ui-button" data-size="sm" data-variant="ghost" cdkMenuItem [cdkMenuTriggerFor]="acciones">Archivo</button>
+              <button type="button" class="ui-button" data-size="sm" data-variant="ghost" cdkMenuItem [cdkMenuTriggerFor]="acciones">Revisión</button>
+            </div>
+            <div cdkListbox [cdkListboxMultiple]="true" role="listbox" aria-label="Controles activos" class="ui-button-group">
+              <button *ngFor="let control of ['Composición', 'Integridad', 'Procedencia']" cdkOption [cdkOption]="control"
+                type="button" class="ui-button aria-selected:bg-primary aria-selected:text-primary-foreground"
+                data-size="sm" data-variant="outline">{{ control }}</button>
+            </div>
+          </div>
+        </section>
+        <section class="ui-card" aria-labelledby="desplegables">
+          <header class="ui-card-header"><h2 id="desplegables" class="ui-card-title">Secciones desplegables</h2></header>
+          <div class="ui-card-content">
+            <div uiAccordion>
+              <details><summary>Composición</summary><p class="ui-disclosure-body">Inventario de componentes del candidato.</p></details>
+              <details><summary>Integridad</summary><p class="ui-disclosure-body">Comparación del contenido con una referencia confiable.</p></details>
+            </div>
+            <details class="ui-collapsible"><summary>Evidencias adicionales</summary><p class="ui-disclosure-body">Contenido opcional de la revisión.</p></details>
+          </div>
+        </section>
+        <section class="ui-card" aria-labelledby="paneles">
+          <header class="ui-card-header"><h2 id="paneles" class="ui-card-title">Paneles y navegación</h2></header>
+          <div class="ui-card-content grid gap-4">
+            <ui-sidebar>
+              <nav class="ui-navigation-menu flex-col items-stretch" aria-label="Enlaces del ejemplo">
+                <a routerLink="/" uiButton variant="ghost">Inicio</a>
+                <a routerLink="/componentes" uiButton variant="ghost" aria-current="page">Componentes</a>
+              </nav>
+            </ui-sidebar>
+            <ui-resizable label="Ancho del panel de entrada">
+              <div uiPanelStart class="p-3 text-sm">Entrada</div><div uiPanelEnd class="p-3 text-sm">Resultado</div>
+            </ui-resizable>
+          </div>
+        </section>
+      </div>
+    </ng-template>
+
+    <ng-template uiTab="Datos y medios">
+      <div class="grid gap-5">
+        <section class="ui-card" aria-labelledby="tabla">
+          <header class="ui-card-header"><h2 id="tabla" class="ui-card-title">Artefactos de muestra</h2></header>
+          <div class="ui-card-content">
+            <ui-data-table label="Artefactos de muestra" [columns]="columns" [rows]="rows" [pageSize]="2"></ui-data-table>
+          </div>
+        </section>
+        <div class="grid gap-5 md:grid-cols-2">
+          <section class="ui-card" aria-labelledby="grafico">
+            <header class="ui-card-header"><h2 id="grafico" class="ui-card-title">Controles por formato</h2></header>
+            <div class="ui-card-content">
+              <ui-chart label="Datos de muestra. WAR: tres, JAR: uno, EAR: dos." [config]="chart">
+                <p class="mt-2 text-sm text-muted-foreground">WAR 3, JAR 1, EAR 2.</p>
+              </ui-chart>
+              <ui-progress label="Avance de la muestra" [value]="67" class="mt-4 block"></ui-progress>
+            </div>
+          </section>
+          <section class="ui-card" aria-labelledby="carrusel">
+            <header class="ui-card-header"><h2 id="carrusel" class="ui-card-title">Evidencias</h2></header>
+            <div class="ui-card-content min-w-0">
+              <ui-carousel label="Tipos de evidencia">
+                <article *ngFor="let tipo of ['SBOM', 'Firma digital', 'Atestación']" class="ui-carousel-slide">
+                  <div class="ui-aspect-ratio grid place-items-center bg-accent p-4 font-heading font-semibold">{{ tipo }}</div>
+                </article>
+              </ui-carousel>
+            </div>
+          </section>
+        </div>
+        <ui-code-block label="Respuesta de ejemplo" [code]="example"></ui-code-block>
+        <p uiDirection="rtl" class="text-start text-sm text-muted-foreground">Ejemplo de alineación de derecha a izquierda</p>
+      </div>
+    </ng-template>
+  </ui-tabs>
+</div>
+
+<ng-template #acciones>
+  <div cdkMenu class="ui-menu">
+    <button type="button" cdkMenuItem class="ui-menu-item" (cdkMenuItemTriggered)="avisar('Informe abierto.')">Abrir informe</button>
+    <button type="button" cdkMenuItem class="ui-menu-item" (cdkMenuItemTriggered)="avisar('Referencia copiada en el ejemplo.')">Copiar referencia</button>
+    <button type="button" cdkMenuItem class="ui-menu-item" disabled>Publicar</button>
+  </div>
+</ng-template>
+
+<ng-template #contexto>
+  <p class="max-w-xs p-2 text-sm">Los controles técnicos se ejecutan sobre un candidato y sus evidencias.</p>
+</ng-template>
+
+<ng-template #informacion let-ref="dialogRef">
+  <ui-dialog-panel>
+    <h2 class="ui-dialog-heading">Detalle de revisión</h2>
+    <p class="mt-2 text-sm text-muted-foreground">Vista de demostración del componente.</p>
+    <footer class="ui-dialog-footer"><button type="button" uiButton (click)="ref.close()">Cerrar</button></footer>
+  </ui-dialog-panel>
+</ng-template>
+
+<ng-template #confirmar let-ref="dialogRef">
+  <ui-dialog-panel [closeButton]="false">
+    <h2 class="ui-dialog-heading">¿Descartar el borrador?</h2>
+    <p class="mt-2 text-sm text-muted-foreground">Esta acción solo modifica el ejemplo del catálogo.</p>
+    <footer class="ui-dialog-footer">
+      <button type="button" uiButton variant="outline" (click)="ref.close()">Cancelar</button>
+      <button type="button" uiButton variant="destructive" (click)="ref.close(); avisar('Borrador descartado.')">Descartar</button>
+    </footer>
+  </ui-dialog-panel>
+</ng-template>
+
+<ng-template #comando let-ref="dialogRef">
+  <ui-dialog-panel>
+    <h2 class="ui-dialog-heading mb-4">Buscar una acción</h2>
+    <ui-combobox label="Acción" [options]="[{value: 'informe', label: 'Abrir informe'}, {value: 'evidencia', label: 'Ver evidencia'}]"
+      (valueChange)="ref.close(); avisar('Acción seleccionada.')"></ui-combobox>
+  </ui-dialog-panel>
+</ng-template>

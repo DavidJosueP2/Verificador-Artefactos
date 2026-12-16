@@ -1,6 +1,16 @@
-<main class="inicio">
-  <h1>Verificador de artefactos</h1>
-  <p role="status">{{ mensajeConexion }}</p>
-</main>
+<header class="border-b border-border">
+  <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8" aria-label="Principal">
+    <a routerLink="/" class="inline-flex items-center gap-2 rounded font-heading text-sm font-semibold text-foreground">
+      <lucide-icon name="layers-3" class="size-4" aria-hidden="true"></lucide-icon>
+      Verificador
+    </a>
+    <div class="flex items-center gap-2 sm:gap-4">
+      <a routerLink="/componentes" routerLinkActive="text-foreground" ariaCurrentWhenActive="page"
+        class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Componentes</a>
+      <ui-theme-toggle></ui-theme-toggle>
+    </div>
+  </nav>
+</header>
 
-<router-outlet></router-outlet>
+<main><router-outlet></router-outlet></main>
+<ui-toaster></ui-toaster>

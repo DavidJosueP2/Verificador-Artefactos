@@ -1,0 +1,48 @@
+@use '@angular/material' as mat;
+
+@include mat.core();
+$primary: mat.define-palette(mat.$green-palette, 900);
+$accent: mat.define-palette(mat.$green-palette, 700);
+$theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
+@include mat.form-field-theme($theme);
+@include mat.input-theme($theme);
+@include mat.select-theme($theme);
+@include mat.option-theme($theme);
+@include mat.datepicker-theme($theme);
+@include mat.tooltip-theme($theme);
+
+.ui-material-field {
+  width: 100%;
+  --mdc-outlined-text-field-container-shape: var(--radius-control);
+  --mdc-outlined-text-field-outline-color: var(--border);
+  --mdc-outlined-text-field-hover-outline-color: var(--ring);
+  --mdc-outlined-text-field-focus-outline-color: var(--ring);
+  --mdc-outlined-text-field-label-text-color: var(--muted-foreground);
+  --mdc-outlined-text-field-hover-label-text-color: var(--foreground);
+  --mdc-outlined-text-field-focus-label-text-color: var(--foreground);
+  --mdc-outlined-text-field-input-text-color: var(--foreground);
+  --mat-select-enabled-trigger-text-color: var(--foreground);
+  --mat-select-enabled-arrow-color: var(--muted-foreground);
+}
+
+.ui-select-panel.mat-mdc-select-panel, .mat-datepicker-content:has(.ui-calendar-panel) {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  --mat-option-label-text-color: var(--popover-foreground);
+  --mat-option-selected-state-label-text-color: var(--foreground);
+  --mat-option-hover-state-layer-color: var(--accent);
+}
+
+.ui-calendar, .ui-calendar-panel {
+  --mat-datepicker-calendar-container-background-color: var(--popover);
+  --mat-datepicker-calendar-container-text-color: var(--popover-foreground);
+  --mat-datepicker-calendar-date-text-color: var(--popover-foreground);
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--primary);
+  --mat-datepicker-calendar-date-selected-state-text-color: var(--primary-foreground);
+  --mat-datepicker-calendar-date-hover-state-background-color: var(--accent);
+  --mat-datepicker-calendar-date-focus-state-background-color: var(--accent);
+  --mat-datepicker-calendar-date-today-outline-color: var(--ring);
+  --mat-datepicker-calendar-date-outline-color: transparent;
+  --mat-datepicker-calendar-header-text-color: var(--muted-foreground);
+  --mat-datepicker-calendar-navigation-button-icon-color: var(--foreground);
+}

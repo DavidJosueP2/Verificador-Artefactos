@@ -24,6 +24,8 @@ npm start
 
 Angular sirve la interfaz en `http://localhost:4200`. Su proxy local envía las llamadas a `/verificador-artefactos/api` al backend en el puerto 8080. La vista inicial consulta `GET /verificador-artefactos/api/salud` para comprobar la conexión.
 
+La ruta `/componentes` muestra ejemplos del [kit de interfaz](frontend/UI.md).
+
 ## Compilación
 
 Ejecuta `.\gradlew.bat bootWar` desde `backend/` para generar `backend/build/libs/verificador-artefactos.war`. El descriptor del WAR configura `/verificador-artefactos` como el contexto de WebLogic.
