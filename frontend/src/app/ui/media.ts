@@ -4,6 +4,30 @@ import { AfterViewInit, Component, ElementRef, EventEmitter, Input, NgZone, OnCh
 import type { Chart, ChartConfiguration } from 'chart.js';
 import EmblaCarousel, { EmblaCarouselType } from 'embla-carousel';
 
+type CodeLanguage = 'text' | 'json' | 'yaml' | 'bash' | 'sql';
+let codeHighlighter: Promise<typeof import('highlight.js/lib/core')['default']> | undefined;
+
+function loadCodeHighlighter() {
+  codeHighlighter ??= Promise.all([
+    import('highlight.js/lib/core'),
+    import('highlight.js/lib/languages/json'),
+    import('highlight.js/lib/languages/yaml'),
+    import('highlight.js/lib/languages/bash'),
+    import('highlight.js/lib/languages/sql'),
+  ]).then(([core, json, yaml, bash, sql]) => {
+    const highlighter = core.default.newInstance();
+    highlighter.registerLanguage('json', json.default);
+    highlighter.registerLanguage('yaml', yaml.default);
+    highlighter.registerLanguage('bash', bash.default);
+    highlighter.registerLanguage('sql', sql.default);
+    return highlighter;
+  }).catch((error) => {
+    codeHighlighter = undefined;
+    throw error;
+  });
+  return codeHighlighter;
+}
+
 @Component({
   selector: 'ui-avatar',
   standalone: true,
@@ -45,23 +69,42 @@ export class UiProgress {
 @Component({
   selector: 'ui-code-block',
   standalone: true,
+  imports: [CommonModule],
   template: `
     <figure class="overflow-hidden rounded-surface border border-border bg-card">
       <figcaption class="flex items-center justify-between gap-3 px-3 py-2 text-sm font-semibold">
         <span>{{ label }}</span>
         <button type="button" class="ui-button" data-size="sm" data-variant="outline" (click)="copy()">Copiar</button>
       </figcaption>
-      <pre class="ui-scroll-area bg-popover p-3 font-mono text-sm"><code>{{ code }}</code></pre>
+      <pre class="ui-scroll-area bg-popover p-3 font-mono text-sm"><code *ngIf="highlighted !== null; else plain" class="ui-code" [innerHTML]="highlighted"></code><ng-template #plain><code>{{ code }}</code></ng-template></pre>
       <p class="sr-only" role="status">{{ feedback }}</p>
     </figure>
   `,
 })
-export class UiCodeBlock {
+export class UiCodeBlock implements OnChanges, OnDestroy {
   @Input() label = 'Código';
   @Input() code = '';
+  @Input() language: CodeLanguage = 'text';
   protected feedback = '';
+  protected highlighted: string | null = null;
+  private revision = 0;
 
   constructor(private readonly clipboard: Clipboard) {}
+
+  ngOnChanges(): void {
+    const revision = ++this.revision;
+    this.highlighted = null;
+    if (this.language === 'text' || !this.code) return;
+    const { code, language } = this;
+    void loadCodeHighlighter().then((highlighter) => {
+      if (this.revision === revision) this.highlighted = highlighter.highlight(code, { language }).value;
+    }).catch(() => {
+      // The escaped plain-text view remains available.
+    });
+  }
+
+  ngOnDestroy(): void { this.revision++; }
+
   protected copy(): void {
     this.feedback = this.clipboard.copy(this.code) ? 'Copiado al portapapeles.' : 'No se pudo copiar.';
   }
@@ -134,10 +177,21 @@ export class UiChart implements AfterViewInit, OnChanges, OnDestroy {
   private chart?: Chart;
   private renderId = 0;
   private ready = false;
+  private themeObserver?: MutationObserver;
 
-  ngAfterViewInit(): void { this.ready = true; void this.render(); }
+  ngAfterViewInit(): void {
+    this.ready = true;
+    const root = this.canvas.nativeElement.ownerDocument.documentElement;
+    this.themeObserver = new MutationObserver(() => { void this.render(); });
+    this.themeObserver.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+    void this.render();
+  }
   ngOnChanges(): void { if (this.ready) void this.render(); }
-  ngOnDestroy(): void { this.ready = false; this.chart?.destroy(); }
+  ngOnDestroy(): void {
+    this.ready = false;
+    this.themeObserver?.disconnect();
+    this.chart?.destroy();
+  }
 
   private async render(): Promise<void> {
     const id = ++this.renderId;
@@ -145,10 +199,40 @@ export class UiChart implements AfterViewInit, OnChanges, OnDestroy {
       const { default: ChartJs } = await import('chart.js/auto');
       if (!this.ready || id !== this.renderId || !this.config) return;
       if (this.failed) this.failed = false;
+      const canvas = this.canvas.nativeElement;
+      const style = getComputedStyle(canvas);
+      const swatch = canvas.ownerDocument.createElement('canvas');
+      swatch.width = swatch.height = 1;
+      const context = swatch.getContext('2d', { willReadFrequently: true });
+      const color = (name: string) => {
+        const value = style.getPropertyValue(`--${name}`).trim();
+        if (!context || !value) return value;
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = value;
+        context.fillRect(0, 0, 1, 1);
+        const [red, green, blue, alpha] = Array.from(context.getImageData(0, 0, 1, 1).data);
+        return `rgba(${red}, ${green}, ${blue}, ${alpha / 255})`;
+      };
+      const palette = [1, 2, 3, 4, 5].map((index) => color(`chart-${index}`));
+      const segmented = ['pie', 'doughnut', 'polarArea'].includes(this.config.type);
       this.chart?.destroy();
-      this.chart = new ChartJs(this.canvas.nativeElement, {
+      this.chart = new ChartJs(canvas, {
         ...this.config,
-        options: { responsive: true, maintainAspectRatio: false, ...this.config.options },
+        data: {
+          ...this.config.data,
+          datasets: this.config.data.datasets.map((dataset, index) => {
+            const themed = { ...dataset };
+            themed.borderColor ??= palette[index % palette.length];
+            themed.backgroundColor ??= segmented
+              ? dataset.data.map((_, point) => palette[point % palette.length])
+              : palette[index % palette.length];
+            return themed;
+          }),
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          color: color('muted-foreground'), borderColor: color('border'), ...this.config.options,
+        },
       });
     } catch {
       if (this.ready && id === this.renderId) this.failed = true;

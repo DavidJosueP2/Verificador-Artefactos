@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, Directive, ElementRef, EventEmitter, forwardRef, Input, Output } from '@angular/core';
-import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { MAT_DATE_LOCALE, MatNativeDateModule } from '@angular/material/core';
-import { MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
+import { Component, DestroyRef, Directive, ElementRef, EventEmitter, forwardRef, Input, Output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ControlValueAccessor, FormControl, FormGroup, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
+import { DateAdapter, MAT_DATE_LOCALE, MatNativeDateModule } from '@angular/material/core';
+import { DateRange, MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSliderModule } from '@angular/material/slider';
 import { UiDatepickerIntl } from './datepicker-intl';
 
 const dateProviders = [
@@ -248,13 +250,30 @@ export class UiInputOtp implements ControlValueAccessor {
   imports: [MatDatepickerModule, MatNativeDateModule],
   providers: dateProviders,
   host: { class: 'ui-calendar block w-full max-w-xs rounded-surface border border-border bg-popover p-2' },
-  template: `<mat-calendar [selected]="value" [minDate]="min" [maxDate]="max" (selectedChange)="valueChange.emit($event)"></mat-calendar>`,
+  template: `<mat-calendar [selected]="range ? selection : value" [minDate]="min" [maxDate]="max" (selectedChange)="select($event)"></mat-calendar>`,
 })
 export class UiCalendar {
   @Input() value: Date | null = null;
+  @Input() range = false;
+  @Input() selection: DateRange<Date> | null = null;
   @Input() min: Date | null = null;
   @Input() max: Date | null = null;
   @Output() readonly valueChange = new EventEmitter<Date | null>();
+  @Output() readonly selectionChange = new EventEmitter<DateRange<Date>>();
+
+  constructor(private readonly dates: DateAdapter<Date>) {}
+
+  protected select(day: Date | null): void {
+    if (!this.range) {
+      this.valueChange.emit(day);
+      return;
+    }
+    if (!day) return;
+    const start = this.selection?.start;
+    this.selection = !start || this.selection?.end ? new DateRange(day, null)
+      : this.dates.compareDate(day, start) < 0 ? new DateRange(day, start) : new DateRange(start, day);
+    this.selectionChange.emit(this.selection);
+  }
 }
 
 @Component({
@@ -291,6 +310,112 @@ export class UiDatePicker implements ControlValueAccessor {
     this.onChange(date);
     this.onTouched();
   }
+}
+
+export interface UiDateInterval { start: Date | null; end: Date | null; }
+
+@Component({
+  selector: 'ui-date-range-picker',
+  standalone: true,
+  imports: [MatDatepickerModule, MatNativeDateModule, MatFormFieldModule, ReactiveFormsModule],
+  providers: [...dateProviders, { provide: NG_VALUE_ACCESSOR, multi: true, useExisting: forwardRef(() => UiDateRangePicker) }],
+  template: `
+    <mat-form-field appearance="outline" class="ui-material-field">
+      <mat-label>{{ label }}</mat-label>
+      <mat-date-range-input [formGroup]="dates" [rangePicker]="picker" [min]="min" [max]="max">
+        <input matStartDate formControlName="start" readonly aria-label="Fecha inicial" (blur)="onTouched()">
+        <input matEndDate formControlName="end" readonly aria-label="Fecha final" (blur)="onTouched()">
+      </mat-date-range-input>
+      <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-date-range-picker #picker panelClass="ui-calendar-panel" (closed)="onTouched()"></mat-date-range-picker>
+    </mat-form-field>
+  `,
+})
+export class UiDateRangePicker implements ControlValueAccessor {
+  @Input() label = 'Rango de fechas';
+  @Input() min: Date | null = null;
+  @Input() max: Date | null = null;
+  @Output() readonly valueChange = new EventEmitter<UiDateInterval>();
+  protected readonly dates = new FormGroup({
+    start: new FormControl<Date | null>(null),
+    end: new FormControl<Date | null>(null),
+  });
+  protected onTouched = () => {};
+  private onChange = (_interval: UiDateInterval) => {};
+
+  constructor(destroy: DestroyRef) {
+    this.dates.valueChanges.pipe(takeUntilDestroyed(destroy)).subscribe(() => {
+      const interval = this.dates.getRawValue();
+      this.onChange(interval);
+      this.valueChange.emit(interval);
+    });
+  }
+
+  writeValue(interval: UiDateInterval | null): void {
+    this.dates.setValue(interval ?? { start: null, end: null }, { emitEvent: false });
+  }
+  registerOnChange(change: (interval: UiDateInterval) => void): void { this.onChange = change; }
+  registerOnTouched(touched: () => void): void { this.onTouched = touched; }
+  setDisabledState(disabled: boolean): void {
+    if (disabled) this.dates.disable({ emitEvent: false });
+    else this.dates.enable({ emitEvent: false });
+  }
+}
+
+export type UiSliderValue = number | readonly [number, number];
+
+@Component({
+  selector: 'ui-slider',
+  standalone: true,
+  imports: [CommonModule, MatSliderModule],
+  providers: [{ provide: NG_VALUE_ACCESSOR, multi: true, useExisting: forwardRef(() => UiSlider) }],
+  template: `
+    <label class="ui-label block">{{ label }}</label>
+    <mat-slider *ngIf="range; else single" class="ui-range-slider" [min]="min" [max]="max" [step]="step"
+      [discrete]="discrete" [showTickMarks]="ticks" [disabled]="disabled">
+      <input matSliderStartThumb [attr.aria-label]="label + ', mínimo'" [value]="start"
+        (valueChange)="update([$event, end])" (blur)="onTouched()">
+      <input matSliderEndThumb [attr.aria-label]="label + ', máximo'" [value]="end"
+        (valueChange)="update([start, $event])" (blur)="onTouched()">
+    </mat-slider>
+    <ng-template #single>
+      <mat-slider class="ui-range-slider" [min]="min" [max]="max" [step]="step"
+        [discrete]="discrete" [showTickMarks]="ticks" [disabled]="disabled">
+        <input matSliderThumb [attr.aria-label]="label" [value]="start" (valueChange)="update($event)" (blur)="onTouched()">
+      </mat-slider>
+    </ng-template>
+  `,
+})
+export class UiSlider implements ControlValueAccessor {
+  @Input({ required: true }) label!: string;
+  @Input() min = 0;
+  @Input() max = 100;
+  @Input() step = 1;
+  @Input() discrete = false;
+  @Input() ticks = false;
+  @Input() range = false;
+  @Input() disabled = false;
+  @Input() value: UiSliderValue | null = null;
+  @Output() readonly valueChange = new EventEmitter<UiSliderValue>();
+  protected onTouched = () => {};
+  private onChange = (_value: UiSliderValue) => {};
+
+  protected get start(): number { return this.clamp(typeof this.value === 'number' ? this.value : this.value?.[0] ?? this.min); }
+  protected get end(): number {
+    return Math.max(this.start, this.clamp(typeof this.value === 'number' ? this.max : this.value?.[1] ?? this.max));
+  }
+  writeValue(value: UiSliderValue | null): void { this.value = value; }
+  registerOnChange(change: (value: UiSliderValue) => void): void { this.onChange = change; }
+  registerOnTouched(touched: () => void): void { this.onTouched = touched; }
+  setDisabledState(disabled: boolean): void { this.disabled = disabled; }
+
+  protected update(value: UiSliderValue): void {
+    this.value = value;
+    this.onChange(value);
+    this.valueChange.emit(value);
+  }
+
+  private clamp(value: number): number { return Math.max(this.min, Math.min(this.max, value)); }
 }
 
 @Component({

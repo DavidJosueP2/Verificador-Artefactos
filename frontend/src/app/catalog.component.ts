@@ -6,6 +6,8 @@ import type { ChartConfiguration } from 'chart.js';
 import { UiModule } from './ui/ui.module';
 import { UiToastService } from './ui/toast';
 import { UiColumn } from './ui/collections';
+import { UiCommandGroup, UiNavigationGroup, UiNavigationLink } from './ui/actions';
+import { UiDateInterval, UiSliderValue } from './ui/forms';
 
 @Component({
   selector: 'app-catalog',
@@ -32,10 +34,29 @@ export class CatalogComponent {
   ];
   protected readonly chart: ChartConfiguration<'bar'> = {
     type: 'bar',
-    data: { labels: ['WAR', 'JAR', 'EAR'], datasets: [{ label: 'Controles', data: [3, 1, 2], backgroundColor: '#72946f', borderRadius: 6 }] },
+    data: { labels: ['WAR', 'JAR', 'EAR'], datasets: [{ label: 'Controles', data: [3, 1, 2], borderRadius: 6 }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } },
   };
   protected readonly example = JSON.stringify({ estado: 'disponible', controles: 3 }, null, 2);
+  protected readonly comandos: UiCommandGroup[] = [
+    { label: 'Revisión', items: [
+      { value: 'informe', label: 'Abrir informe', keywords: ['reporte'], shortcut: 'I' },
+      { value: 'evidencia', label: 'Ver evidencia', keywords: ['archivo'] },
+    ] },
+    { label: 'Configuración', items: [{ value: 'publicar', label: 'Publicar', disabled: true }] },
+  ];
+  protected readonly navegacion: (UiNavigationLink | UiNavigationGroup)[] = [
+    { label: 'Inicio', route: '/' },
+    { label: 'Explorar', links: [
+      { label: 'Inicio', route: '/', description: 'Estado de la aplicación' },
+      { label: 'Componentes', route: '/componentes', description: 'Catálogo de la interfaz' },
+    ] },
+  ];
+  protected readonly vistas = [{ value: 'resumen', label: 'Resumen' }, { value: 'detalle', label: 'Detalle' }];
+  protected vista: readonly string[] = ['resumen'];
+  protected rangoFechas: UiDateInterval | null = null;
+  protected umbral: UiSliderValue = 75;
+  protected intervalo: UiSliderValue = [25, 75];
   protected format = '';
   protected selected = '';
   protected fecha: Date | null = null;
@@ -46,4 +67,13 @@ export class CatalogComponent {
   constructor(private readonly toast: UiToastService) {}
 
   avisar(title: string): void { this.toast.show({ title, variant: 'success' }); }
+
+  avisarProceso(): void {
+    const tarea = new Promise<void>((resolve) => setTimeout(resolve, 650));
+    void this.toast.promise(tarea, {
+      loading: 'Preparando la muestra…',
+      success: 'Muestra preparada.',
+      error: 'No se pudo preparar la muestra.',
+    });
+  }
 }

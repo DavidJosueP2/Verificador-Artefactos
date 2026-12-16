@@ -26,6 +26,7 @@
     "@angular/router": "16.2.12",
     "chart.js": "4.5.1",
     "embla-carousel": "8.6.0",
+    "highlight.js": "11.11.1",
     "lucide-angular": "0.468.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",

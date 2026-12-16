@@ -5,6 +5,9 @@
       Verificador
     </a>
     <div class="flex items-center gap-2 sm:gap-4">
+      <a routerLink="/revisiones/nueva" routerLinkActive="text-foreground" ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+        class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Revisión manual</a>
       <a routerLink="/componentes" routerLinkActive="text-foreground" ariaCurrentWhenActive="page"
         class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Componentes</a>
       <ui-theme-toggle></ui-theme-toggle>
@@ -13,4 +16,4 @@
 </header>
 
 <main><router-outlet></router-outlet></main>
-<ui-toaster></ui-toaster>
+<ui-sonner position="bottom-end"></ui-sonner>

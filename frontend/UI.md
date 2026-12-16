@@ -2,39 +2,98 @@
 
 Los componentes viven en `src/app/ui/`. Importa las piezas standalone que necesites o `UiModule` para acceder al conjunto y a las directivas de Angular CDK. El catálogo interactivo está en `/componentes` y se carga al abrir esa ruta.
 
-## Estilos y tipografía
+## Cambiar los colores
 
-Tailwind CSS 3 resuelve las clases semánticas a partir de `src/styles/_theme.scss`. Usa `bg-background`, `text-foreground`, `bg-card`, `text-muted-foreground`, `border-border` y `rounded-surface` en vez de fijar colores por pantalla. El tema oscuro usa la clase `.dark` en el documento e inicializa la preferencia guardada o la del sistema.
+Edita los valores de [`src/styles/_theme.scss`](src/styles/_theme.scss). Los bloques `:root` y `.dark` tienen las mismas variables de color. La paleta de partida es neutra. Las clases `bg-primary`, `text-primary-foreground`, `border-border` y `bg-primary/50` leen estas variables. Los estados de interacción, los overlays y los gráficos también las usan. [Convención de temas de shadcn/ui](https://ui.shadcn.com/docs/theming)
 
-Plus Jakarta Sans y Fraunces se sirven localmente con sus licencias OFL. Usa `font-sans` en el cuerpo, `font-serif` para encabezados editoriales y `font-heading` en títulos de interfaz. La pila de títulos contempla Axiforma si está instalada y vuelve a Plus Jakarta Sans en los demás casos. `font-ui` usa la fuente del sistema en Apple y Plus Jakarta Sans como alternativa. El repositorio distribuye solo las dos familias OFL.
+Para cambiar el color principal, reemplaza estas dos variables en cada bloque del archivo.
 
-## Componentes y patrones
+```css
+:root {
+  --primary: #1d4ed8;
+  --primary-foreground: #fff;
+}
 
-| Familia | Componentes y clases |
-| --- | --- |
-| Primitivas | `uiButton`, `uiBadge`, `uiAvatar`, `.ui-alert`, `.ui-card`, `.ui-aspect-ratio`, `.ui-button-group`, `.ui-breadcrumb`, `.ui-empty`, `.ui-item`, `.ui-kbd`, `.ui-marker`, `.ui-separator`, `.ui-skeleton`, `.ui-spinner`, `uiDirection` y utilidades tipográficas. |
-| Formularios | `uiInput`, `uiTextarea`, `uiNativeSelect`, `uiSwitch`, `.ui-checkbox`, `.ui-radio-group`, `.ui-slider`, `.ui-field`, `.ui-input-group`, `uiInputOtp`, `ui-select`, `ui-combobox`, `ui-date-picker`, `ui-calendar`, `uiToggle` y `ui-questionnaire` con pasos proyectados. Los controles de entrada personalizados admiten Angular Forms. |
-| Navegación | `ui-tabs` con plantillas `uiTab`, `uiAccordion`, `.ui-collapsible`, `ui-sidebar`, `ui-pagination`, menús y submenús con `cdkMenu`, `cdkMenuTriggerFor`, `cdkContextMenuTriggerFor`, `cdkMenuBar` y grupos con `cdkListbox`. |
-| Superficies | `uiDialogTrigger` y `ui-dialog-panel` para diálogo, confirmación, panel lateral y drawer. `uiPopover` permite activar por clic o por puntero. `matTooltip` da ayuda breve. Combina diálogo y combobox para un buscador de acciones. `UiToastService` publica notificaciones en `ui-toaster`. |
-| Datos y medios | `.ui-table`, `ui-data-table`, `ui-progress`, `ui-chart`, `ui-carousel`, `ui-resizable`, `ui-code-block`, `.ui-scroll-area`, `.ui-attachment`, `.ui-bubble`, `.ui-message`, `ui-message-scroller`, `.ui-trace` y `ui-social-feedback`. |
-
-Mantén el HTML propio de cada control. Por ejemplo, usa un `button` para una acción, un `a` para navegar y un `label` asociado para cada campo. Las clases visuales de tablas, tarjetas y mensajes preservan esa semántica. Los componentes iterables exponen entradas y eventos de Angular para que cada pantalla gestione sus datos.
-
-Ejemplo de una confirmación con salida explícita
-
-```html
-<button uiButton type="button" [uiDialogTrigger]="confirmacion"
-  dialogKind="alert-dialog" dialogLabel="Descartar borrador">Descartar</button>
-
-<ng-template #confirmacion let-dialogRef="dialogRef">
-  <ui-dialog-panel [closeButton]="false">
-    <h2 class="ui-dialog-heading">¿Descartar el borrador?</h2>
-    <div class="ui-dialog-footer">
-      <button uiButton type="button" variant="outline" (click)="dialogRef.close()">Cancelar</button>
-      <button uiButton type="button" variant="destructive" (click)="dialogRef.close(true)">Descartar</button>
-    </div>
-  </ui-dialog-panel>
-</ng-template>
+.dark {
+  --primary: #93c5fd;
+  --primary-foreground: #172554;
+}
 ```
 
-Este kit adapta los patrones de FORIS y shadcn a las APIs de Angular 16. Los componentes se componen con directivas y plantillas de Angular. Algunos patrones tienen una API más acotada, como la tabla con ordenación y paginación local, el bloque de código con copia de texto y el selector de una fecha.
+Cambia `--background` con `--foreground` para el fondo general, `--card` con `--card-foreground` para las tarjetas, `--ring` para el foco y `--chart-1` a `--chart-5` para los gráficos. El selector de tema guarda la preferencia en el navegador. Plus Jakarta Sans y Fraunces se sirven localmente con sus licencias OFL. Las formas, los radios y la tipografía son independientes de la paleta.
+
+## Cobertura del catálogo oficial
+
+Esta tabla coteja las 66 entradas de [All Components](https://ui.shadcn.com/docs/components#all-components) y añade [Sonner](https://ui.shadcn.com/docs/components/radix/sonner), que tiene una ficha propia en Radix. Cada entrada corresponde a una implementación o composición en Angular 16. La tabla describe el contrato disponible en este proyecto, con APIs de Angular, CDK, Material o HTML nativo. Los ejemplos adicionales de cada ficha, la colección AI Elements y los bloques del registro tienen un alcance diferente.
+
+| Componente | Implementación en Angular | Ejemplo en el catálogo |
+| --- | --- | --- |
+| Accordion | `uiAccordion` con elementos `details` | Interacciones |
+| Alert | `.ui-alert` con `role` según la prioridad | Básicos |
+| Alert Dialog | `uiDialogTrigger` con `dialogKind="alert-dialog"` | Básicos |
+| Aspect Ratio | `.ui-aspect-ratio` y `--aspect-ratio` | Datos y medios |
+| Attachment | `.ui-attachment` con contenido y acciones | Básicos |
+| Avatar | `ui-avatar` con imagen y respaldo de iniciales | Básicos |
+| Badge | `uiBadge` con variantes semánticas | Básicos |
+| Breadcrumb | `.ui-breadcrumb` con `aria-current` | Cabecera del catálogo |
+| Bubble | `.ui-bubble` con `data-side="end"` opcional | Básicos |
+| Button | `uiButton` en botones o enlaces | Básicos |
+| Button Group | `.ui-button-group` para controles conectados | Básicos |
+| Calendar | `ui-calendar` con selección individual o intervalo | Formularios |
+| Card | `.ui-card` y sus secciones | Básicos |
+| Carousel | `ui-carousel` con diapositivas `.ui-carousel-slide` | Datos y medios |
+| Chart | `ui-chart` con Chart.js, variables del tema y descripción accesible | Datos y medios |
+| Checkbox | `input[type="checkbox"].ui-checkbox` | Formularios |
+| Code Block | `ui-code-block` con copia y resaltado para JSON, YAML, Bash y SQL | Datos y medios |
+| Collapsible | `details.ui-collapsible` con `summary` | Interacciones |
+| Combobox | `ui-combobox` con búsqueda, teclado y Angular Forms | Formularios |
+| Command | `ui-command` con secciones, búsqueda, selección por teclado y texto de atajos | Interacciones |
+| Context Menu | `cdkContextMenuTriggerFor` y `.ui-menu` | Interacciones |
+| Data Table | `ui-data-table` con filtro, ordenación, paginación y selección opcional | Datos y medios |
+| Date Picker | `ui-date-picker` y `ui-date-range-picker` | Formularios |
+| Dialog | `uiDialogTrigger` y `ui-dialog-panel` | Interacciones |
+| Direction | `uiDirection` para `ltr`, `rtl` o `auto` | Datos y medios |
+| Drawer | `uiDialogTrigger` con `dialogKind="drawer"` | Interacciones |
+| Dropdown Menu | `cdkMenuTriggerFor`, `cdkMenuItem` y `.ui-menu` | Interacciones |
+| Empty | `.ui-empty` | Básicos |
+| Field | `.ui-field`, `.ui-field-description` y `.ui-field-error` con etiquetas asociadas | Formularios |
+| Hover Card | `uiHoverCard` con activación por puntero o foco y retardo configurable | Interacciones |
+| Input | `uiInput` sobre `input` nativo | Formularios |
+| Input Group | `.ui-input-group` con adornos y acciones | Formularios |
+| Input OTP | `uiInputOtp` con pegado de dígitos y Angular Forms | Formularios |
+| Item | `.ui-item` y `.ui-item-body` | Básicos |
+| Kbd | `kbd.ui-kbd` | Básicos |
+| Label | `label.ui-label` u otra etiqueta asociada dentro de `.ui-field` | Formularios |
+| Marker | `.ui-marker` | Básicos |
+| Menubar | `cdkMenuBar` con `.ui-menubar` | Interacciones |
+| Message | `.ui-message` y `.ui-bubble` | Básicos |
+| Message Scroller | `ui-message-scroller` con desplazamiento al final | Básicos |
+| Native Select | `select[uiNativeSelect]` | Formularios |
+| Navigation Menu | `ui-navigation-menu` con enlaces del router y grupos desplegables | Interacciones |
+| Pagination | `ui-pagination` con números, elipsis y anterior/siguiente | Datos y medios |
+| Popover | `uiPopover` con overlay, Escape y restitución del foco | Interacciones |
+| Progress | `ui-progress` determinado o indeterminado | Datos y medios |
+| Questionnaire | `ui-questionnaire` con plantillas `uiQuestion` | Formularios |
+| Radio Group | `fieldset.ui-radio-group` e inputs `.ui-radio` del mismo nombre | Formularios |
+| Resizable | `ui-resizable` con arrastre y teclado | Interacciones |
+| Scroll Area | `.ui-scroll-area` con desplazamiento nativo | Básicos, mensajes |
+| Select | `ui-select` integrado con Angular Forms | Formularios |
+| Separator | `.ui-separator` con orientación horizontal o vertical | Básicos |
+| Sheet | `uiDialogTrigger` con `dialogKind="sheet"` | Interacciones |
+| Sidebar | `ui-sidebar` con estado `open` | Interacciones |
+| Skeleton | `.ui-skeleton` con respeto a movimiento reducido | Básicos |
+| Slider | `ui-slider` de valor único o intervalo con dos controles | Formularios |
+| Spinner | `.ui-spinner` con etiqueta accesible cuando anuncia un estado | Básicos |
+| Switch | `input[type="checkbox"][uiSwitch]` | Formularios |
+| Table | `.ui-table` y `.ui-table-wrapper` sobre HTML semántico | Datos y medios |
+| Tabs | `ui-tabs` con plantillas `uiTab` | Todas las secciones |
+| Textarea | `textarea[uiTextarea]` | Formularios |
+| Toast | `UiToastService.show()` con acción y cierre | Básicos |
+| Toggle | `uiToggle` y `[(pressed)]` | Básicos |
+| Toggle Group | `ui-toggle-group` de selección simple o múltiple, con teclado | Interacciones |
+| Tooltip | `matTooltip` con colores del tema | Básicos |
+| Trace | `.ui-trace` con `.ui-trace-line` | Básicos |
+| Typography | `.ui-typography` y utilidades de familia tipográfica | Datos y medios |
+| Sonner | `ui-sonner` y `UiToastService.promise()` con carga, éxito y error | Interacciones |
+
+Mantén el HTML propio de cada control. Usa botones para las acciones, enlaces para navegar y etiquetas asociadas para los campos. Los componentes exponen entradas y eventos de Angular para que cada pantalla gestione sus datos.

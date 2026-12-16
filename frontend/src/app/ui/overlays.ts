@@ -109,52 +109,87 @@ export class UiDialogPanel {
 }
 
 @Directive({
-  selector: 'button[uiPopover]',
+  selector: 'button[uiPopover], button[uiHoverCard], a[uiHoverCard]',
   standalone: true,
   exportAs: 'uiPopover',
   host: {
-    'aria-haspopup': 'dialog',
+    '[attr.aria-haspopup]': 'isLink ? null : "dialog"',
     '[attr.aria-expanded]': 'isOpen',
     '[attr.aria-controls]': 'isOpen ? id : null',
     '(click)': 'toggle()',
     '(pointerenter)': 'enter()',
     '(pointerleave)': 'leave()',
-    '(keydown.escape)': 'close(true)',
+    '(focusin)': 'focusIn()',
+    '(focusout)': 'focusOut($event)',
+    '(keydown.escape)': 'escape($event)',
   },
 })
 export class UiPopover implements OnDestroy {
-  @Input({ required: true }) uiPopover!: TemplateRef<unknown>;
+  @Input() uiPopover?: TemplateRef<unknown>;
+  @Input() uiHoverCard?: TemplateRef<unknown>;
   @Input({ required: true }) popoverLabel!: string;
   @Input() popoverMode: 'click' | 'hover' = 'click';
+  @Input() openDelay = 160;
+  @Input() closeDelay = 220;
+  @Input() placement: 'top' | 'bottom' = 'bottom';
   readonly id = `ui-popover-${++nextPopoverId}`;
   private ref?: OverlayRef;
   private popupEvents?: Subscription;
   private openTimeout?: ReturnType<typeof setTimeout>;
   private closeTimeout?: ReturnType<typeof setTimeout>;
+  private recoveringFocus = false;
+  private viaFocus = false;
 
-  constructor(private readonly overlay: Overlay, private readonly trigger: ElementRef<HTMLButtonElement>,
+  constructor(private readonly overlay: Overlay, private readonly trigger: ElementRef<HTMLElement>,
     private readonly view: ViewContainerRef) {}
 
   get isOpen(): boolean { return !!this.ref; }
+  protected get isLink(): boolean { return this.trigger.nativeElement.tagName === 'A'; }
+  private get hover(): boolean { return !!this.uiHoverCard || this.popoverMode === 'hover'; }
 
   toggle(): void {
+    if (this.isLink) return;
+    this.viaFocus = false;
     if (this.ref) this.close(true);
     else this.open(true);
   }
 
   enter(): void {
-    if (this.popoverMode !== 'hover') return;
+    if (!this.hover) return;
     clearTimeout(this.closeTimeout);
-    this.openTimeout = setTimeout(() => this.open(false), 160);
+    clearTimeout(this.openTimeout);
+    this.openTimeout = setTimeout(() => this.open(false), this.openDelay);
   }
 
   leave(): void {
     clearTimeout(this.openTimeout);
-    if (this.popoverMode !== 'hover') return;
+    if (!this.hover) return;
     clearTimeout(this.closeTimeout);
     this.closeTimeout = setTimeout(() => {
-      if (!this.ref?.overlayElement.contains(this.trigger.nativeElement.ownerDocument.activeElement)) this.close();
-    }, 220);
+      const active = this.trigger.nativeElement.ownerDocument.activeElement;
+      if (!this.ref?.overlayElement.contains(active) && !(this.viaFocus && this.trigger.nativeElement.contains(active))) this.close();
+    }, this.closeDelay);
+  }
+
+  protected focusIn(): void {
+    if (!this.hover || this.recoveringFocus) return;
+    this.viaFocus = true;
+    this.enter();
+  }
+
+  protected focusOut(event: FocusEvent): void {
+    const target = event.relatedTarget as Node | null;
+    if (this.ref?.overlayElement.contains(target) || this.trigger.nativeElement.contains(target)) return;
+    this.viaFocus = false;
+    if (this.hover) this.leave();
+    else this.close();
+  }
+
+  protected escape(event: KeyboardEvent): void {
+    if (!this.ref) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.close(true);
   }
 
   close(restoreFocus = false): void {
@@ -164,29 +199,35 @@ export class UiPopover implements OnDestroy {
     this.ref = undefined;
     this.popupEvents?.unsubscribe();
     ref?.dispose();
-    if (ref && restoreFocus) this.trigger.nativeElement.focus();
+    if (ref && restoreFocus) {
+      this.recoveringFocus = true;
+      this.trigger.nativeElement.focus();
+      this.recoveringFocus = false;
+    }
   }
 
   ngOnDestroy(): void { this.close(); }
 
   private open(focus: boolean): void {
-    if (this.ref || !this.uiPopover || this.trigger.nativeElement.disabled) return;
+    const template = this.uiHoverCard ?? this.uiPopover;
+    if (this.ref || !template || this.trigger.nativeElement.matches(':disabled, [aria-disabled="true"]')) return;
     const positions: ConnectedPosition[] = [
       { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 },
       { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 },
     ];
     const ref = this.overlay.create({
-      positionStrategy: this.overlay.position().flexibleConnectedTo(this.trigger).withPositions(positions)
+      positionStrategy: this.overlay.position().flexibleConnectedTo(this.trigger)
+        .withPositions(this.placement === 'top' ? positions.reverse() : positions)
         .withViewportMargin(12).withPush(true),
       scrollStrategy: this.overlay.scrollStrategies.reposition(),
       panelClass: 'ui-overlay-surface',
       maxWidth: 'calc(100vw - 1.5rem)',
     });
     this.ref = ref;
-    ref.attach(new TemplatePortal(this.uiPopover, this.view));
+    ref.attach(new TemplatePortal(template, this.view));
     const pane = ref.overlayElement;
     pane.id = this.id;
-    pane.setAttribute('role', 'dialog');
+    pane.setAttribute('role', this.isLink ? 'region' : 'dialog');
     pane.setAttribute('aria-label', this.popoverLabel);
     pane.tabIndex = -1;
 
@@ -201,7 +242,12 @@ export class UiPopover implements OnDestroy {
         this.close(true);
       }
     }));
-    if (this.popoverMode === 'hover') {
+    const onFocusOut = (event: FocusEvent) => {
+      if (!pane.contains(event.relatedTarget as Node | null)) this.focusOut(event);
+    };
+    pane.addEventListener('focusout', onFocusOut);
+    this.popupEvents.add(() => pane.removeEventListener('focusout', onFocusOut));
+    if (this.hover) {
       const cancelClose = () => clearTimeout(this.closeTimeout);
       const onLeave = () => this.leave();
       pane.addEventListener('pointerenter', cancelClose);

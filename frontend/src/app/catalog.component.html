@@ -90,9 +90,11 @@
               <label class="ui-control-label"><input type="radio" class="ui-radio" name="origen" checked> Manual</label>
               <label class="ui-control-label"><input type="radio" class="ui-radio" name="origen"> Pipeline</label>
             </fieldset>
-            <div class="ui-field"><label for="umbral-demo">Umbral</label><input class="ui-slider" id="umbral-demo" type="range" min="0" max="100" value="75"></div>
+            <ui-slider label="Umbral" [(ngModel)]="umbral"></ui-slider>
+            <ui-slider label="Intervalo de verificación" [range]="true" [(ngModel)]="intervalo"></ui-slider>
             <div class="ui-field"><label for="otp-demo">Código de seis dígitos</label><input uiInput uiInputOtp id="otp-demo" type="text" pattern="[0-9]{6}" placeholder="000000"></div>
             <ui-date-picker label="Fecha de revisión" [(ngModel)]="fecha"></ui-date-picker>
+            <ui-date-range-picker label="Período de revisión" [(ngModel)]="rangoFechas"></ui-date-range-picker>
             <ui-calendar [(value)]="fecha"></ui-calendar>
           </div>
         </section>
@@ -122,10 +124,11 @@
               <button type="button" uiButton variant="outline" [uiDialogTrigger]="informacion" dialogKind="sheet" dialogLabel="Panel lateral">Panel lateral</button>
               <button type="button" uiButton variant="outline" [uiDialogTrigger]="informacion" dialogKind="drawer" dialogLabel="Panel inferior">Panel inferior</button>
               <button type="button" uiButton variant="outline" [uiPopover]="contexto" popoverLabel="Contexto de la revisión">Popover</button>
-              <button type="button" uiButton variant="ghost" [uiPopover]="contexto" popoverMode="hover" popoverLabel="Información rápida">Información rápida</button>
+              <a routerLink="/" uiButton variant="ghost" [uiHoverCard]="contexto" popoverLabel="Información rápida">Información rápida</a>
               <button type="button" uiButton variant="secondary" [cdkMenuTriggerFor]="acciones">Menú de acciones</button>
               <button type="button" uiButton variant="outline" [cdkContextMenuTriggerFor]="acciones" [cdkMenuTriggerFor]="acciones">Menú contextual</button>
               <button type="button" uiButton variant="outline" [uiDialogTrigger]="comando" dialogLabel="Buscar una acción">Buscar acción</button>
+              <button type="button" uiButton variant="outline" (click)="avisarProceso()">Probar notificación asíncrona</button>
             </div>
             <div cdkMenuBar class="ui-menubar" aria-label="Opciones de edición">
               <button type="button" class="ui-button" data-size="sm" data-variant="ghost" cdkMenuItem [cdkMenuTriggerFor]="acciones">Archivo</button>
@@ -136,6 +139,7 @@
                 type="button" class="ui-button aria-selected:bg-primary aria-selected:text-primary-foreground"
                 data-size="sm" data-variant="outline">{{ control }}</button>
             </div>
+            <ui-toggle-group label="Vista del informe" [options]="vistas" [(value)]="vista" [connected]="true"></ui-toggle-group>
           </div>
         </section>
         <section class="ui-card" aria-labelledby="desplegables">
@@ -151,6 +155,7 @@
         <section class="ui-card" aria-labelledby="paneles">
           <header class="ui-card-header"><h2 id="paneles" class="ui-card-title">Paneles y navegación</h2></header>
           <div class="ui-card-content grid gap-4">
+            <ui-navigation-menu label="Menú del ejemplo" [items]="navegacion"></ui-navigation-menu>
             <ui-sidebar>
               <nav class="ui-navigation-menu flex-col items-stretch" aria-label="Enlaces del ejemplo">
                 <a routerLink="/" uiButton variant="ghost">Inicio</a>
@@ -170,7 +175,8 @@
         <section class="ui-card" aria-labelledby="tabla">
           <header class="ui-card-header"><h2 id="tabla" class="ui-card-title">Artefactos de muestra</h2></header>
           <div class="ui-card-content">
-            <ui-data-table label="Artefactos de muestra" [columns]="columns" [rows]="rows" [pageSize]="2"></ui-data-table>
+            <ui-data-table label="Artefactos de muestra" [columns]="columns" [rows]="rows" [pageSize]="2"
+              [filterable]="true" [selectable]="true"></ui-data-table>
           </div>
         </section>
         <div class="grid gap-5 md:grid-cols-2">
@@ -194,7 +200,13 @@
             </div>
           </section>
         </div>
-        <ui-code-block label="Respuesta de ejemplo" [code]="example"></ui-code-block>
+        <ui-code-block label="Respuesta de ejemplo" language="json" [code]="example"></ui-code-block>
+        <section class="ui-card ui-typography p-5">
+          <h2>Tipografía</h2>
+          <p>El informe puede combinar texto, listas y referencias como <code>SHA-256</code>.</p>
+          <blockquote>La revisión usa evidencias del artefacto candidato.</blockquote>
+          <ul><li>Composición</li><li>Integridad</li><li>Procedencia</li></ul>
+        </section>
         <p uiDirection="rtl" class="text-start text-sm text-muted-foreground">Ejemplo de alineación de derecha a izquierda</p>
       </div>
     </ng-template>
@@ -235,7 +247,7 @@
 <ng-template #comando let-ref="dialogRef">
   <ui-dialog-panel>
     <h2 class="ui-dialog-heading mb-4">Buscar una acción</h2>
-    <ui-combobox label="Acción" [options]="[{value: 'informe', label: 'Abrir informe'}, {value: 'evidencia', label: 'Ver evidencia'}]"
-      (valueChange)="ref.close(); avisar('Acción seleccionada.')"></ui-combobox>
+    <ui-command label="Acción" [groups]="comandos"
+      (commandSelected)="ref.close(); avisar($event.label + '.')"></ui-command>
   </ui-dialog-panel>
 </ng-template>

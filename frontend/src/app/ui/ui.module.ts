@@ -5,9 +5,10 @@ import { CdkMenuModule } from '@angular/cdk/menu';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { NgModule } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { UiCommand, UiNavigationMenu, UiToggleGroup } from './actions';
 import { UiDataTable, UiPagination } from './collections';
 import { UiAccordion, UiDirection, UiTab, UiTabs, UiThemeToggle } from './disclosure';
-import { UiCalendar, UiCombobox, UiDatePicker, UiInputOtp, UiSelect, UiToggle } from './forms';
+import { UiCalendar, UiCombobox, UiDatePicker, UiDateRangePicker, UiInputOtp, UiSelect, UiSlider, UiToggle } from './forms';
 import { UiQuestion, UiQuestionnaire, UiResizable, UiSidebar } from './layout';
 import { UiAvatar, UiCarousel, UiChart, UiCodeBlock, UiMessageScroller, UiProgress, UiSocialFeedback } from './media';
 import { UiDialogPanel, UiDialogTrigger, UiPopover } from './overlays';
@@ -16,8 +17,9 @@ import { UiToaster } from './toast';
 
 const components = [
   ClipboardModule, DialogModule, CdkListboxModule, CdkMenuModule, OverlayModule, MatTooltipModule,
+  UiCommand, UiNavigationMenu, UiToggleGroup,
   UiDataTable, UiPagination, UiAccordion, UiDirection, UiTab, UiTabs, UiThemeToggle,
-  UiCalendar, UiCombobox, UiDatePicker, UiInputOtp, UiSelect, UiToggle, UiQuestion, UiQuestionnaire,
+  UiCalendar, UiCombobox, UiDatePicker, UiDateRangePicker, UiInputOtp, UiSelect, UiSlider, UiToggle, UiQuestion, UiQuestionnaire,
   UiResizable, UiSidebar, UiAvatar, UiCarousel, UiChart, UiCodeBlock, UiMessageScroller, UiProgress,
   UiSocialFeedback, UiDialogPanel, UiDialogTrigger, UiPopover, UiBadge, UiButton, UiInput, UiSwitch, UiToaster,
 ];

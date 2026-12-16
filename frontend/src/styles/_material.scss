@@ -1,8 +1,8 @@
 @use '@angular/material' as mat;
 
 @include mat.core();
-$primary: mat.define-palette(mat.$green-palette, 900);
-$accent: mat.define-palette(mat.$green-palette, 700);
+$primary: mat.define-palette(mat.$gray-palette, 900);
+$accent: mat.define-palette(mat.$gray-palette, 700);
 $theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
 @include mat.form-field-theme($theme);
 @include mat.input-theme($theme);
@@ -10,19 +10,38 @@ $theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
 @include mat.option-theme($theme);
 @include mat.datepicker-theme($theme);
 @include mat.tooltip-theme($theme);
+@include mat.slider-theme($theme);
 
 .ui-material-field {
   width: 100%;
   --mdc-outlined-text-field-container-shape: var(--radius-control);
-  --mdc-outlined-text-field-outline-color: var(--border);
+  --mdc-outlined-text-field-outline-color: var(--input);
   --mdc-outlined-text-field-hover-outline-color: var(--ring);
   --mdc-outlined-text-field-focus-outline-color: var(--ring);
   --mdc-outlined-text-field-label-text-color: var(--muted-foreground);
   --mdc-outlined-text-field-hover-label-text-color: var(--foreground);
   --mdc-outlined-text-field-focus-label-text-color: var(--foreground);
   --mdc-outlined-text-field-input-text-color: var(--foreground);
+  --mdc-outlined-text-field-caret-color: var(--primary);
+  --mdc-outlined-text-field-error-outline-color: var(--destructive);
+  --mdc-outlined-text-field-error-focus-outline-color: var(--destructive);
+  --mdc-outlined-text-field-error-label-text-color: var(--destructive);
   --mat-select-enabled-trigger-text-color: var(--foreground);
   --mat-select-enabled-arrow-color: var(--muted-foreground);
+  --mat-select-focused-arrow-color: var(--ring);
+  --mat-datepicker-toggle-icon-color: var(--muted-foreground);
+  --mat-datepicker-toggle-active-state-icon-color: var(--primary);
+  --mat-datepicker-range-input-separator-color: var(--muted-foreground);
+
+  .mdc-notched-outline__notch { border-inline: 0; }
+  .mdc-notched-outline__leading {
+    border-start-start-radius: var(--radius-control);
+    border-end-start-radius: var(--radius-control);
+  }
+  .mdc-notched-outline__trailing {
+    border-start-end-radius: var(--radius-control);
+    border-end-end-radius: var(--radius-control);
+  }
 }
 
 .ui-select-panel.mat-mdc-select-panel, .mat-datepicker-content:has(.ui-calendar-panel) {
@@ -30,7 +49,12 @@ $theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
   color: var(--popover-foreground);
   --mat-option-label-text-color: var(--popover-foreground);
   --mat-option-selected-state-label-text-color: var(--foreground);
+  --mat-option-selected-state-layer-color: var(--accent);
   --mat-option-hover-state-layer-color: var(--accent);
+  --mat-option-focus-state-layer-color: var(--accent);
+  --mat-pseudo-checkbox-full-selected-icon-color: var(--primary);
+  --mat-pseudo-checkbox-full-selected-checkmark-color: var(--primary-foreground);
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--primary);
 }
 
 .ui-calendar, .ui-calendar-panel {
@@ -42,7 +66,27 @@ $theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
   --mat-datepicker-calendar-date-hover-state-background-color: var(--accent);
   --mat-datepicker-calendar-date-focus-state-background-color: var(--accent);
   --mat-datepicker-calendar-date-today-outline-color: var(--ring);
+  --mat-datepicker-calendar-date-in-range-state-background-color: var(--accent);
+  --mat-datepicker-calendar-date-preview-state-outline-color: var(--ring);
   --mat-datepicker-calendar-date-outline-color: transparent;
   --mat-datepicker-calendar-header-text-color: var(--muted-foreground);
   --mat-datepicker-calendar-navigation-button-icon-color: var(--foreground);
+}
+
+.ui-range-slider {
+  --mdc-slider-handle-color: var(--primary);
+  --mdc-slider-focus-handle-color: var(--primary);
+  --mdc-slider-hover-handle-color: var(--primary-hover);
+  --mdc-slider-active-track-color: var(--primary);
+  --mdc-slider-inactive-track-color: var(--input);
+  --mdc-slider-label-container-color: var(--primary);
+  --mdc-slider-label-label-text-color: var(--primary-foreground);
+  --mat-mdc-slider-ripple-color: var(--ring);
+  --mat-mdc-slider-hover-ripple-color: var(--accent);
+  --mat-mdc-slider-focus-ripple-color: var(--accent);
+}
+
+.mat-mdc-tooltip {
+  --mdc-plain-tooltip-container-color: var(--primary);
+  --mdc-plain-tooltip-supporting-text-color: var(--primary-foreground);
 }
