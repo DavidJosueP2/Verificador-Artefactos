@@ -1,5 +1,6 @@
 package ec.edu.uta.verificador.revision;
 
+import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
 import java.net.URI;
 import java.util.Collections;
 import java.util.Map;
@@ -24,10 +25,12 @@ class RevisionController {
 
     private final RevisionService revisiones;
     private final MultipartProperties multipart;
+    private final GithubRemoto cuentas;
 
-    RevisionController(RevisionService revisiones, MultipartProperties multipart) {
+    RevisionController(RevisionService revisiones, MultipartProperties multipart, GithubRemoto cuentas) {
         this.revisiones = revisiones;
         this.multipart = multipart;
+        this.cuentas = cuentas;
     }
 
     @GetMapping("/configuracion")
@@ -37,6 +40,7 @@ class RevisionController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<Revision> iniciar(@RequestParam("archivo") MultipartFile archivo) {
+        exigirModoLocal();
         Revision revision = revisiones.iniciar(archivo);
         URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequestUri()
             .pathSegment(revision.getId().toString()).build().toUri();
@@ -45,6 +49,12 @@ class RevisionController {
 
     @GetMapping("/{id}")
     ResponseEntity<Revision> consultar(@PathVariable UUID id) {
+        exigirModoLocal();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(revisiones.consultar(id));
+    }
+
+    private void exigirModoLocal() {
+        if (cuentas.habilitado()) throw new RevisionException(org.springframework.http.HttpStatus.GONE,
+            "Usa Verificaciones para que el expediente quede asociado a tu cuenta.");
     }
 }

@@ -1,0 +1,135 @@
+package ec.edu.uta.verificador.verificacion.infraestructura;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
+import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
+import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.UUID;
+
+@Component
+class DiscoEvidencias implements ArchivosRevision {
+    static final String PROCEDENCIA = "procedencia.json";
+    static final String ARCHIVO_FIRMA = "firma.sigstore.json";
+    static final String SBOM = "sbom.cdx.json";
+    static final String POLITICA = "evaluacion-opa.json";
+    static final String ARCHIVO_INVENTARIO = "inventario.json";
+    static final String PERFIL = "perfil.json";
+    static final String REGLAS = "verificacion.rego";
+    private static final String CONTEXTO = "configuracion-ci.json";
+    private static final long LIMITE_EVIDENCIA = 2L * 1024 * 1024;
+    private static final long LIMITE_ARTEFACTO = 150L * 1024 * 1024;
+
+    private final Path raiz;
+    private final ObjectMapper json;
+
+    DiscoEvidencias(@Value("${verificador.evidencias.directorio}") String directorio, ObjectMapper json) {
+        raiz = Paths.get(directorio).toAbsolutePath().normalize();
+        this.json = json;
+    }
+
+    @Override
+    public long recibir(Entrega entrega, InputStream archivo, InputStream procedencia, InputStream firma,
+                        ContextoConfianza confianza) throws IOException {
+        Files.createDirectories(raiz);
+        Files.createDirectory(carpeta(entrega.id));
+        try {
+            long bytes = copiar(archivo, producto(entrega), LIMITE_ARTEFACTO);
+            if (procedencia != null) copiar(procedencia, evidencia(entrega.id, PROCEDENCIA), LIMITE_EVIDENCIA);
+            if (firma != null) copiar(firma, evidencia(entrega.id, ARCHIVO_FIRMA), LIMITE_EVIDENCIA);
+            if (confianza != null) json.writeValue(evidencia(entrega.id, CONTEXTO).toFile(), confianza);
+            return bytes;
+        } catch (IOException | RuntimeException error) {
+            try {
+                descartar(entrega);
+            } catch (IOException limpieza) {
+                error.addSuppressed(limpieza);
+            }
+            throw error;
+        }
+    }
+
+    @Override
+    public void descartar(Entrega entrega) throws IOException {
+        Files.deleteIfExists(producto(entrega));
+        Files.deleteIfExists(evidencia(entrega.id, PROCEDENCIA));
+        Files.deleteIfExists(evidencia(entrega.id, ARCHIVO_FIRMA));
+        Files.deleteIfExists(evidencia(entrega.id, CONTEXTO));
+        Files.deleteIfExists(carpeta(entrega.id));
+    }
+
+    ContextoConfianza contexto(UUID id) throws IOException {
+        Path ruta = evidencia(id, CONTEXTO);
+        return Files.isRegularFile(ruta) ? json.readValue(ruta.toFile(), ContextoConfianza.class) : null;
+    }
+
+    @Override
+    public Path evidencia(UUID id, String archivo) {
+        return carpeta(id).resolve(archivo);
+    }
+
+    Path carpeta(UUID id) {
+        return raiz.resolve(id.toString());
+    }
+
+    Path producto(Entrega entrega) {
+        return carpeta(entrega.id).resolve("producto." + entrega.tipo.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    static String sha256(Path archivo) throws IOException {
+        try (InputStream entrada = Files.newInputStream(archivo)) {
+            return hex(digerir(entrada));
+        }
+    }
+
+    static byte[] digerir(InputStream entrada) throws IOException {
+        MessageDigest digest = digest();
+        byte[] bloque = new byte[65536];
+        int n;
+        while ((n = entrada.read(bloque)) != -1) digest.update(bloque, 0, n);
+        return digest.digest();
+    }
+
+    static MessageDigest digest() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static String hex(byte[] datos) {
+        char[] salida = new char[datos.length * 2];
+        final String alfabeto = "0123456789abcdef";
+        for (int i = 0; i < datos.length; ++i) {
+            salida[i * 2] = alfabeto.charAt((datos[i] & 255) >>> 4);
+            salida[i * 2 + 1] = alfabeto.charAt(datos[i] & 15);
+        }
+        return new String(salida);
+    }
+
+    private static long copiar(InputStream entrada, Path ruta, long maximo) throws IOException {
+        try (OutputStream salida = Files.newOutputStream(ruta)) {
+            byte[] bloque = new byte[65536];
+            long total = 0;
+            int n;
+            while ((n = entrada.read(bloque)) != -1) {
+                total += n;
+                if (total > maximo) throw new IllegalArgumentException("Se excedió el tamaño permitido de la entrega o la evidencia.");
+                salida.write(bloque, 0, n);
+            }
+            if (total == 0) throw new IllegalArgumentException("Los archivos adjuntos deben tener contenido.");
+            return total;
+        }
+    }
+}

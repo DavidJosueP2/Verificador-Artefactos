@@ -1,15 +1,14 @@
-<header class="border-b border-border">
-  <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8" aria-label="Principal">
-    <a routerLink="/" class="inline-flex items-center gap-2 rounded font-heading text-sm font-semibold text-foreground">
+<header class="bg-card">
+  <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:gap-x-5 sm:px-8" aria-label="Principal">
+    <a routerLink="/" class="inline-flex items-center gap-2 rounded font-serif text-lg font-semibold text-foreground">
       <lucide-icon name="layers-3" class="size-4" aria-hidden="true"></lucide-icon>
       Verificador
     </a>
     <div class="flex items-center gap-2 sm:gap-4">
-      <a routerLink="/revisiones/nueva" routerLinkActive="text-foreground" ariaCurrentWhenActive="page"
-        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
-        class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Revisión manual</a>
-      <a routerLink="/componentes" routerLinkActive="text-foreground" ariaCurrentWhenActive="page"
-        class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Componentes</a>
+      <a routerLink="/verificaciones" routerLinkActive="text-foreground" ariaCurrentWhenActive="page"
+        class="rounded text-xs font-semibold text-muted-foreground underline-offset-4 hover:underline sm:text-sm">Verificaciones</a>
+      <a routerLink="/github" routerLinkActive="text-foreground" ariaCurrentWhenActive="page"
+        class="rounded text-xs font-semibold text-muted-foreground underline-offset-4 hover:underline sm:text-sm">Proyectos</a>
       <ui-theme-toggle></ui-theme-toggle>
     </div>
   </nav>
