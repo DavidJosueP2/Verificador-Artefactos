@@ -25,13 +25,13 @@ class PostgresRevisiones implements RepositorioRevisiones {
 
     @Override
     public void registrar(Entrega entrega, long bytes, Long cuenta) {
-        jdbc.update("INSERT INTO verificacion_entrega (id, nombre, bytes, estado, cuenta_github) VALUES (?, ?, ?, 'EN_COLA', ?)",
+        jdbc.update("INSERT INTO verificacion_entrega (id, nombre, bytes, estado, cuenta) VALUES (?, ?, ?, 'EN_COLA', ?)",
             entrega.id, entrega.nombre, bytes, cuenta);
     }
 
     @Override
     public Optional<Long> propietario(UUID id) {
-        return jdbc.query("SELECT cuenta_github FROM verificacion_entrega WHERE id=? AND cuenta_github IS NOT NULL",
+        return jdbc.query("SELECT cuenta FROM verificacion_entrega WHERE id=? AND cuenta IS NOT NULL",
             (fila, n) -> fila.getLong(1), id).stream().findFirst();
     }
 

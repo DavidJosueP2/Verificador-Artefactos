@@ -5,7 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
-import ec.edu.uta.verificador.github.interfaces.SesionGithub;
+import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
+import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
 import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
@@ -58,15 +59,15 @@ class VerificacionesController {
     ResponseEntity<Map<String, UUID>> iniciar(@RequestPart("archivo") MultipartFile archivo,
                 @RequestPart(value = "procedencia", required = false) MultipartFile procedencia,
                 @RequestPart(value = "firma", required = false) MultipartFile firma, HttpServletRequest solicitud) throws IOException {
-        long usuario = SesionGithub.identidad(solicitud).orElse(0);
-        if (cuentas.habilitado() && usuario == 0) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión con GitHub.");
-        if (usuario != 0 && !"1".equals(solicitud.getHeader("X-Verificador-Operacion"))) {
+        Cuenta usuario = SesionCuenta.actual(solicitud)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión para enviar una entrega."));
+        if (!"1".equals(solicitud.getHeader("X-Verificador-Operacion"))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         try (InputStream datos = archivo.getInputStream();
              InputStream declaracion = procedencia == null ? null : procedencia.getInputStream();
              InputStream bundle = firma == null ? null : firma.getInputStream()) {
-            Entrega entrega = servicio.recibir(archivo.getOriginalFilename(), datos, declaracion, bundle, usuario == 0 ? null : usuario);
+            Entrega entrega = servicio.recibir(archivo.getOriginalFilename(), datos, declaracion, bundle, usuario.id);
             return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(Collections.singletonMap("id", entrega.id));
         } catch (IllegalArgumentException error) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
@@ -103,11 +104,15 @@ class VerificacionesController {
     }
 
     private void exigirAcceso(UUID id, HttpServletRequest solicitud) {
-        long usuario = SesionGithub.identidad(solicitud).orElse(0);
+        Cuenta usuario = SesionCuenta.actual(solicitud).orElse(null);
         java.util.Optional<Long> propietario = servicio.propietario(id);
-        if (!propietario.isPresent()) propietario = constructor.propietario(id);
-        if (!propietario.isPresent()) propietario = github.usuarioDeEntrega(id);
-        if (propietario.filter(cuenta -> cuenta != usuario).isPresent() || (cuentas.habilitado() && !propietario.isPresent())) {
+        if (propietario.isPresent()) {
+            if (usuario == null || usuario.id != propietario.get()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            return;
+        }
+        java.util.Optional<Long> propietarioGithub = constructor.propietario(id);
+        if (!propietarioGithub.isPresent()) propietarioGithub = github.usuarioDeEntrega(id);
+        if (propietarioGithub.isPresent() ? usuario == null || !propietarioGithub.get().equals(usuario.github) : cuentas.habilitado()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
     }

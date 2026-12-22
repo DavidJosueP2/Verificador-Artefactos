@@ -1,6 +1,9 @@
 package ec.edu.uta.verificador.github.interfaces;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import ec.edu.uta.verificador.cuentas.aplicacion.Acceder;
+import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
+import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
 import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.IntegracionGithub;
@@ -12,6 +15,7 @@ import ec.edu.uta.verificador.github.interfaces.SesionGithub.Usuario;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,13 +43,15 @@ class GithubController {
     private final IntegracionGithub integracion;
     private final RepositorioGithub repositorio;
     private final ConstruirEnServidor constructor;
+    private final Acceder acceder;
 
     GithubController(GithubRemoto github, IntegracionGithub integracion, RepositorioGithub repositorio,
-                     ConstruirEnServidor constructor) {
+                     ConstruirEnServidor constructor, Acceder acceder) {
         this.github = github;
         this.integracion = integracion;
         this.repositorio = repositorio;
         this.constructor = constructor;
+        this.acceder = acceder;
     }
 
     @GetMapping("/estado")
@@ -86,11 +92,12 @@ class GithubController {
             long id = datos.path("id").asLong();
             String login = datos.path("login").asText();
             if (id <= 0 || login.isEmpty()) throw new IOException("La cuenta no se pudo identificar.");
-            constructor.registrarCuenta(id, login, datos.path("name").asText(null));
-            solicitud.changeSessionId();
-            sesion.setMaxInactiveInterval(45 * 60);
-            SesionGithub.guardar(sesion, new Usuario(id, login, token));
+            Cuenta cuenta = acceder.github(SesionCuenta.actual(solicitud).orElse(null),
+                id, login, datos.path("name").asText(null));
+            SesionGithub.guardar(SesionCuenta.iniciar(solicitud, cuenta), new Usuario(id, login, token));
             return redirigir(URI.create(github.interfaz() + "/github"));
+        } catch (DuplicateKeyException | IllegalStateException ex) {
+            return redirigir(URI.create(github.interfaz() + "/github?conexion=ocupada"));
         } catch (IOException ex) {
             return redirigir(URI.create(github.interfaz() + "/github?conexion=fallida"));
         }

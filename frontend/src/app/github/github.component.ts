@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, EMPTY, exhaustMap, finalize, Subscription, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { SesionService } from '../acceso/sesion.service';
 
 interface Conexion {
   habilitado: boolean;
@@ -98,11 +99,13 @@ export class GithubComponent implements OnInit {
   private consultaWorkflows?: Subscription;
   private headers = new HttpHeaders({ 'X-Verificador-Operacion': '1' });
 
-  constructor(private http: HttpClient, private ruta: ActivatedRoute, private destroy: DestroyRef) {}
+  constructor(private http: HttpClient, private ruta: ActivatedRoute, private destroy: DestroyRef,
+              protected sesion: SesionService) {}
 
   ngOnInit(): void {
     const estado = this.ruta.snapshot.queryParamMap.get('conexion');
-    if (estado) this.aviso = estado === 'cancelada' ? 'La autorización caducó o fue cancelada.' : 'GitHub no pudo autorizar la cuenta.';
+    if (estado === 'ocupada') this.aviso = 'La cuenta de GitHub ya está vinculada o esta sesión usa otro GitHub.';
+    else if (estado) this.aviso = estado === 'cancelada' ? 'La autorización caducó o fue cancelada.' : 'GitHub no pudo autorizar la cuenta.';
     this.http.get<Conexion>(this.api + '/estado').pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (estado) => {
         this.conexion = estado;
@@ -184,26 +187,6 @@ export class GithubComponent implements OnInit {
           this.aviso = 'Proyecto pausado.';
           if (this.proyecto?.id === proyecto.id) this.proyecto = { ...proyecto, activo: false };
           this.actualizarProyectos();
-        },
-        error: (error: HttpErrorResponse) => this.mostrarError(error),
-      });
-  }
-
-  protected desconectar(): void {
-    this.http.post(this.api + '/desconectar', null, { headers: this.headers })
-      .pipe(takeUntilDestroyed(this.destroy)).subscribe({
-        next: () => {
-          this.seguimiento?.unsubscribe();
-          this.consultaWorkflows?.unsubscribe();
-          if (this.conexion) this.conexion.usuario = null;
-          this.repositorios = [];
-          this.proyectos = [];
-          this.ejecuciones = [];
-          this.construcciones = [];
-          this.proyecto = undefined;
-          this.repositorio = undefined;
-          this.workflow = undefined;
-          this.aviso = 'Sesión cerrada. Las vinculaciones activas siguen revisando compilaciones.';
         },
         error: (error: HttpErrorResponse) => this.mostrarError(error),
       });

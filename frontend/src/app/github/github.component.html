@@ -4,10 +4,6 @@
       <h1 id="titulo-github">Proyectos</h1>
       <p>Compila un repositorio y revisa la entrega antes de liberarla.</p>
     </div>
-    <div class="studio-actions" *ngIf="conexion?.usuario as usuario">
-      <span class="cuenta">{{ usuario }}</span>
-      <button uiButton variant="ghost" type="button" (click)="desconectar()">Cerrar sesión</button>
-    </div>
   </header>
 
   <p *ngIf="error" class="mensaje mensaje-error" role="alert">{{ error }}</p>
@@ -20,7 +16,9 @@
         <h2>{{ estado.habilitado ? 'Tu espacio de trabajo' : 'Conecta tu GitHub App' }}</h2>
         <p *ngIf="estado.habilitado">Crea tu cuenta con GitHub y elige los repositorios que quieres vincular.</p>
         <p *ngIf="!estado.habilitado">Registra la integración de GitHub y configura sus credenciales y su webhook para habilitar el acceso.</p>
-        <a *ngIf="estado.habilitado" uiButton [href]="api + '/autorizar'">Continuar con GitHub</a>
+        <a *ngIf="estado.habilitado" uiButton [href]="api + '/autorizar'">
+          {{ sesion.estado()?.usuario ? 'Vincular cuenta de GitHub' : 'Continuar con GitHub' }}
+        </a>
       </div>
       <dl class="flujo-acceso">
         <div><dt>Repositorio</dt><dd>Revisión exacta del código fuente</dd></div>

@@ -254,7 +254,7 @@ class Servicio:
 
 
 def procesar(servicio, job, args):
-    with tempfile.TemporaryDirectory(prefix="eeasa-worker-") as temporal:
+    with tempfile.TemporaryDirectory(prefix="eeasa-worker-", dir=args.trabajo) as temporal:
         base = Path(temporal)
         espacio = base / "fuente"
         espacio.mkdir()
@@ -282,8 +282,11 @@ def main():
     parser.add_argument("--api", default="http://127.0.0.1:8080/verificador-artefactos/api/constructor")
     parser.add_argument("--imagen", default="eeasa-constructor:java17-node18")
     parser.add_argument("--cache", type=Path)
+    parser.add_argument("--trabajo", type=Path, help="Directorio del servidor para los archivos temporales de compilación")
     parser.add_argument("--red", default="none")
     args = parser.parse_args()
+    if args.trabajo is not None:
+        args.trabajo.mkdir(parents=True, exist_ok=True)
     servicio = Servicio(args.api, os.environ.get("VERIFICADOR_CONSTRUCTOR_TOKEN", ""))
     print(f"Constructor EEASA preparado con {args.imagen}.", flush=True)
     while True:

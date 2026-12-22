@@ -25,11 +25,6 @@ class ConstruccionesPostgres implements RepositorioConstrucciones {
         this.jdbc = jdbc;
     }
 
-    @Override public void cuenta(long id, String login, String nombre) {
-        jdbc.update("INSERT INTO cuenta_github(github_id,usuario,nombre) VALUES(?,?,?) ON CONFLICT(github_id) DO UPDATE " +
-            "SET usuario=excluded.usuario,nombre=excluded.nombre,ultimo_acceso=now()", id, login, nombre);
-    }
-
     @Override public List<Construccion> listar(UUID proyecto) {
         return jdbc.query("SELECT * FROM github_construccion WHERE proyecto=? ORDER BY creada_en DESC LIMIT 20", FILA, proyecto);
     }

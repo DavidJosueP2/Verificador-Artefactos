@@ -39,10 +39,6 @@ public class ConstruirEnServidor {
         this.json = json;
     }
 
-    public void registrarCuenta(long id, String usuario, String nombre) {
-        cola.cuenta(id, limitar(usuario, 100), limitar(nombre, 200));
-    }
-
     public Optional<Long> propietario(UUID id) {
         return cola.propietario(id);
     }

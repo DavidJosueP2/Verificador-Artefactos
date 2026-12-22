@@ -7,12 +7,13 @@ import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { UiThemeToggle } from './ui/disclosure';
 import { UiToaster } from './ui/toast';
+import { UiButton } from './ui/primitives';
 
 @NgModule({
   declarations: [AppComponent],
   imports: [
     BrowserModule, NoopAnimationsModule, HttpClientModule, AppRoutingModule,
-    LucideAngularModule.pick({ Check, FileArchive, Layers3, Upload, X }), UiThemeToggle, UiToaster,
+    LucideAngularModule.pick({ Check, FileArchive, Layers3, Upload, X }), UiThemeToggle, UiToaster, UiButton,
   ],
   bootstrap: [AppComponent],
 })

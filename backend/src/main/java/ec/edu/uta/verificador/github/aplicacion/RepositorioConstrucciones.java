@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface RepositorioConstrucciones {
-    void cuenta(long id, String login, String nombre);
     List<Construccion> listar(UUID proyecto);
     Optional<Long> propietario(UUID id);
     Optional<ProyectoGithub> proyectoServidor(long instalacion, long repositorio);

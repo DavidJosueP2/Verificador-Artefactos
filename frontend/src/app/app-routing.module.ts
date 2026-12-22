@@ -3,6 +3,7 @@ import { RouterModule, Routes } from '@angular/router';
 
 const routes: Routes = [
   { path: '', redirectTo: 'github', pathMatch: 'full' },
+  { path: 'acceso', loadComponent: () => import('./acceso/acceso.component').then(module => module.AccesoComponent) },
   {
     path: 'verificaciones',
     loadComponent: () => import('./verificaciones/verificacion.component').then((module) => module.VerificacionComponent),

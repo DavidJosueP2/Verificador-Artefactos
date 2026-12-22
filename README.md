@@ -126,11 +126,34 @@ backend/build/libs/verificador-artefactos.war
 frontend/dist/verificador-frontend
 ```
 
-El ZIP fuente incluye archivos del commit. Una compilación que depende de submódulos, Git LFS, archivos generados antes de compilar o credenciales privadas requiere una preparación específica del entorno.
+El ZIP fuente incluye archivos del commit. Una compilación que depende de submódulos, Git LFS, archivos generados antes de compilar o credenciales privadas requiere una preparación específica del entorno. Usa `--trabajo RUTA` si el constructor necesita una unidad de disco distinta para sus compilaciones temporales.
 
 ### Cuentas
 
-El primer inicio de sesión con GitHub registra la cuenta por su ID estable y actualiza su perfil en PostgreSQL. Cada proyecto, historial de compilación, bitácora y expediente pertenece a esa cuenta. Cuando GitHub está configurado, Verificaciones pide iniciar sesión para nuevas cargas manuales. La ruta histórica de WAR que usaba almacenamiento compartido queda disponible en el modo local sin cuentas.
+El acceso está en **Iniciar sesión** en la cabecera. Se puede crear una cuenta con correo y contraseña o continuar con GitHub. El registro local guarda una derivación de la contraseña con PBKDF2, sal y 600 000 iteraciones. Se puede vincular GitHub desde **Proyectos** después de iniciar sesión con correo. La vinculación se autoriza en GitHub y se asocia por el ID de GitHub. Las entregas manuales nuevas requieren una sesión y se guardan con el propietario.
+
+### Configuración para un servicio compartido
+
+El operador registra una GitHub App para todo el servicio. En GitHub habilita instalación para otras cuentas cuando haya usuarios fuera de la cuenta propietaria. Configura el origen público del verificador en `GITHUB_UI_URL`, el callback en `/verificador-artefactos/api/github/callback` y el webhook HTTPS estable en `/verificador-artefactos/api/github/webhook`. El proxy debe publicar la interfaz y el callback, y encaminar el webhook al relay del puerto 8081. PostgreSQL, el puerto interno del backend y la API del constructor quedan en enlaces privados. Si el navegador entra por HTTPS, configura también la cookie de sesión segura.
+
+Para ejecuciones propias concede **Contents: Read**, **Pull requests: Read** y **Checks: Read and write** y suscribe **Pull request**. El operador guarda la llave, los secretos y el ID de la app en el servidor. Prepara la imagen del constructor y sus dependencias según los proyectos admitidos.
+
+Cada usuario inicia sesión en el verificador y, la primera vez, autoriza en GitHub solo los repositorios que quiere conectar. En **Proyectos** elige un repositorio y guarda su comando y rutas de salida. Los PR nuevos de una rama del mismo repositorio inician la verificación automáticamente. Para activar un PR que abrió antes de vincular el repositorio, envía un commit nuevo a su rama o ciérralo y vuelve a abrirlo.
+
+### Proyecto piloto FORIS
+
+FORIS usa npm workspaces para la API y la web. Para el piloto se usa la imagen `node:22.22.3-bookworm-slim` en el constructor. Desde la raíz del repositorio, el comando para la compilación offline con la caché preparada es:
+
+```bash
+npm ci --offline --no-audit --no-fund && npm run build
+```
+
+Configura las dos salidas en **Proyectos** en líneas separadas.
+
+```text
+apps/api/dist
+apps/web/dist
+```
 
 ## API local
 
