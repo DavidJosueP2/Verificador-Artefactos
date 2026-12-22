@@ -115,7 +115,7 @@ export class VerificacionComponent implements OnInit {
     this.error = '';
     const datos = new FormData();
     for (const [nombre, archivo] of Object.entries(this.archivos)) if (archivo) datos.append(nombre, archivo);
-    this.http.post<{ id: string }>(this.api, datos).pipe(
+    this.http.post<{ id: string }>(this.api, datos, { headers: { 'X-Verificador-Operacion': '1' } }).pipe(
       finalize(() => { this.cargando = false; }),
       takeUntilDestroyed(this.destroy),
     ).subscribe({

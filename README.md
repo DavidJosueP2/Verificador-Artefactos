@@ -41,13 +41,96 @@ Los resultados distinguen `ACREDITADO`, `REFUTADO`, `INDETERMINADO`, `NO_APLICA`
 
 Los valores `VERIFICADOR_CONFIANZA_*` se configuran en el servicio, desde información aprobada por el operador. No se toman de la carga. `IDENTIDAD` es la URI exacta del firmante, `EMISOR` es el emisor OIDC, `CONSTRUCTOR` es el `builder.id` permitido, `TIPO` es el `buildType` permitido y `PARAMETROS` es el objeto JSON con las expectativas. La política compara por igualdad y el conjunto de claves es cerrado. La CLI conserva las comprobaciones ordinarias de Sigstore. La declaración se adjunta como los mismos bytes que se firmaron. Cambiar su formato después de firmarla invalida la verificación.
 
-## GitHub Actions
+## GitHub App en local
 
-[Revisión de artefactos](.github/workflows/verificar.yml) integra un *check* de Actions en el repositorio. En cada push, pull request o ejecución manual, el workflow compila el WAR y la distribución Angular, empaqueta ambos y evalúa el ZIP en PostgreSQL y el backend del runner. El job de verificación de pull requests lee el motor de la revisión base y opera con permisos de lectura. Para que pueda leerlo, esta implementación debe estar presente en la rama base.
+En [Proyectos de GitHub](http://localhost:4200/github), conecta la cuenta, instala la GitHub App en los repositorios que autorizas y actualiza la lista. Selecciona un repositorio que administras, el workflow de compilación y el patrón de artefacto. El worker descarga el artefacto del intento seleccionado y publica **EEASA / Verificación de artefactos** como un check del commit. Puedes abrir el expediente desde la pantalla de proyectos.
 
-Con la variable de Actions `FIRMA_PUBLICA_SIGSTORE=true`, un push a la rama predeterminada activa un job separado con OIDC que genera y firma un Statement Build v1 del ZIP. Habilita esa opción si el repositorio admite que la identidad del firmante y los metadatos de firma queden registrados en el servicio público de transparencia de Sigstore. La revisión compara identidad de workflow, constructor esperado, tipo, repositorio, referencia y revisión. En esa ruta, el *check* falla si el perfil no queda acreditado. En pull requests y demás rutas sin firma, el *check* publica un informe preliminar y puede completarse sin acreditar el perfil. Los resultados refutados y errores del motor siguen fallando el job. El resumen aparece en Actions y el informe JSON y las evidencias quedan como artefactos de la ejecución. Usar el servicio local desde otra CI se hace con la misma API o con el cliente `scripts/revisar_entrega.py`.
+La interfaz, el worker y PostgreSQL se quedan en tu equipo. GitHub necesita una URL HTTPS accesible para entregar los webhooks. Abre un túnel **solamente al puerto 8081**, que publica una única ruta para webhooks. El puerto 4200 queda para la interfaz y el 8080 para la API local.
 
-La integración actual es un workflow de Actions, con estado de verificación visible en GitHub. El uso mediante una GitHub App con instalaciones independientes y verificaciones en cualquier repositorio queda fuera de esta implementación. La procedencia emitida describe el workflow del ejemplo. No demuestra aislamiento del constructor, robustez frente a manipulación por el usuario ni nivel SLSA. Para producción se deberá establecer la confianza en las ramas y workflows que pueden firmar, y validar la disponibilidad de OIDC y la política del repositorio antes de usar el resultado como requisito de liberación.
+### Registrar la integración una vez
+
+1. Levanta los servicios con `docker compose up -d --build`. Con Cloudflare Tunnel instalado, puedes abrir un túnel de desarrollo con `cloudflared tunnel --url http://127.0.0.1:8081`. Para una URL estable puedes usar un túnel administrado. Si cambia el dominio del túnel temporal, actualiza el webhook.
+2. En GitHub crea una **GitHub App** en `Settings → Developer settings → GitHub Apps`. Configura el callback de usuario en `http://localhost:4200/verificador-artefactos/api/github/callback`. Indica como Webhook URL `https://TU-TUNEL/verificador-artefactos/api/github/webhook` y usa un secreto aleatorio de alta entropía. La sesión se inicia desde `http://localhost:4200/github` con el mismo origen del callback.
+3. En permisos de repositorio asigna **Actions: Read**, **Pull requests: Read** y **Checks: Read and write**. GitHub añade Metadata de lectura. Suscríbete a **Workflow run**. El servicio también usa los eventos de instalación y retirada de repositorios para pausar vínculos. Conserva sin permisos de escritura los contenidos y los workflows.
+4. Obtén el App ID, el Client ID, el Client Secret y la llave privada de la app. Copia `.env.example` a `.env` y configura estos valores. Genera la llave PKCS#8 y guárdala en `.github/credentials/`, carpeta excluida de Git.
+
+```powershell
+New-Item -ItemType Directory -Force .github/credentials
+openssl pkcs8 -topk8 -nocrypt -in RUTA_A_LA_LLAVE_DESCARGADA.pem -out .github/credentials/app.pkcs8.pem
+```
+
+```dotenv
+GITHUB_APP_ID=123456
+GITHUB_APP_SLUG=nombre-de-la-app
+GITHUB_CLIENT_ID=Iv...
+GITHUB_CLIENT_SECRET=...
+GITHUB_WEBHOOK_SECRET=...
+GITHUB_PRIVATE_KEY_FILE=/app/github-config/credentials/app.pkcs8.pem
+GITHUB_UI_URL=http://localhost:4200
+```
+
+5. Recrea el backend con `docker compose up -d --build backend`. En **Proyectos** pulsa **Continuar con GitHub** y luego **Configurar instalación en GitHub**. Autoriza los repositorios del piloto, pulsa **Actualizar lista** y elige el repositorio. Si seleccionas **Servidor propio**, guarda el comando y las salidas. Puedes pulsar **Compilar ahora** o abrir un PR de una rama del repositorio.
+
+El callback usa PKCE y un estado de un solo uso. Los tokens de usuario se guardan en la sesión local. El worker solicita tokens de instalación acotados al repositorio y la descarga temporal del artefacto se hace sin enviar ese token al servidor de archivos. GitHub firma cada webhook con HMAC-SHA256. Cerrar sesión deja activos los proyectos vinculados. Usa **Pausar** para detener nuevas revisiones de un proyecto.
+
+### Contrato del repositorio vinculado
+
+El [workflow de ejemplo](.github/workflows/verificar.yml) compila WAR y Angular, arma `entrega.zip` y publica `eeasa-entrega-<número-de-intento>`. En otro repositorio puedes enlazar cualquier workflow activo que produzca el mismo contrato. Por ejemplo, después de copiar la entrega a una carpeta `entrega/`, agrega un paso como este a la compilación que ya usa el proyecto.
+
+```yaml
+- uses: actions/upload-artifact@v4.6.2
+  with:
+    name: eeasa-entrega-${{ github.run_attempt }}
+    path: entrega/
+    if-no-files-found: error
+```
+
+En la raíz de ese artefacto debe haber un único WAR, JAR o ZIP y, opcionalmente, `procedencia.json` y `firma.sigstore.json`. Usa un nombre diferente por intento, con `{intento}` en el patrón guardado en la aplicación. En el ejemplo usa **Re-run all jobs** si quieres que la compilación y publicación se repitan para un intento. El bot espera `workflow_run.completed`, comprueba instalación, repositorio, workflow e intento y deduplica entregas repetidas.
+
+- **Durante un PR**, el workflow se dispara con `pull_request` y el check aparece tras la compilación, antes de fusionar. En forks se aplican las autorizaciones de GitHub para ejecutar Actions y la disponibilidad del commit para Checks.
+- **Firma**, el ejemplo puede emitir una declaración firmada en pushes a la rama predeterminada si habilitas `FIRMA_PUBLICA_SIGSTORE=true` en Actions. Eso registra la identidad y metadatos de firma en el servicio de transparencia público de Sigstore. Para ese flujo la app calcula la identidad y las expectativas a partir del workflow, rama y commit obtenidos de GitHub. En el PR el perfil es preliminar. Un check neutral informa que la evidencia quedó indeterminada. La app verifica entregas sin desplegar una vista previa de las aplicaciones.
+- **Disponibilidad**, la revisión solo avanza cuando el túnel y el backend están disponibles. Si GitHub muestra un intento de webhook fallido, puedes reenviarlo desde las entregas recientes de la app o repetir la compilación. Los trabajos que ya llegaron al backend se conservan en PostgreSQL.
+
+Referencias. [Prueba de webhooks en local](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/testing-webhooks), [permisos de GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/choosing-permissions-for-a-github-app) y [Checks API](https://docs.github.com/en/rest/checks/runs#create-a-check-run).
+
+### Compilar en el servidor
+
+En **Proyectos** selecciona **Servidor propio** y registra el comando y las rutas de salida. El botón **Compilar ahora** usa el último commit de la rama predeterminada. Los eventos de apertura, reapertura y actualización de un PR del **mismo repositorio** usan el commit de ese PR y publican un check. Para este modo añade a la GitHub App **Contents: Read** y la suscripción **Pull request**. El modo GitHub Actions sigue disponible para proyectos que ya publican artefactos.
+
+El backend descarga el ZIP de fuentes por SHA mediante la instalación de GitHub. Un worker del servidor lo recibe y ejecuta el comando en un contenedor efímero. Después empaqueta solo las rutas configuradas, genera el expediente y lo pasa al verificador. El usuario no carga un WAR. El backend mantiene la referencia al commit y genera un Statement del constructor local. La firma de ese Statement requiere una identidad de firma independiente. El resultado de procedencia permanece indeterminado mientras falte esa evidencia.
+
+Desde la raíz del monorepo:
+
+```powershell
+docker build -t eeasa-constructor:java17-node18 -f infra/constructor.Dockerfile infra
+docker compose up -d --build
+$env:VERIFICADOR_CONSTRUCTOR_TOKEN = ((Select-String -Path .env -Pattern '^VERIFICADOR_CONSTRUCTOR_TOKEN=(.+)$' | Select-Object -First 1).Matches[0].Groups[1].Value)
+python scripts/constructor.py
+```
+
+Define el mismo `VERIFICADOR_CONSTRUCTOR_TOKEN`, de al menos 32 caracteres aleatorios, en `.env` para Docker Compose y como variable de entorno del proceso Python. El worker usa Python 3.9 o posterior y el cliente Docker del **servidor de compilación**. El backend web no monta el socket Docker. En un servidor permanente se puede ejecutar el worker como servicio del sistema con un usuario de operación dedicado. El relay público expone el webhook de GitHub. La API del constructor queda en el puerto privado/local del backend.
+
+La imagen contiene Java 17, Gradle 8.3, Node 18.20.8 y npm 10.8.2. El contenedor no recibe credenciales, tiene límites de tiempo y recursos, usa una raíz de solo lectura y un workspace separado. La red está desactivada por defecto. Para compilaciones offline con dependencias, prepara una caché de confianza con carpetas `gradle`, `npm` y/o `.m2` y pásala con `--cache RUTA`. El constructor la monta en solo lectura y copia lo necesario al espacio del trabajo. Por ejemplo, `cd backend && bash gradlew --offline bootWar` necesita que el wrapper y las dependencias ya estén en la caché Gradle. Un operador puede seleccionar una red de egreso dedicada `--red eeasa-egreso-NOMBRE` con acceso explícito a los registries autorizados. En un servicio multiusuario en producción, ejecuta el worker en una máquina o VM de compilación dedicada y aplica cuotas de almacenamiento y reglas de salida de red.
+
+Para una entrega conjunta puedes usar un comando como el siguiente si preparaste las dos cachés. Configura las rutas según los nombres generados por el proyecto.
+
+```bash
+(cd backend && bash gradlew --offline bootWar)
+(cd frontend && npm ci --offline && npm run build)
+```
+
+Introduce una ruta relativa por línea.
+
+```text
+backend/build/libs/verificador-artefactos.war
+frontend/dist/verificador-frontend
+```
+
+El ZIP fuente incluye archivos del commit. Una compilación que depende de submódulos, Git LFS, archivos generados antes de compilar o credenciales privadas requiere una preparación específica del entorno.
+
+### Cuentas
+
+El primer inicio de sesión con GitHub registra la cuenta por su ID estable y actualiza su perfil en PostgreSQL. Cada proyecto, historial de compilación, bitácora y expediente pertenece a esa cuenta. Cuando GitHub está configurado, Verificaciones pide iniciar sesión para nuevas cargas manuales. La ruta histórica de WAR que usaba almacenamiento compartido queda disponible en el modo local sin cuentas.
 
 ## API local
 
@@ -87,6 +170,7 @@ PostgreSQL conserva la cola y los informes. El worker toma un registro con una t
 | Gradle | 8.3 |
 | PostgreSQL | 16.13 |
 | PostgreSQL JDBC | 42.7.8 |
+| Apache HttpClient para la integración con GitHub | 4.5.14 |
 | Flyway | 9.22.3, inicializado de forma explícita con el DataSource de Spring para PostgreSQL 16 |
 | Angular y Angular CLI | 16.2.12 y 16.2.16 |
 | Angular Material y CDK | 16.2.14 |
@@ -96,6 +180,7 @@ PostgreSQL conserva la cola y los informes. El worker toma un registro con una t
 | Cosign | 2.6.1, bundle Sigstore |
 | OPA | 1.11.0, Rego v1 |
 | Nginx del frontend | 1.28.0 |
+| Cloudflared disponible para la prueba local | 2025.8.1 |
 | Docker y Compose probados localmente | 28.5.1 y 2.40.3 |
 
 Flyway 9.22.3 avisa que PostgreSQL 16 es posterior a la versión que declara haber probado. En local se verificaron la migración V1 y la recuperación de expedientes después de recrear el backend.

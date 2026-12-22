@@ -1,6 +1,8 @@
 package ec.edu.uta.verificador.verificacion.infraestructura;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
+import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -24,23 +26,28 @@ class DiscoEvidencias implements ArchivosRevision {
     static final String ARCHIVO_INVENTARIO = "inventario.json";
     static final String PERFIL = "perfil.json";
     static final String REGLAS = "verificacion.rego";
+    private static final String CONTEXTO = "configuracion-ci.json";
     private static final long LIMITE_EVIDENCIA = 2L * 1024 * 1024;
     private static final long LIMITE_ARTEFACTO = 150L * 1024 * 1024;
 
     private final Path raiz;
+    private final ObjectMapper json;
 
-    DiscoEvidencias(@Value("${verificador.evidencias.directorio}") String directorio) {
+    DiscoEvidencias(@Value("${verificador.evidencias.directorio}") String directorio, ObjectMapper json) {
         raiz = Paths.get(directorio).toAbsolutePath().normalize();
+        this.json = json;
     }
 
     @Override
-    public long recibir(Entrega entrega, InputStream archivo, InputStream procedencia, InputStream firma) throws IOException {
+    public long recibir(Entrega entrega, InputStream archivo, InputStream procedencia, InputStream firma,
+                        ContextoConfianza confianza) throws IOException {
         Files.createDirectories(raiz);
         Files.createDirectory(carpeta(entrega.id));
         try {
             long bytes = copiar(archivo, producto(entrega), LIMITE_ARTEFACTO);
             if (procedencia != null) copiar(procedencia, evidencia(entrega.id, PROCEDENCIA), LIMITE_EVIDENCIA);
             if (firma != null) copiar(firma, evidencia(entrega.id, ARCHIVO_FIRMA), LIMITE_EVIDENCIA);
+            if (confianza != null) json.writeValue(evidencia(entrega.id, CONTEXTO).toFile(), confianza);
             return bytes;
         } catch (IOException | RuntimeException error) {
             try {
@@ -57,7 +64,13 @@ class DiscoEvidencias implements ArchivosRevision {
         Files.deleteIfExists(producto(entrega));
         Files.deleteIfExists(evidencia(entrega.id, PROCEDENCIA));
         Files.deleteIfExists(evidencia(entrega.id, ARCHIVO_FIRMA));
+        Files.deleteIfExists(evidencia(entrega.id, CONTEXTO));
         Files.deleteIfExists(carpeta(entrega.id));
+    }
+
+    ContextoConfianza contexto(UUID id) throws IOException {
+        Path ruta = evidencia(id, CONTEXTO);
+        return Files.isRegularFile(ruta) ? json.readValue(ruta.toFile(), ContextoConfianza.class) : null;
     }
 
     @Override

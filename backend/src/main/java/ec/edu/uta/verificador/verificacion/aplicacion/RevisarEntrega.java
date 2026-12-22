@@ -1,6 +1,7 @@
 package ec.edu.uta.verificador.verificacion.aplicacion;
 
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
 import ec.edu.uta.verificador.verificacion.dominio.Informe;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,10 +25,28 @@ public final class RevisarEntrega {
     }
 
     public Entrega recibir(String nombre, InputStream archivo, InputStream procedencia, InputStream firma) throws IOException {
-        Entrega entrega = new Entrega(UUID.randomUUID(), nombre);
-        long bytes = archivos.recibir(entrega, archivo, procedencia, firma);
+        return recibir(nombre, archivo, procedencia, firma, null);
+    }
+
+    public Entrega recibir(String nombre, InputStream archivo, InputStream procedencia, InputStream firma, Long cuenta)
+            throws IOException {
+        return registrar(new Entrega(UUID.randomUUID(), nombre), archivo, procedencia, firma, null, cuenta);
+    }
+
+    public Entrega recibirGithub(UUID id, String nombre, InputStream archivo, InputStream procedencia, InputStream firma,
+                                 ContextoConfianza confianza) throws IOException {
+        Entrega entrega = new Entrega(id, nombre);
+        if (repositorio.consultar(id).isPresent()) return entrega;
+        // Un reintento puede encontrar archivos de una recepción cuya fila no se llegó a insertar.
+        archivos.descartar(entrega);
+        return registrar(entrega, archivo, procedencia, firma, confianza, null);
+    }
+
+    private Entrega registrar(Entrega entrega, InputStream archivo, InputStream procedencia, InputStream firma,
+                              ContextoConfianza confianza, Long cuenta) throws IOException {
+        long bytes = archivos.recibir(entrega, archivo, procedencia, firma, confianza);
         try {
-            repositorio.registrar(entrega, bytes);
+            repositorio.registrar(entrega, bytes, cuenta);
         } catch (RuntimeException error) {
             // Al quedar incierto el resultado del INSERT, conservar el objeto para que una fila confirmada pueda procesarlo.
             LOG.error("No se confirmó el registro de {}", entrega.id, error);
@@ -38,6 +57,10 @@ public final class RevisarEntrega {
 
     public Optional<VistaRevision> consultar(UUID id) {
         return repositorio.consultar(id);
+    }
+
+    public Optional<Long> propietario(UUID id) {
+        return repositorio.propietario(id);
     }
 
     public void procesarPendiente() {

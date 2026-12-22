@@ -2,7 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 
 const routes: Routes = [
-  { path: '', redirectTo: 'verificaciones', pathMatch: 'full' },
+  { path: '', redirectTo: 'github', pathMatch: 'full' },
   {
     path: 'verificaciones',
     loadComponent: () => import('./verificaciones/verificacion.component').then((module) => module.VerificacionComponent),
@@ -12,6 +12,7 @@ const routes: Routes = [
     loadComponent: () => import('./revision-manual/revision-manual.component').then((module) => module.RevisionManualComponent),
   },
   { path: 'diagnostico', loadComponent: () => import('./home.component').then((module) => module.HomeComponent) },
+  { path: 'github', loadComponent: () => import('./github/github.component').then((module) => module.GithubComponent) },
   { path: 'componentes', loadComponent: () => import('./catalog.component').then((module) => module.CatalogComponent) },
   { path: '**', redirectTo: '' },
 ];

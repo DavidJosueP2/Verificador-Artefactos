@@ -74,12 +74,13 @@ class EvaluadorSlsa implements EvaluadorEntrega {
         UUID id = entrega.id;
         Path carpeta = disco.carpeta(id);
         Path producto = disco.producto(entrega);
+        PerfilVerificacion confianza = perfil.para(disco.contexto(id), json);
         Path temporal = Files.createTempDirectory(carpeta, "evaluacion-");
         List<Resultado> resultados = new ArrayList<>();
         String huella = DiscoEvidencias.sha256(producto);
         Map<String, String> evidencias = new LinkedHashMap<>();
         try {
-            json.writeValue(carpeta.resolve(PERFIL).toFile(), perfil.evidencia(json));
+            json.writeValue(carpeta.resolve(PERFIL).toFile(), confianza.evidencia(json));
             try (InputStream rego = new ClassPathResource("slsa/verificacion.rego").getInputStream()) {
                 Files.copy(rego, carpeta.resolve(REGLAS), StandardCopyOption.REPLACE_EXISTING);
             }
@@ -107,10 +108,10 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             resultados.add(estructuraValida ? cotejarSalida(declaracion.path("subject"), entrega.nombre, huella)
                 : new Resultado(HUELLA, INDETERMINADO, "No hay sujetos de una declaración Build v1 interpretable."));
 
-            Resultado firma = autenticar(entrada, carpeta.resolve(ARCHIVO_FIRMA), temporal);
+            Resultado firma = autenticar(entrada, carpeta.resolve(ARCHIVO_FIRMA), temporal, confianza);
             resultados.add(firma);
             evaluarPolitica(carpeta, temporal, definicion, builder.path("id").asText(),
-                firma.estado == ACREDITADO && estructuraValida, resultados);
+                firma.estado == ACREDITADO && estructuraValida, resultados, confianza);
             for (String evidencia : Arrays.asList(ARCHIVO_INVENTARIO, SBOM, PROCEDENCIA, ARCHIVO_FIRMA, PERFIL, REGLAS, POLITICA)) {
                 Path ruta = carpeta.resolve(evidencia);
                 if (Files.isRegularFile(ruta)) evidencias.put(evidencia, DiscoEvidencias.sha256(ruta));
@@ -228,7 +229,7 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             "El sujeto falta, es ambiguo o su SHA-256 difiere del archivo.");
     }
 
-    private Resultado autenticar(Path entrada, Path bundle, Path temporal) {
+    private Resultado autenticar(Path entrada, Path bundle, Path temporal, PerfilVerificacion perfil) {
         if (!Files.isRegularFile(entrada) || !Files.isRegularFile(bundle)) {
             return new Resultado(FIRMA, INDETERMINADO, "Se necesitan la declaración original y su bundle Sigstore.");
         }
@@ -252,7 +253,7 @@ class EvaluadorSlsa implements EvaluadorEntrega {
     }
 
     private void evaluarPolitica(Path carpeta, Path temporal, JsonNode definicion, String constructor,
-                                 boolean autenticada, List<Resultado> resultados) {
+                                 boolean autenticada, List<Resultado> resultados, PerfilVerificacion perfil) {
         Resultado.Control[] controles = { PAREJA, INVOCACION, PARAMETROS };
         String[] claves = { "pareja", "invocacion", "imprevistos" };
         if (!autenticada) {

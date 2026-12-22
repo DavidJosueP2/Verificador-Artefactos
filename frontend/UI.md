@@ -1,5 +1,9 @@
 # Kit de interfaz
 
+## Proyectos y verificaciones
+
+Los títulos de página y de sección usan Fraunces. Los controles, estados y tablas usan Plus Jakarta Sans. Las superficies principales se distinguen por su fondo y su espacio interior, con tarjetas sin bordes y separadores discretos entre filas. El contexto técnico aparece junto a cada proyecto o expediente. Las rutas y los comandos usan la fuente monoespaciada cuando se muestran como datos.
+
 Los componentes viven en `src/app/ui/`. Importa las piezas standalone que necesites o `UiModule` para acceder al conjunto y a las directivas de Angular CDK. El catálogo interactivo está en `/componentes` y se carga al abrir esa ruta.
 
 ## Cambiar los colores

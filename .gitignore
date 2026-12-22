@@ -6,3 +6,5 @@
 /data/verificaciones/
 /.env
 /.env.local
+/.github/credentials/
+/scripts/__pycache__/

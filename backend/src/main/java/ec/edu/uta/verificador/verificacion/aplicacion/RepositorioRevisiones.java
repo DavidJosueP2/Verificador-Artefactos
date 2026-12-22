@@ -6,10 +6,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface RepositorioRevisiones {
-    void registrar(Entrega entrega, long bytes);
+    void registrar(Entrega entrega, long bytes, Long cuenta);
     Optional<Entrega> tomarPendiente();
     void recuperarInterrumpidas();
     void completar(UUID id, Informe informe);
     void fallar(UUID id, String mensaje);
     Optional<VistaRevision> consultar(UUID id);
+    Optional<Long> propietario(UUID id);
 }

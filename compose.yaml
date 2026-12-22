@@ -31,10 +31,19 @@ services:
       VERIFICADOR_CONFIANZA_CONSTRUCTOR: ${VERIFICADOR_CONFIANZA_CONSTRUCTOR:-}
       VERIFICADOR_CONFIANZA_TIPO: ${VERIFICADOR_CONFIANZA_TIPO:-}
       VERIFICADOR_CONFIANZA_PARAMETROS: ${VERIFICADOR_CONFIANZA_PARAMETROS:-}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GITHUB_PRIVATE_KEY_FILE: ${GITHUB_PRIVATE_KEY_FILE:-}
+      GITHUB_UI_URL: ${GITHUB_UI_URL:-http://localhost:4200}
+      VERIFICADOR_CONSTRUCTOR_TOKEN: ${VERIFICADOR_CONSTRUCTOR_TOKEN:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     volumes:
       - evidencias:/app/data
+      - ./.github:/app/github-config:ro
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 2g
@@ -48,6 +57,15 @@ services:
       - backend
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-4200}:80"
+
+  github-webhook:
+    image: nginx:1.28.0-alpine
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${GITHUB_WEBHOOK_PORT:-8081}:80"
+    volumes:
+      - ./infra/github-webhook.conf:/etc/nginx/conf.d/default.conf:ro
 
 volumes:
   postgres_data:

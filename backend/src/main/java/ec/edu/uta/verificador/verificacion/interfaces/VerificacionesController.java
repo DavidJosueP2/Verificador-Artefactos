@@ -2,6 +2,10 @@ package ec.edu.uta.verificador.verificacion.interfaces;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
+import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
+import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
+import ec.edu.uta.verificador.github.interfaces.SesionGithub;
 import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
@@ -19,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import javax.servlet.http.HttpServletRequest;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,10 +38,17 @@ class VerificacionesController {
     private final RevisarEntrega servicio;
     private final ArchivosRevision archivos;
     private final JsonNode catalogo;
+    private final RepositorioGithub github;
+    private final ConstruirEnServidor constructor;
+    private final GithubRemoto cuentas;
 
-    VerificacionesController(RevisarEntrega servicio, ArchivosRevision archivos, ObjectMapper json) throws IOException {
+    VerificacionesController(RevisarEntrega servicio, ArchivosRevision archivos, ObjectMapper json,
+                             RepositorioGithub github, ConstruirEnServidor constructor, GithubRemoto cuentas) throws IOException {
         this.servicio = servicio;
         this.archivos = archivos;
+        this.github = github;
+        this.constructor = constructor;
+        this.cuentas = cuentas;
         try (InputStream entrada = new ClassPathResource("slsa/catalogo.json").getInputStream()) {
             this.catalogo = json.readTree(entrada);
         }
@@ -45,11 +57,16 @@ class VerificacionesController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<Map<String, UUID>> iniciar(@RequestPart("archivo") MultipartFile archivo,
                 @RequestPart(value = "procedencia", required = false) MultipartFile procedencia,
-                @RequestPart(value = "firma", required = false) MultipartFile firma) throws IOException {
+                @RequestPart(value = "firma", required = false) MultipartFile firma, HttpServletRequest solicitud) throws IOException {
+        long usuario = SesionGithub.identidad(solicitud).orElse(0);
+        if (cuentas.habilitado() && usuario == 0) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión con GitHub.");
+        if (usuario != 0 && !"1".equals(solicitud.getHeader("X-Verificador-Operacion"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         try (InputStream datos = archivo.getInputStream();
              InputStream declaracion = procedencia == null ? null : procedencia.getInputStream();
              InputStream bundle = firma == null ? null : firma.getInputStream()) {
-            Entrega entrega = servicio.recibir(archivo.getOriginalFilename(), datos, declaracion, bundle);
+            Entrega entrega = servicio.recibir(archivo.getOriginalFilename(), datos, declaracion, bundle, usuario == 0 ? null : usuario);
             return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(Collections.singletonMap("id", entrega.id));
         } catch (IllegalArgumentException error) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
@@ -62,13 +79,15 @@ class VerificacionesController {
     }
 
     @GetMapping("/{id}")
-    ResponseEntity<VistaRevision> estado(@PathVariable UUID id) {
+    ResponseEntity<VistaRevision> estado(@PathVariable UUID id, HttpServletRequest solicitud) {
+        exigirAcceso(id, solicitud);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
             servicio.consultar(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
     }
 
     @GetMapping("/{id}/evidencias/{nombre:.+}")
-    ResponseEntity<Resource> evidencia(@PathVariable UUID id, @PathVariable String nombre) {
+    ResponseEntity<Resource> evidencia(@PathVariable UUID id, @PathVariable String nombre, HttpServletRequest solicitud) {
+        exigirAcceso(id, solicitud);
         if (!Arrays.asList("sbom.cdx.json", "inventario.json", "evaluacion-opa.json", "procedencia.json",
                            "firma.sigstore.json", "perfil.json", "verificacion.rego").contains(nombre)) {
             return ResponseEntity.notFound().build();
@@ -81,5 +100,15 @@ class VerificacionesController {
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombre + "\"")
             .header("X-Content-Type-Options", "nosniff")
             .body(new FileSystemResource(ruta));
+    }
+
+    private void exigirAcceso(UUID id, HttpServletRequest solicitud) {
+        long usuario = SesionGithub.identidad(solicitud).orElse(0);
+        java.util.Optional<Long> propietario = servicio.propietario(id);
+        if (!propietario.isPresent()) propietario = constructor.propietario(id);
+        if (!propietario.isPresent()) propietario = github.usuarioDeEntrega(id);
+        if (propietario.filter(cuenta -> cuenta != usuario).isPresent() || (cuentas.habilitado() && !propietario.isPresent())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
     }
 }

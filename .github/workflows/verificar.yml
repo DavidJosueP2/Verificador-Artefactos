@@ -1,4 +1,4 @@
-name: Revisión de artefactos
+name: Construir y publicar entrega
 
 on:
   push:
@@ -42,7 +42,7 @@ jobs:
           (cd candidato && zip -qr ../entrega.zip servidor web)
       - uses: actions/upload-artifact@v4.6.2
         with:
-          name: entrega
+          name: entrega-intermedia-${{ github.run_attempt }}
           path: entrega.zip
           if-no-files-found: error
 
@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4.3.0
         with:
-          name: entrega
+          name: entrega-intermedia-${{ github.run_attempt }}
           path: candidato
       - uses: sigstore/cosign-installer@v3.10.0
         with:
@@ -73,79 +73,28 @@ jobs:
             --bundle evidencias/firma.sigstore.json evidencias/procedencia.json
       - uses: actions/upload-artifact@v4.6.2
         with:
-          name: procedencia-firmada
+          name: procedencia-firmada-${{ github.run_attempt }}
           path: evidencias/
           if-no-files-found: error
 
-  verificar:
-    name: Verificar entrega
+  publicar:
+    name: Publicar entrega para la GitHub App
     needs: [compilar, firmar]
     if: always() && needs.compilar.result == 'success' && (needs.firmar.result == 'success' || needs.firmar.result == 'skipped')
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4.2.2
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          persist-credentials: false
       - uses: actions/download-artifact@v4.3.0
         with:
-          name: entrega
-          path: candidato
+          name: entrega-intermedia-${{ github.run_attempt }}
+          path: entrega
       - uses: actions/download-artifact@v4.3.0
         if: needs.firmar.result == 'success'
         with:
-          name: procedencia-firmada
-          path: evidencias
-      - name: Iniciar verificador local del runner
-        env:
-          VERIFICADOR_CONFIANZA_EMISOR: https://token.actions.githubusercontent.com
-        run: |
-          export VERIFICADOR_CONFIANZA_IDENTIDAD="https://github.com/$GITHUB_REPOSITORY/.github/workflows/verificar.yml@$GITHUB_REF"
-          export VERIFICADOR_CONFIANZA_CONSTRUCTOR="https://github.com/$GITHUB_REPOSITORY/.github/workflows/verificar.yml#github-actions"
-          export VERIFICADOR_CONFIANZA_TIPO="https://github.com/$GITHUB_REPOSITORY/.github/workflows/verificar.yml#entrega-war-angular-v1"
-          VERIFICADOR_CONFIANZA_PARAMETROS="$(python3 -c 'import json, os; print(json.dumps(dict(repository=os.environ["GITHUB_REPOSITORY"], ref=os.environ["GITHUB_REF"], revision=os.environ["GITHUB_SHA"])))')"
-          export VERIFICADOR_CONFIANZA_PARAMETROS
-          docker compose up -d --build backend
-          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 2 \
-            http://localhost:8080/verificador-artefactos/api/verificaciones/catalogo --output /dev/null
-      - name: Evaluar la entrega
-        env:
-          FIRMADA: ${{ needs.firmar.result }}
-        run: |
-          args=()
-          if [ "$FIRMADA" = "success" ]; then
-            args+=(--procedencia evidencias/procedencia.json --firma evidencias/firma.sigstore.json --exigir-perfil)
-          fi
-          python3 scripts/revisar_entrega.py candidato/entrega.zip --informe informe.json --evidencias expediente "${args[@]}"
-      - name: Publicar resumen en la ejecución
-        if: always()
-        run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          from pathlib import Path
-          print("## Verificación de la entrega")
-          ruta = Path("informe.json")
-          if not ruta.exists():
-              print("El servicio no produjo un informe. Consulta el registro de este job.")
-          else:
-              informe = json.loads(ruta.read_text())
-              resultados = informe.get("informe") or {}
-              print("**" + resultados.get("decision", informe["estado"]) + "**")
-              print()
-              print("| Control | Estado |")
-              print("|---|---|")
-              for control in resultados.get("controles", []):
-                  print(f"| {control['id']} | {control['estado']} |")
-          PY
+          name: procedencia-firmada-${{ github.run_attempt }}
+          path: entrega
       - uses: actions/upload-artifact@v4.6.2
-        if: always()
         with:
-          name: informe-verificador
-          path: |
-            informe.json
-            expediente/
-          if-no-files-found: ignore
-      - name: Registrar diagnóstico
-        if: failure()
-        run: docker compose logs --tail 100 backend postgres
+          name: eeasa-entrega-${{ github.run_attempt }}
+          path: entrega/
+          if-no-files-found: error
