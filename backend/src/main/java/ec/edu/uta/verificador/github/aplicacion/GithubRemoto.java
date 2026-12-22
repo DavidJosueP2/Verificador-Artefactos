@@ -20,6 +20,7 @@ public interface GithubRemoto {
     List<JsonNode> workflows(String token, String repositorio) throws IOException;
     String tokenInstalacion(ProyectoGithub proyecto) throws IOException;
     JsonNode repositorioInstalado(ProyectoGithub proyecto, String token) throws IOException;
+    byte[] leerIcono(String repositorio, String ruta, String token) throws IOException;
     JsonNode intento(String repo, String token, long run, int intento) throws IOException;
     List<JsonNode> pulls(String repo, String token, String sha) throws IOException;
     List<JsonNode> artefactos(String repo, String token, long run) throws IOException;

@@ -2,6 +2,7 @@ package ec.edu.uta.verificador.verificacion.interfaces;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
@@ -62,7 +63,9 @@ class VerificacionesController {
         this.especificaciones = especificaciones;
         this.inventarios = inventarios;
         try (InputStream entrada = new ClassPathResource("slsa/catalogo.json").getInputStream()) {
-            this.catalogo = json.readTree(entrada);
+            ObjectNode contenido = (ObjectNode) json.readTree(entrada);
+            contenido.set("fichas", json.valueToTree(especificaciones.ids()));
+            this.catalogo = contenido;
         }
     }
 
@@ -120,9 +123,15 @@ class VerificacionesController {
         detalle.put("especificacion", ficha);
         detalle.put("resultado", resultado);
         detalle.put("evaluacion", evaluacion);
-        String huella = huellaInventario(informe, control);
-        detalle.put("evidencias", huella != null && Files.isRegularFile(archivos.evidencia(id, INVENTARIO), LinkOption.NOFOLLOW_LINKS)
-            ? Collections.singletonMap(INVENTARIO, huella) : Collections.emptyMap());
+        Map<String, String> evidencias = new LinkedHashMap<>();
+        for (JsonNode nombre : ficha.path("evidencias")) {
+            String archivo = nombre.asText();
+            String huella = informe.path("evidencias").path(archivo).asText();
+            if (huella.matches("[a-f0-9]{64}") && Files.isRegularFile(archivos.evidencia(id, archivo), LinkOption.NOFOLLOW_LINKS)) {
+                evidencias.put(archivo, huella);
+            }
+        }
+        detalle.put("evidencias", evidencias);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(detalle);
     }
 

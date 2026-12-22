@@ -2,14 +2,15 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ChevronRight, LucideAngularModule } from 'lucide-angular';
+import { ChevronRight, GitBranch, GitCommitHorizontal, LucideAngularModule } from 'lucide-angular';
 import { catchError, EMPTY, exhaustMap, finalize, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { IconoProyectoComponent } from './icono-proyecto.component';
 import { Actividad, Proyecto, ProyectosApi, autorizarGithub, errorProyecto, estadosActividad, origenActividad, proyectoActivo } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton],
+  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton, IconoProyectoComponent],
   templateUrl: './proyecto-actividad.component.html',
 })
 export class ProyectoActividadComponent implements OnInit {
@@ -23,6 +24,12 @@ export class ProyectoActividadComponent implements OnInit {
   protected readonly estados = estadosActividad;
   protected readonly origen = origenActividad;
   protected readonly flechaIngreso = ChevronRight;
+  protected readonly iconoRama = GitBranch;
+  protected readonly iconoCommit = GitCommitHorizontal;
+
+  protected enlaceCommit(proyecto: Proyecto, sha: string): string {
+    return 'https://github.com/' + proyecto.nombreRepositorio + '/commit/' + encodeURIComponent(sha);
+  }
 
   constructor(private api: ProyectosApi, protected ruta: ActivatedRoute, private router: Router, private destroy: DestroyRef) {
     this.proyecto = proyectoActivo(ruta.snapshot).proyecto;

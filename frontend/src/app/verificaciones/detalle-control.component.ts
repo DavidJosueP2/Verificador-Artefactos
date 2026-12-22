@@ -131,8 +131,12 @@ export class DetalleControlComponent implements OnChanges {
     return this.detalle?.evaluacion?.detalle ?? this.detalle?.resultado?.detalle ?? '';
   }
 
-  protected get descarga(): string {
-    return '/verificador-artefactos/api/verificaciones/' + encodeURIComponent(this.entrega) + '/evidencias/inventario.json';
+  protected descarga(archivo: string): string {
+    return '/verificador-artefactos/api/verificaciones/' + encodeURIComponent(this.entrega) + '/evidencias/' + encodeURIComponent(archivo);
+  }
+
+  protected get evidenciaInventario(): boolean {
+    return this.control === 'LOCAL-01' && !!this.detalle?.evidencias['inventario.json'];
   }
 
   protected get ejecucionProyecto(): string { return this.volver[this.volver.length - 1]; }
@@ -169,7 +173,7 @@ export class DetalleControlComponent implements OnChanges {
   }
 
   protected pagina(pagina: number): void {
-    if (!this.detalle?.evidencias['inventario.json']) return;
+    if (!this.evidenciaInventario) return;
     this.consultaInventario?.unsubscribe();
     this.cargandoInventario = true;
     this.errorInventario = this.copiado = '';

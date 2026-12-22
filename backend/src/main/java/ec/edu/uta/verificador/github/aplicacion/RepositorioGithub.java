@@ -20,6 +20,7 @@ public interface RepositorioGithub {
     Optional<Long> usuarioDeEntrega(UUID entrega);
     Optional<EjecucionGithub> reclamar();
     void registrarCheck(UUID id, String commit, long check);
+    void registrarOrigen(UUID id, String rama, String revision);
     void esperarRevision(UUID id, UUID entrega);
     void esperar(UUID id);
     void prepararPublicacion(UUID id, String conclusion, String resumen);

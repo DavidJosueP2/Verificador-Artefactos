@@ -21,6 +21,7 @@ export class ProyectoFormularioComponent implements OnInit {
   protected opcionesWorkflow: UiOption<number>[] = [];
   protected workflow?: number;
   protected nombre = '';
+  protected rutaIcono = '';
   protected comando = '';
   protected salidas = '';
   protected patronArtefacto = 'eeasa-entrega-{intento}';
@@ -42,6 +43,7 @@ export class ProyectoFormularioComponent implements OnInit {
     if (this.proyecto) {
       const p = this.proyecto;
       this.nombre = p.nombre;
+      this.rutaIcono = p.rutaIcono ?? '';
       this.comando = p.comando ?? '';
       this.salidas = p.salidas ?? '';
       this.patronArtefacto = p.patronArtefacto;
@@ -86,6 +88,7 @@ export class ProyectoFormularioComponent implements OnInit {
     if (repo?.id === this.repositorio?.id) return;
     this.repositorio = repo;
     this.nombre = repo?.nombre.split('/').pop() ?? '';
+    this.rutaIcono = '';
     this.workflow = undefined;
     this.comando = '';
     this.salidas = '';
@@ -113,6 +116,7 @@ export class ProyectoFormularioComponent implements OnInit {
       workflow: this.workflow, patronArtefacto: this.patronArtefacto,
       comando: this.modo === 'servidor' ? this.comando : null,
       salidas: this.modo === 'servidor' ? this.salidas : null,
+      rutaIcono: this.rutaIcono.trim() || null,
     }).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.guardando = false)).subscribe({
       next: proyecto => void this.router.navigate(['/proyectos', proyecto.id]),
       error: e => this.error = errorProyecto(e, 'No se pudo guardar el proyecto.'),

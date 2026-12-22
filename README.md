@@ -47,6 +47,8 @@ En [Proyectos](http://localhost:4200/proyectos), conecta tu cuenta de GitHub, au
 
 El check **EEASA / Verificación de artefactos** lleva al expediente de la revisión en el verificador. El backend genera ese enlace a partir de `GITHUB_UI_URL`, que debe contener la dirección del frontend. Para las pruebas en el mismo equipo, usa `http://localhost:4200`.
 
+El resumen muestra la rama y el commit registrados para la última revisión. Para dar al proyecto su propio icono, añade `.github/project-icon.svg` o `.github/project-icon.png` a la rama predeterminada, o indica la ruta de una imagen en **Configuración**. La GitHub App necesita permiso de lectura de contenidos para obtener el archivo.
+
 La interfaz, el worker y PostgreSQL se quedan en tu equipo. GitHub necesita una URL HTTPS accesible para entregar los webhooks. Abre un túnel **solamente al puerto 8081**, que publica una única ruta para webhooks. El puerto 4200 queda para la interfaz y el 8080 para la API local.
 
 Si ejecutas Spring Boot y Angular directamente, carga las variables de la GitHub App en la terminal del backend antes de arrancarlo. Para `GITHUB_PRIVATE_KEY_FILE` usa la ruta absoluta de la llave en Windows. Con el backend activo en `127.0.0.1:8080`, ejecuta `python scripts/webhook_local.py` desde la raíz y apunta el túnel a `http://127.0.0.1:8081`. El puerto 8081 debe quedar disponible para ese receptor local.
@@ -163,14 +165,14 @@ apps/web/dist
 
 ## API local
 
-Desde **Resultado → LOCAL-01** en el expediente de una revisión se puede consultar la ficha técnica versionada, las verificaciones observadas y su inventario. Las evaluaciones nuevas conservan por separado la versión del control, los estados de cada paso y los datos de ejecución. Las antiguas conservan su resumen e inventario publicado. El detalle se consulta por el identificador de la entrega y no dispara una nueva evaluación.
+Desde **Resultado** en el expediente se puede abrir la ficha de cualquiera de los diez controles ejecutados por el perfil. Las evaluaciones nuevas conservan la versión del control, los estados de cada paso y los datos de ejecución. Las antiguas conservan sus resúmenes y evidencias publicadas. LOCAL-01 permite consultar el inventario por páginas. Abrir una ficha consulta la evaluación guardada.
 
 | Método | Ruta bajo `/verificador-artefactos/api` |
 |---|---|
 | POST | `/verificaciones` multipart con `archivo` obligatorio y `procedencia` y `firma` opcionales |
 | GET | `/verificaciones/{id}` estado, informe y huellas |
 | GET | `/verificaciones/{id}/evidencias/{nombre}` descarga de evidencias del informe |
-| GET | `/verificaciones/{id}/controles/LOCAL-01` especificación y resultado histórico |
+| GET | `/verificaciones/{id}/controles/{control}` especificación y resultado histórico |
 | GET | `/verificaciones/{id}/controles/LOCAL-01/inventario` inventario paginado con `pagina`, `tamano` de 1 a 100 y `buscar` |
 | GET | `/verificaciones/catalogo` catálogo y referencias |
 

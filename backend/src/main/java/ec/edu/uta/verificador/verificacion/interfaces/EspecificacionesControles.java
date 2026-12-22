@@ -9,11 +9,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 @Component
 final class EspecificacionesControles {
     // Ordenar primero la versión vigente de cada control. Las versiones anteriores se conservan.
-    private static final String[] ARCHIVOS = {"LOCAL-01-1.0.0.json"};
+    private static final String[] ARCHIVOS = {
+        "LOCAL-01-1.0.0.json", "LOCAL-02-1.0.0.json", "CV-B08.1-1.0.0.json", "CV-B07.1-1.0.0.json",
+        "CV-B07.2-1.0.0.json", "CV-B04.1-1.0.0.json", "CV-B14.2-1.0.0.json", "CV-B15.3-1.0.0.json",
+        "CV-B17.1-1.0.0.json", "CV-B17.2-1.0.0.json"
+    };
     private final Map<String, JsonNode> vigentes = new LinkedHashMap<>();
     private final Map<String, JsonNode> versiones = new LinkedHashMap<>();
 
@@ -31,4 +36,6 @@ final class EspecificacionesControles {
     JsonNode obtener(String id, String version) {
         return version == null ? vigentes.get(id) : versiones.get(id + "/" + version);
     }
+
+    Set<String> ids() { return java.util.Collections.unmodifiableSet(vigentes.keySet()); }
 }

@@ -20,10 +20,13 @@ public final class EjecucionGithub {
     public final String resumen;
     public final int errores;
     public final Instant creadaEn;
+    public final String ramaFuente;
+    public final String revisionFuente;
 
     public EjecucionGithub(UUID id, UUID proyecto, long run, int intento, long workflow, String artefacto,
                            Estado estado, UUID entrega, String commit, Long check,
-                           String conclusion, String resumen, int errores, Instant creadaEn) {
+                           String conclusion, String resumen, int errores, Instant creadaEn,
+                           String ramaFuente, String revisionFuente) {
         this.id = id;
         this.proyecto = proyecto;
         this.run = run;
@@ -38,5 +41,7 @@ public final class EjecucionGithub {
         this.resumen = resumen;
         this.errores = errores;
         this.creadaEn = creadaEn;
+        this.ramaFuente = ramaFuente;
+        this.revisionFuente = revisionFuente;
     }
 }

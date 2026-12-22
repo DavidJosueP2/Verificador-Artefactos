@@ -8,12 +8,16 @@
 
   <p *ngIf="aviso | async as mensaje" class="mb-4 text-sm text-muted-foreground" role="status">{{ mensaje }}</p>
   <ng-container *ngIf="estado.proyecto as proyecto; else inaccesible">
-    <header class="mb-5">
-      <div class="flex flex-wrap items-center gap-3">
-        <h1 class="break-words font-serif text-3xl font-medium tracking-tight">{{ proyecto.nombre }}</h1>
-        <span uiBadge [variant]="proyecto.activo ? 'success' : 'secondary'">{{ proyecto.activo ? 'Activo' : 'Pausado' }}</span>
+    <header class="mb-5 flex items-center gap-3 sm:gap-4">
+      <app-icono-proyecto [id]="proyecto.id" [ruta]="proyecto.rutaIcono"
+        tamano="grande"></app-icono-proyecto>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 class="min-w-0 break-words font-serif text-3xl font-medium tracking-tight">{{ proyecto.nombre }}</h1>
+          <span uiBadge [variant]="proyecto.activo ? 'success' : 'secondary'">{{ proyecto.activo ? 'Activo' : 'Pausado' }}</span>
+        </div>
+        <p class="mt-1 break-all text-sm text-muted-foreground">{{ proyecto.nombreRepositorio }}</p>
       </div>
-      <p class="mt-1 break-all text-sm text-muted-foreground">{{ proyecto.nombreRepositorio }}</p>
     </header>
 
     <nav aria-label="Secciones del proyecto" class="mb-6 flex flex-wrap items-center gap-1 border-b border-border pb-2 text-sm">

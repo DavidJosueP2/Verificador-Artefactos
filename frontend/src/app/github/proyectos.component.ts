@@ -3,11 +3,12 @@ import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { IconoProyectoComponent } from './icono-proyecto.component';
 import { Proyecto, ProyectosApi, avisoConexion, errorProyecto } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, UiBadge, UiButton],
+  imports: [CommonModule, RouterLink, UiBadge, UiButton, IconoProyectoComponent],
   templateUrl: './proyectos.component.html',
 })
 export class ProyectosComponent implements OnInit {

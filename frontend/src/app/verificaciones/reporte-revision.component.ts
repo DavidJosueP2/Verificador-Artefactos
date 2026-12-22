@@ -11,6 +11,7 @@ type EstadoControl = 'ACREDITADO' | 'REFUTADO' | 'INDETERMINADO' | 'NO_APLICA' |
 
 export interface Catalogo {
   version: string;
+  fichas?: string[];
   unidades: Array<{ id: string; nombre: string; controles: Array<{ id: string; nombre: string; disponible: boolean }> }>;
   referencias: Record<string, string>;
 }
@@ -43,7 +44,7 @@ export class ReporteRevisionComponent implements OnChanges {
   @Input() vista: 'resultado' | 'evidencias' = 'resultado';
   @Input() rutaRevision: string[] = [];
   protected readonly flechaIngreso = ChevronRight;
-  protected readonly fichas = ['LOCAL-01'];
+  protected get fichas(): string[] { return this.catalogo?.fichas ?? ['LOCAL-01']; }
 
   protected readonly api = verificacionesApi;
   protected readonly estados = {

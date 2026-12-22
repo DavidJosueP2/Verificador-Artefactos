@@ -48,6 +48,10 @@
     <label class="grid min-w-0 content-start gap-2 text-sm font-semibold">Nombre del proyecto
       <input uiInput name="nombre" [(ngModel)]="nombre" maxlength="100" required>
     </label>
+    <label class="grid min-w-0 content-start gap-2 text-sm font-semibold sm:col-span-2">Ruta del icono en GitHub
+      <input uiInput name="rutaIcono" [(ngModel)]="rutaIcono" maxlength="240" placeholder=".github/project-icon.svg">
+      <span class="text-xs font-normal text-muted-foreground">Opcional. Usa una ruta relativa de la rama predeterminada, en formato SVG, PNG, WEBP o ICO.</span>
+    </label>
 
     <fieldset class="sm:col-span-2">
       <legend class="mb-2 text-sm font-semibold">Fuente de la entrega</legend>

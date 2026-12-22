@@ -3,11 +3,12 @@ import { Component } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { IconoProyectoComponent } from './icono-proyecto.component';
 import { ProyectoCargado, avisoConexion } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, RouterOutlet, UiBadge, UiButton],
+  imports: [CommonModule, RouterLink, RouterLinkActive, RouterOutlet, UiBadge, UiButton, IconoProyectoComponent],
   templateUrl: './proyecto.component.html',
 })
 export class ProyectoComponent {

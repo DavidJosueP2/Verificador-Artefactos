@@ -123,15 +123,15 @@
       </div>
     </section>
 
-    <section *ngSwitchCase="'evidencias'" class="min-w-0 space-y-4" aria-label="Evidencias de LOCAL-01">
-      <div *ngIf="d.evidencias['inventario.json'] as huella; else sinInventario" class="space-y-4 rounded-xl bg-card p-4 sm:p-5">
+    <section *ngSwitchCase="'evidencias'" class="min-w-0 space-y-4" aria-label="Evidencias del control">
+      <div *ngIf="evidenciaInventario; else archivosEvidencia" class="space-y-4 rounded-xl bg-card p-4 sm:p-5">
         <header class="flex flex-wrap items-start justify-between gap-3">
           <div class="max-w-prose min-w-0">
             <h3 class="text-base font-semibold">Inventario de archivos</h3>
             <p class="mt-1 text-sm text-muted-foreground">Rutas observadas, tamaños y SHA-256 calculados durante la lectura.</p>
-            <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 del inventario · {{ huella }}</p>
+            <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 del inventario · {{ d.evidencias['inventario.json'] }}</p>
           </div>
-          <a uiButton variant="secondary" size="sm" [href]="descarga" download>Descargar JSON</a>
+          <a uiButton variant="secondary" size="sm" [href]="descarga('inventario.json')" download>Descargar JSON</a>
         </header>
         <form (ngSubmit)="buscarArchivos()" class="flex flex-wrap items-end gap-2">
           <label class="grid min-w-0 flex-1 gap-1 text-sm font-medium">Buscar por ruta
@@ -167,7 +167,20 @@
         </ng-container>
         <p *ngIf="copiado" role="status" class="text-sm text-muted-foreground">{{ copiado }}</p>
       </div>
-      <ng-template #sinInventario><p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">Esta revisión no tiene un inventario publicado.</p></ng-template>
+      <ng-template #archivosEvidencia>
+        <ng-container *ngIf="d.evidencias | keyvalue as archivos">
+          <ul *ngIf="archivos.length; else sinEvidencia" class="divide-y divide-border rounded-xl bg-card px-4 sm:px-5">
+            <li *ngFor="let archivo of archivos" class="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div class="min-w-0 space-y-1">
+                <p class="break-all text-sm font-semibold">{{ archivo.key }}</p>
+                <p class="break-all font-mono text-xs text-muted-foreground">SHA-256 {{ archivo.value }}</p>
+              </div>
+              <a uiButton variant="secondary" size="sm" [href]="descarga(archivo.key)" download>Descargar</a>
+            </li>
+          </ul>
+        </ng-container>
+        <ng-template #sinEvidencia><p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">Esta revisión no tiene archivos de evidencia disponibles para este control.</p></ng-template>
+      </ng-template>
     </section>
 
     <section *ngSwitchCase="'trazabilidad'" class="max-w-4xl rounded-xl bg-card p-5 sm:p-6" aria-label="Trazabilidad del control">
@@ -190,8 +203,10 @@
           <div><dt class="font-semibold">Tipo del artefacto</dt><dd>{{ e.tipoArtefacto }}</dd></div>
         </ng-container>
         <div class="sm:col-span-2"><dt class="font-semibold">Evidencia asociada</dt>
-          <dd *ngIf="d.evidencias['inventario.json']; else sinVinculo"><a [routerLink]="[]" [queryParams]="{seccion: 'evidencias'}" class="underline underline-offset-4">inventario.json</a></dd>
-          <ng-template #sinVinculo><dd>Sin inventario publicado</dd></ng-template>
+          <dd *ngIf="(d.evidencias | keyvalue)?.length; else sinVinculo">
+            <a [routerLink]="[]" [queryParams]="{seccion: 'evidencias'}" class="underline underline-offset-4">Consultar archivos</a>
+          </dd>
+          <ng-template #sinVinculo><dd>Sin archivos publicados</dd></ng-template>
         </div>
       </dl>
     </section>

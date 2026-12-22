@@ -17,13 +17,14 @@ class GithubPostgres implements RepositorioGithub {
         r.getObject("id", UUID.class), r.getLong("usuario_github"), r.getLong("instalacion"),
         r.getLong("repositorio"), r.getString("nombre_repositorio"), r.getString("nombre_proyecto"),
         r.getLong("workflow"), r.getString("patron_artefacto"), r.getBoolean("activo"),
-        r.getString("comando"), r.getString("salidas"));
+        r.getString("comando"), r.getString("salidas"), r.getString("ruta_icono"));
     private static final RowMapper<EjecucionGithub> EJECUCION = (r, n) -> new EjecucionGithub(
         r.getObject("id", UUID.class), r.getObject("proyecto", UUID.class), r.getLong("run_id"),
         r.getInt("intento"), r.getLong("workflow"), r.getString("artefacto"),
         EjecucionGithub.Estado.valueOf(r.getString("estado")), r.getObject("entrega", UUID.class),
         r.getString("commit_sha"), r.getObject("check_id", Long.class), r.getString("conclusion"),
-        r.getString("resumen"), r.getInt("errores"), r.getTimestamp("creada_en").toInstant());
+        r.getString("resumen"), r.getInt("errores"), r.getTimestamp("creada_en").toInstant(),
+        r.getString("rama_fuente"), r.getString("revision_fuente"));
 
     private final JdbcTemplate jdbc;
 
@@ -45,12 +46,13 @@ class GithubPostgres implements RepositorioGithub {
     public ProyectoGithub guardar(ProyectoGithub p) {
         List<ProyectoGithub> filas = jdbc.query(
             "INSERT INTO github_proyecto(id,usuario_github,instalacion,repositorio,nombre_repositorio,nombre_proyecto," +
-            "workflow,patron_artefacto,comando,salidas) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(instalacion,repositorio) DO UPDATE " +
+            "workflow,patron_artefacto,comando,salidas,ruta_icono) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(instalacion,repositorio) DO UPDATE " +
             "SET nombre_repositorio=excluded.nombre_repositorio,nombre_proyecto=excluded.nombre_proyecto," +
-            "workflow=excluded.workflow,patron_artefacto=excluded.patron_artefacto,comando=excluded.comando,salidas=excluded.salidas,activo=true " +
+            "workflow=excluded.workflow,patron_artefacto=excluded.patron_artefacto,comando=excluded.comando," +
+            "salidas=excluded.salidas,ruta_icono=excluded.ruta_icono,activo=true " +
             "WHERE github_proyecto.usuario_github=excluded.usuario_github RETURNING *",
             PROYECTO, p.id, p.usuario, p.instalacion, p.repositorio, p.nombreRepositorio, p.nombre, p.workflow, p.patronArtefacto,
-            p.comando, p.salidas);
+            p.comando, p.salidas, p.rutaIcono);
         return filas.stream().findFirst().orElseThrow(() ->
             new IllegalStateException("El repositorio está vinculado por otro usuario."));
     }
@@ -108,6 +110,11 @@ class GithubPostgres implements RepositorioGithub {
     @Override
     public void registrarCheck(UUID id, String commit, long check) {
         jdbc.update("UPDATE github_ejecucion SET commit_sha=?,check_id=? WHERE id=?", commit, check, id);
+    }
+
+    @Override
+    public void registrarOrigen(UUID id, String rama, String revision) {
+        jdbc.update("UPDATE github_ejecucion SET rama_fuente=?,revision_fuente=? WHERE id=?", rama, revision, id);
     }
 
     @Override

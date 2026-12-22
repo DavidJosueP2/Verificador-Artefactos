@@ -31,6 +31,7 @@ export interface Proyecto {
   activo: boolean;
   comando: string | null;
   salidas: string | null;
+  rutaIcono?: string | null;
 }
 
 interface EjecucionGithub {
@@ -43,6 +44,8 @@ interface EjecucionGithub {
   conclusion?: string;
   resumen?: string;
   creadaEn?: string;
+  ramaFuente?: string;
+  revisionFuente?: string;
 }
 
 interface ConstruccionServidor {
@@ -71,6 +74,7 @@ export type Actividad = {
   bitacora?: string;
   aviso?: string;
   conclusion?: string;
+  commitDeCheck?: boolean;
 };
 
 export interface ProyectoCargado {
@@ -87,6 +91,7 @@ export interface Vinculo {
   patronArtefacto: string;
   comando: string | null;
   salidas: string | null;
+  rutaIcono: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -136,7 +141,8 @@ function actividad(registro: ConstruccionServidor | EjecucionGithub): Actividad 
   if ('run' in registro) {
     return {
       id: registro.id, tipo: 'actions', run: registro.run, intento: registro.intento,
-      commit: registro.commit, estado: registro.estado, entrega: registro.entrega,
+      commit: registro.revisionFuente ?? registro.commit, rama: registro.ramaFuente,
+      commitDeCheck: !registro.revisionFuente && !!registro.commit, estado: registro.estado, entrega: registro.entrega,
       aviso: registro.entrega ? undefined : registro.resumen, conclusion: registro.conclusion, fecha: registro.creadaEn,
     };
   }

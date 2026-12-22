@@ -7,6 +7,7 @@ import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
 import ec.edu.uta.verificador.github.aplicacion.IntegracionGithub;
+import ec.edu.uta.verificador.github.aplicacion.IconosProyectos;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioConstrucciones;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,7 +41,7 @@ class GithubControllerTest {
     private final ConstruirEnServidor constructor = mock(ConstruirEnServidor.class);
     private final Acceder acceso = mock(Acceder.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new GithubController(
-        github, new IntegracionGithub(github, repo), repo, constructor, acceso)).build();
+        github, new IntegracionGithub(github, repo), repo, constructor, acceso, new IconosProyectos(github))).build();
 
     @Test
     void oauthVinculaSesionYConsumeEstadoUnaSolaVez() throws Exception {
@@ -82,7 +84,7 @@ class GithubControllerTest {
         ConstruirEnServidor construir = new ConstruirEnServidor(construcciones, repo, github,
             entregas, new ObjectMapper());
         MockMvc api = MockMvcBuilders.standaloneSetup(new GithubController(
-            github, new IntegracionGithub(github, repo), repo, construir, acceso)).build();
+            github, new IntegracionGithub(github, repo), repo, construir, acceso, new IconosProyectos(github))).build();
         MockHttpSession otraCuenta = sesion(new Cuenta(50, "otra-cuenta", 50L));
         String ruta = "/api/github/proyectos/" + proyecto + "/revisiones/" + revision;
 
@@ -124,6 +126,33 @@ class GithubControllerTest {
             .andExpect(status().isSeeOther()).andReturn();
         mvc.perform(get("/api/github/callback").session((MockHttpSession) intento.getRequest().getSession(false)))
             .andExpect(redirectedUrl("http://localhost:4200/acceso?conexion=cancelada&volver=%2Fproyectos%2F123%2Frevisiones%2F456"));
+    }
+
+    @Test
+    void iconoDelRepositorioUsaElArchivoDelProyectoYSuPermiso() throws Exception {
+        UUID id = UUID.randomUUID();
+        String ruta = "web/identidad.svg";
+        ProyectoGithub proyecto = new ProyectoGithub(id, 9, 10, 20, "eeasa/portal", "Portal",
+            30, "eeasa-entrega-{intento}", true, null, null, ruta);
+        when(repo.proyecto(id)).thenReturn(Optional.of(proyecto));
+        when(github.habilitado()).thenReturn(true);
+        when(github.tokenInstalacion(proyecto)).thenReturn("token");
+        byte[] svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes(StandardCharsets.UTF_8);
+        when(github.leerIcono("eeasa/portal", ruta, "token")).thenReturn(svg);
+
+        mvc.perform(get("/api/github/proyectos/{id}/icono", id)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/github/proyectos/{id}/icono", id).session(sesion(new Cuenta(4, "Otra", 5L))))
+            .andExpect(status().isNotFound());
+        verify(github, never()).tokenInstalacion(proyecto);
+
+        MockHttpSession titular = sesion(new Cuenta(51, "Titular", 9L));
+        mvc.perform(get("/api/github/proyectos/{id}/icono", id).session(titular))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("image/svg+xml"))
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(content().bytes(svg));
+        mvc.perform(get("/api/github/proyectos/{id}/icono", id).session(titular)).andExpect(status().isOk());
+        verify(github, times(1)).leerIcono("eeasa/portal", ruta, "token");
     }
 
     private static MockHttpSession sesion(Cuenta cuenta) {

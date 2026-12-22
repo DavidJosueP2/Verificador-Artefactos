@@ -2,6 +2,7 @@
   "id": "LOCAL-01",
   "nombre": "Contenedor e inventario de archivos",
   "version": "1.0.0",
+  "evidencias": ["inventario.json"],
   "dimension": "Composición e integridad de lectura",
   "descripcion": "Admite entregas WAR, JAR y ZIP que el lector puede recorrer bajo los límites del perfil y registra los archivos observados.",
   "objetivo": "Obtener un inventario reproducible de las rutas, tamaños y huellas de los archivos leídos en una entrega admitida.",

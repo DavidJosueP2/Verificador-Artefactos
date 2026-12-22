@@ -87,6 +87,9 @@ class ProcesarCompilacionGithub {
             throw new IOException("El intento consultado no coincide con el evento autorizado.");
         }
         String commit = commitParaCheck(p, repo, token, run);
+        String rama = run.path("head_branch").asText("");
+        repositorio.registrarOrigen(t.id, rama.isEmpty() || rama.length() > 255 || rama.chars().anyMatch(Character::isISOControl)
+            ? null : rama, run.path("head_sha").asText());
         if (t.check == null) {
             long check = github.iniciarCheck(repo, token, commit, t.proyecto, t.id);
             repositorio.registrarCheck(t.id, commit, check);

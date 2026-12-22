@@ -143,6 +143,21 @@ class GithubHttp implements GithubRemoto {
     }
 
     @Override
+    public byte[] leerIcono(String repositorio, String archivo, String token) throws IOException {
+        HttpUriRequest req = RequestBuilder.copy(api("GET", ruta(repositorio) + "/contents/" + archivo, token, null))
+            .setHeader("Accept", "application/vnd.github.raw+json")
+            .setConfig(RequestConfig.custom().setConnectTimeout(4000).setConnectionRequestTimeout(4000).setSocketTimeout(5000).build())
+            .build();
+        try (CloseableHttpResponse respuesta = cliente.execute(req);
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            if (respuesta.getStatusLine().getStatusCode() == 404) return new byte[0];
+            exigirExito(respuesta);
+            copiar(respuesta, bytes, 128 * 1024L, 5);
+            return bytes.toByteArray();
+        }
+    }
+
+    @Override
     public JsonNode intento(String repo, String token, long run, int intento) throws IOException {
         return get(ruta(repo) + "/actions/runs/" + run + "/attempts/" + intento, token);
     }

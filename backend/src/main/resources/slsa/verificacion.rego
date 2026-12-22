@@ -60,4 +60,23 @@ imprevistos := "REFUTADO" if {
     count(object.keys(input.parametros) - object.keys(input.parametros_esperados)) > 0
 }
 
-decision := {"pareja": pareja, "invocacion": invocacion, "imprevistos": imprevistos}
+default parametros_coinciden := true
+
+parametros_coinciden := false if parametros_distintos
+
+default claves_imprevistas := 0
+
+claves_imprevistas := count(object.keys(input.parametros) - object.keys(input.parametros_esperados)) if {
+    is_object(input.parametros_esperados)
+}
+
+decision := {
+    "pareja": pareja,
+    "invocacion": invocacion,
+    "imprevistos": imprevistos,
+    "observaciones": {
+        "tipo_coincide": input.tipo == input.tipo_esperado,
+        "parametros_coinciden": parametros_coinciden,
+        "claves_imprevistas": claves_imprevistas,
+    },
+}

@@ -24,21 +24,21 @@ public class IntegracionGithub {
     }
 
     public ProyectoGithub vincular(long usuario, String token, long instalacion, long id, String nombre,
-                                    long workflow, String artefacto) throws IOException {
+                                    long workflow, String artefacto, String rutaIcono) throws IOException {
         JsonNode repo = permitido(token, instalacion, id);
         String referencia = repo.path("nombre").asText();
         if (!github.workflows(token, referencia).stream().anyMatch(w -> w.path("id").asLong() == workflow)) {
             throw new IllegalArgumentException("El workflow activo seleccionado no pertenece al repositorio.");
         }
         return repositorio.guardar(new ProyectoGithub(UUID.randomUUID(), usuario, instalacion, id,
-            referencia, nombre, workflow, artefacto, true));
+            referencia, nombre, workflow, artefacto, true, null, null, rutaIcono));
     }
 
     public ProyectoGithub vincularServidor(long usuario, String token, long instalacion, long id, String nombre,
-                                            String comando, String salidas) throws IOException {
+                                            String comando, String salidas, String rutaIcono) throws IOException {
         JsonNode repo = permitido(token, instalacion, id);
         return repositorio.guardar(new ProyectoGithub(UUID.randomUUID(), usuario, instalacion, id,
-            repo.path("nombre").asText(), nombre, 0, "eeasa-entrega-{intento}", true, comando, salidas));
+            repo.path("nombre").asText(), nombre, 0, "eeasa-entrega-{intento}", true, comando, salidas, rutaIcono));
     }
 
     private JsonNode permitido(String token, long instalacion, long id) throws IOException {

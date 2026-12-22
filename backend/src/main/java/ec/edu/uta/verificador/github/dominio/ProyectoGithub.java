@@ -1,6 +1,10 @@
 package ec.edu.uta.verificador.github.dominio;
 
 import java.util.UUID;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 public final class ProyectoGithub {
     public final UUID id;
@@ -14,6 +18,17 @@ public final class ProyectoGithub {
     public final boolean activo;
     public final String comando;
     public final String salidas;
+    public final String rutaIcono;
+    private static final Map<String, String> FORMATOS_ICONO;
+
+    static {
+        Map<String, String> formatos = new LinkedHashMap<>();
+        formatos.put(".svg", "image/svg+xml");
+        formatos.put(".png", "image/png");
+        formatos.put(".webp", "image/webp");
+        formatos.put(".ico", "image/x-icon");
+        FORMATOS_ICONO = Collections.unmodifiableMap(formatos);
+    }
 
     public ProyectoGithub(UUID id, long usuario, long instalacion, long repositorio, String nombreRepositorio,
                           String nombre, long workflow, String patronArtefacto, boolean activo) {
@@ -23,6 +38,13 @@ public final class ProyectoGithub {
     public ProyectoGithub(UUID id, long usuario, long instalacion, long repositorio, String nombreRepositorio,
                           String nombre, long workflow, String patronArtefacto, boolean activo,
                           String comando, String salidas) {
+        this(id, usuario, instalacion, repositorio, nombreRepositorio, nombre, workflow, patronArtefacto,
+            activo, comando, salidas, null);
+    }
+
+    public ProyectoGithub(UUID id, long usuario, long instalacion, long repositorio, String nombreRepositorio,
+                          String nombre, long workflow, String patronArtefacto, boolean activo,
+                          String comando, String salidas, String rutaIcono) {
         if (usuario <= 0 || instalacion <= 0 || repositorio <= 0 || (workflow <= 0 && comando == null)
                 || !nombreRepositorio.matches("[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+")) {
             throw new IllegalArgumentException("Repositorio o workflow inválido.");
@@ -42,6 +64,24 @@ public final class ProyectoGithub {
         this.activo = activo;
         this.comando = comando == null ? null : validarComando(comando);
         this.salidas = comando == null ? null : validarSalidas(salidas);
+        this.rutaIcono = validarIcono(rutaIcono);
+    }
+
+    public static String tipoIcono(String ruta) {
+        String nombre = ruta.toLowerCase(Locale.ROOT);
+        return FORMATOS_ICONO.entrySet().stream().filter(e -> nombre.endsWith(e.getKey()))
+            .map(Map.Entry::getValue).findFirst().orElse(null);
+    }
+
+    private static String validarIcono(String ruta) {
+        if (ruta == null || ruta.trim().isEmpty()) return null;
+        String relativa = ruta.trim();
+        if (!relativa.matches("[a-zA-Z0-9._/-]{1,240}") || relativa.startsWith("/") || relativa.contains("//")
+                || java.util.Arrays.asList(relativa.split("/")).contains("..")
+                || java.util.Arrays.asList(relativa.split("/")).contains(".") || tipoIcono(relativa) == null) {
+            throw new IllegalArgumentException("Indica una ruta relativa del repositorio que termine en SVG, PNG, WEBP o ICO.");
+        }
+        return relativa;
     }
 
     private static String validarComando(String comando) {

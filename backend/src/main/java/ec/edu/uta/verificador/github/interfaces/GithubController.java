@@ -5,6 +5,7 @@ import ec.edu.uta.verificador.cuentas.aplicacion.Acceder;
 import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
 import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
 import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
+import ec.edu.uta.verificador.github.aplicacion.IconosProyectos;
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.IntegracionGithub;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
@@ -14,6 +15,7 @@ import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import ec.edu.uta.verificador.github.interfaces.SesionGithub.Usuario;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.*;
@@ -45,14 +47,16 @@ class GithubController {
     private final RepositorioGithub repositorio;
     private final ConstruirEnServidor constructor;
     private final Acceder acceder;
+    private final IconosProyectos iconos;
 
     GithubController(GithubRemoto github, IntegracionGithub integracion, RepositorioGithub repositorio,
-                     ConstruirEnServidor constructor, Acceder acceder) {
+                     ConstruirEnServidor constructor, Acceder acceder, IconosProyectos iconos) {
         this.github = github;
         this.integracion = integracion;
         this.repositorio = repositorio;
         this.constructor = constructor;
         this.acceder = acceder;
+        this.iconos = iconos;
     }
 
     @GetMapping("/estado")
@@ -160,6 +164,17 @@ class GithubController {
         return sinCache(proyectoPropio(id, exigirIdentidadGithub(req)));
     }
 
+    @GetMapping("/proyectos/{id}/icono")
+    ResponseEntity<byte[]> icono(@PathVariable UUID id, HttpServletRequest req) {
+        ProyectoGithub proyecto = proyectoPropio(id, exigirIdentidadGithub(req));
+        return iconos.consultar(proyecto).map(imagen -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .contentType(MediaType.parseMediaType(imagen.tipo))
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
+            .body(imagen.contenido))
+            .orElseGet(() -> ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build());
+    }
+
     @GetMapping("/proyectos/{id}/revisiones/{revision}")
     ResponseEntity<Object> revision(@PathVariable UUID id, @PathVariable UUID revision, HttpServletRequest req)
             throws IOException {
@@ -175,10 +190,10 @@ class GithubController {
         Usuario usuario = exigirUsuario(req);
         if (entrada.comando != null) {
             return sinCache(integracion.vincularServidor(usuario.id, usuario.token, entrada.instalacion,
-                entrada.repositorio, entrada.nombre, entrada.comando, entrada.salidas));
+                entrada.repositorio, entrada.nombre, entrada.comando, entrada.salidas, entrada.rutaIcono));
         }
         return sinCache(integracion.vincular(usuario.id, usuario.token, entrada.instalacion, entrada.repositorio,
-            entrada.nombre, entrada.workflow, entrada.patronArtefacto));
+            entrada.nombre, entrada.workflow, entrada.patronArtefacto, entrada.rutaIcono));
     }
 
     @GetMapping("/proyectos/{id}/construcciones")
@@ -297,6 +312,7 @@ class GithubController {
         public String patronArtefacto;
         public String comando;
         public String salidas;
+        public String rutaIcono;
     }
 
     private static final class OAuthPendiente {
