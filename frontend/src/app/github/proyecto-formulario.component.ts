@@ -1,0 +1,147 @@
+import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize, of, Subscription, switchMap } from 'rxjs';
+import { UiButton, UiInput } from '../ui/primitives';
+import { UiOption, UiSelect } from '../ui/select.component';
+import { ConexionGithub, Proyecto, ProyectosApi, RepositorioGithub, autorizarGithub, avisoConexion, errorProyecto, proyectoActivo } from './proyectos.api';
+
+@Component({
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiInput, UiSelect],
+  templateUrl: './proyecto-formulario.component.html',
+})
+export class ProyectoFormularioComponent implements OnInit {
+  protected conexion?: ConexionGithub;
+  protected proyecto?: Proyecto;
+  protected repositorio?: RepositorioGithub;
+  protected opcionesRepositorio: UiOption<number>[] = [];
+  protected opcionesWorkflow: UiOption<number>[] = [];
+  protected workflow?: number;
+  protected nombre = '';
+  protected comando = '';
+  protected salidas = '';
+  protected patronArtefacto = 'eeasa-entrega-{intento}';
+  protected modo: 'servidor' | 'actions' = 'servidor';
+  protected aviso = '';
+  protected error = '';
+  protected cargando = false;
+  protected guardando = false;
+  protected cargandoWorkflows = false;
+  private repositorios: RepositorioGithub[] = [];
+  private consultaWorkflows?: Subscription;
+
+  constructor(private api: ProyectosApi, private ruta: ActivatedRoute,
+              private router: Router, private destroy: DestroyRef) {}
+
+  ngOnInit(): void {
+    this.proyecto = proyectoActivo(this.ruta.snapshot).proyecto;
+    this.aviso = avisoConexion(this.ruta.snapshot.queryParamMap.get('conexion'));
+    if (this.proyecto) {
+      const p = this.proyecto;
+      this.nombre = p.nombre;
+      this.comando = p.comando ?? '';
+      this.salidas = p.salidas ?? '';
+      this.patronArtefacto = p.patronArtefacto;
+      this.modo = p.comando ? 'servidor' : 'actions';
+      this.workflow = p.workflow || undefined;
+    }
+    this.cargar();
+  }
+
+  protected get autorizar(): string { return autorizarGithub(this.router.url); }
+  protected get volver(): string { return this.proyecto ? '/proyectos/' + this.proyecto.id : '/proyectos'; }
+
+  protected cargar(): void {
+    if (this.cargando) return;
+    this.error = '';
+    this.cargando = true;
+    this.api.conexion().pipe(
+      switchMap(conexion => {
+        this.conexion = conexion;
+        return conexion.usuario ? this.api.repositorios() : of([]);
+      }),
+      takeUntilDestroyed(this.destroy), finalize(() => this.cargando = false),
+    ).subscribe({
+      next: repositorios => {
+        this.repositorios = repositorios;
+        this.opcionesRepositorio = repositorios.map(repo => ({
+          value: repo.id,
+          label: repo.nombre + (repo.privado ? ' · privado' : '') + (repo.administra ? '' : ' · requiere administración'),
+          disabled: !repo.administra,
+        }));
+        const id = this.proyecto?.repositorio ?? this.repositorio?.id;
+        this.repositorio = repositorios.find(repo => repo.id === id && repo.administra);
+        this.actualizarWorkflows();
+      },
+      error: e => this.error = errorProyecto(e, 'No se pudieron cargar los repositorios.'),
+    });
+  }
+
+  protected elegirRepositorio(id: number | null): void {
+    if (this.proyecto) return;
+    const repo = this.repositorios.find(r => r.id === id && r.administra);
+    if (repo?.id === this.repositorio?.id) return;
+    this.repositorio = repo;
+    this.nombre = repo?.nombre.split('/').pop() ?? '';
+    this.workflow = undefined;
+    this.comando = '';
+    this.salidas = '';
+    this.patronArtefacto = 'eeasa-entrega-{intento}';
+    this.actualizarWorkflows();
+  }
+
+  protected cambiarModo(modo: 'servidor' | 'actions'): void {
+    this.modo = modo;
+    this.actualizarWorkflows();
+  }
+
+  protected get puedeGuardar(): boolean {
+    return Boolean(this.repositorio && this.nombre.trim() && !this.guardando && !this.cargando &&
+      (this.modo === 'servidor' ? this.comando.trim() && this.salidas.trim() : this.workflow && !this.cargandoWorkflows));
+  }
+
+  protected guardar(): void {
+    const repo = this.repositorio;
+    if (!repo || !this.puedeGuardar) return;
+    this.guardando = true;
+    this.error = '';
+    this.api.guardar({
+      repositorio: repo.id, instalacion: repo.instalacion, nombre: this.nombre,
+      workflow: this.workflow, patronArtefacto: this.patronArtefacto,
+      comando: this.modo === 'servidor' ? this.comando : null,
+      salidas: this.modo === 'servidor' ? this.salidas : null,
+    }).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.guardando = false)).subscribe({
+      next: proyecto => void this.router.navigate(['/proyectos', proyecto.id]),
+      error: e => this.error = errorProyecto(e, 'No se pudo guardar el proyecto.'),
+    });
+  }
+
+  protected pausar(): void {
+    if (!this.proyecto || this.guardando) return;
+    this.guardando = true;
+    this.error = '';
+    this.api.pausar(this.proyecto.id).pipe(
+      takeUntilDestroyed(this.destroy), finalize(() => this.guardando = false),
+    ).subscribe({
+      next: () => void this.router.navigateByUrl(this.volver),
+      error: e => this.error = errorProyecto(e, 'No se pudo pausar el proyecto.'),
+    });
+  }
+
+  private actualizarWorkflows(): void {
+    this.consultaWorkflows?.unsubscribe();
+    this.opcionesWorkflow = [];
+    const repo = this.repositorio;
+    if (!repo || this.modo !== 'actions') return;
+    this.cargandoWorkflows = true;
+    this.consultaWorkflows = this.api.workflows(repo).pipe(
+      takeUntilDestroyed(this.destroy), finalize(() => this.cargandoWorkflows = false),
+    ).subscribe({
+      next: workflows => this.opcionesWorkflow = workflows.map(w => ({ value: w.id, label: w.nombre })),
+      error: e => this.error = errorProyecto(e, 'No se pudieron consultar los workflows.'),
+    });
+  }
+}

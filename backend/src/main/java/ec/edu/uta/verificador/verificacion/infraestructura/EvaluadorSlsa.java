@@ -10,7 +10,9 @@ import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import ec.edu.uta.verificador.verificacion.aplicacion.EvaluadorEntrega;
+import ec.edu.uta.verificador.verificacion.aplicacion.EvaluacionInterrumpida;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import ec.edu.uta.verificador.verificacion.dominio.EvaluacionControl;
 import ec.edu.uta.verificador.verificacion.dominio.Informe;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.slf4j.Logger;
@@ -34,7 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
-import java.util.zip.ZipException;
+import java.util.Collections;
 
 import static ec.edu.uta.verificador.verificacion.dominio.Resultado.Control.*;
 import static ec.edu.uta.verificador.verificacion.dominio.Resultado.Estado.*;
@@ -75,17 +77,23 @@ class EvaluadorSlsa implements EvaluadorEntrega {
         Path carpeta = disco.carpeta(id);
         Path producto = disco.producto(entrega);
         PerfilVerificacion confianza = perfil.para(disco.contexto(id), json);
+        String huella = DiscoEvidencias.sha256(producto);
         Path temporal = Files.createTempDirectory(carpeta, "evaluacion-");
         List<Resultado> resultados = new ArrayList<>();
-        String huella = DiscoEvidencias.sha256(producto);
         Map<String, String> evidencias = new LinkedHashMap<>();
+        EvaluacionControl contenedor = null;
         try {
             json.writeValue(carpeta.resolve(PERFIL).toFile(), confianza.evidencia(json));
             try (InputStream rego = new ClassPathResource("slsa/verificacion.rego").getInputStream()) {
                 Files.copy(rego, carpeta.resolve(REGLAS), StandardCopyOption.REPLACE_EXISTING);
             }
 
-            examinarContenedor(entrega, producto, carpeta, temporal, resultados);
+            Path expansion = entrega.tipo == Entrega.Tipo.ZIP ? temporal.resolve("contenido") : null;
+            contenedor = EvaluarContenedor.evaluar(entrega, huella, producto, expansion,
+                carpeta.resolve(ARCHIVO_INVENTARIO), json);
+            resultados.add(new Resultado(ENVASE, contenedor.estado, contenedor.detalle));
+            if (contenedor.estado == ACREDITADO) catalogar(id, producto, expansion, carpeta, temporal, resultados);
+            else resultados.add(new Resultado(INVENTARIO, NO_APLICA, "El contenedor no se admitió para catalogación."));
             Path entrada = carpeta.resolve(PROCEDENCIA);
             JsonNode declaracion = leerDeclaracion(entrada, resultados);
             JsonNode predicado = declaracion.path("predicate");
@@ -116,7 +124,10 @@ class EvaluadorSlsa implements EvaluadorEntrega {
                 Path ruta = carpeta.resolve(evidencia);
                 if (Files.isRegularFile(ruta)) evidencias.put(evidencia, DiscoEvidencias.sha256(ruta));
             }
-            return new Informe(PerfilVerificacion.VERSION, huella, resultados, evidencias);
+            return new Informe(PerfilVerificacion.VERSION, huella, resultados, evidencias, Collections.singletonList(contenedor));
+        } catch (IOException | RuntimeException error) {
+            if (contenedor != null) throw new EvaluacionInterrumpida(error, contenedor);
+            throw error;
         } finally {
             try (Stream<Path> rutas = Files.walk(temporal)) {
                 Iterator<Path> hojas = rutas.sorted(Comparator.reverseOrder()).iterator();
@@ -127,20 +138,7 @@ class EvaluadorSlsa implements EvaluadorEntrega {
         }
     }
 
-    private void examinarContenedor(Entrega entrega, Path producto, Path carpeta, Path temporal,
-                                    List<Resultado> resultados) throws IOException {
-        Path expansion = entrega.tipo == Entrega.Tipo.ZIP ? temporal.resolve("contenido") : null;
-        try {
-            List<InventarioEntrega.Archivo> inventario = InventarioEntrega.examinar(producto, expansion);
-            json.writeValue(carpeta.resolve(ARCHIVO_INVENTARIO).toFile(), inventario);
-            resultados.add(new Resultado(ENVASE, ACREDITADO,
-                "Contenedor legible. Inventario observado de " + inventario.size() + " archivos con SHA-256."));
-        } catch (ZipException error) {
-            resultados.add(new Resultado(ENVASE, REFUTADO, error.getMessage()));
-            resultados.add(new Resultado(INVENTARIO, NO_APLICA, "El contenedor no se admitió para catalogación."));
-            return;
-        }
-
+    private void catalogar(UUID id, Path producto, Path expansion, Path carpeta, Path temporal, List<Resultado> resultados) {
         Path salida = temporal.resolve(SBOM);
         try {
             String insumo = expansion == null ? "file:" + producto : "dir:" + expansion;
@@ -154,7 +152,7 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             resultados.add(new Resultado(INVENTARIO, ACREDITADO,
                 "Syft produjo un inventario CycloneDX para el material escaneado. La cobertura de dependencias no se presume exhaustiva."));
         } catch (IOException e) {
-            LOG.warn("Fallo del adaptador Syft para {}", entrega.id, e);
+            LOG.warn("Fallo del adaptador Syft para {}", id, e);
             resultados.add(new Resultado(INVENTARIO, ERROR, "No fue posible ejecutar Syft o conservar el SBOM."));
         }
     }

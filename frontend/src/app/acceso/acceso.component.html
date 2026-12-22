@@ -1,50 +1,53 @@
-<section class="mx-auto w-full max-w-lg px-4 py-12 sm:py-20" aria-labelledby="titulo-acceso">
-  <div class="rounded-2xl bg-card p-6 sm:p-9">
-    <h1 id="titulo-acceso" class="font-serif text-4xl font-medium tracking-tight sm:text-5xl">
-      {{ sesion.estado()?.usuario ? 'Tu cuenta' : registro ? 'Crear cuenta' : 'Iniciar sesión' }}
+<section class="mx-auto w-full max-w-md px-4 py-10 sm:py-16" aria-labelledby="titulo-acceso">
+  <div class="rounded-2xl bg-card p-6 sm:p-8">
+    <h1 id="titulo-acceso" class="font-serif text-3xl font-medium tracking-tight">
+      {{ registro ? 'Crear cuenta' : 'Iniciar sesión' }}
     </h1>
 
-    <ng-container *ngIf="sesion.estado()?.usuario as usuario; else formularioAcceso">
-      <p class="mt-4 text-sm text-muted-foreground">Sesión iniciada como {{ usuario }}.</p>
-      <a uiButton class="mt-5" routerLink="/github">Ir a proyectos</a>
-    </ng-container>
+    <form class="mt-6 grid gap-4" (ngSubmit)="ingresar(formulario)" #formulario="ngForm">
+      <label *ngIf="registro" class="grid gap-2 text-sm font-semibold">
+        Nombre
+        <input uiInput type="text" name="nombre" [(ngModel)]="nombre" autocomplete="name" maxlength="100" required>
+      </label>
 
-    <ng-template #formularioAcceso>
-      <form class="mt-7 grid gap-4" (ngSubmit)="ingresar(formulario)" #formulario="ngForm">
-        <label *ngIf="registro" class="grid gap-2 text-sm font-semibold">
-          Nombre
-          <input uiInput type="text" name="nombre" [(ngModel)]="nombre" autocomplete="name" maxlength="100" required>
-        </label>
+      <label class="grid gap-2 text-sm font-semibold">
+        Correo electrónico
+        <input uiInput type="email" name="correo" [(ngModel)]="correo"
+          [attr.autocomplete]="registro ? 'email' : 'username'" maxlength="254" required email>
+      </label>
 
-        <label class="grid gap-2 text-sm font-semibold">
-          Correo electrónico
-          <input uiInput type="email" name="correo" [(ngModel)]="correo" autocomplete="email" maxlength="254" required email>
-        </label>
-
-        <label class="grid gap-2 text-sm font-semibold">
-          Contraseña
-          <input uiInput type="password" name="clave" [(ngModel)]="clave" [attr.autocomplete]="registro ? 'new-password' : 'current-password'"
-            [minlength]="registro ? 12 : 1" maxlength="128" [attr.aria-describedby]="registro ? 'ayuda-clave' : null" required>
-          <span *ngIf="registro" id="ayuda-clave" class="text-xs font-normal text-muted-foreground">Usa al menos 12 caracteres.</span>
-        </label>
-
-        <p *ngIf="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
-        <button uiButton type="submit" class="mt-1 w-full" [disabled]="formulario.invalid || enviando">
-          {{ enviando ? 'Procesando…' : registro ? 'Crear cuenta' : 'Iniciar sesión' }}
-        </button>
-      </form>
-
-      <div class="mt-5 grid gap-3">
-        <a *ngIf="sesion.estado()?.githubDisponible; else githubPendiente" uiButton variant="secondary" class="w-full"
-          href="/verificador-artefactos/api/github/autorizar">Continuar con GitHub</a>
-        <ng-template #githubPendiente>
-          <button uiButton variant="secondary" type="button" class="w-full" disabled>Continuar con GitHub</button>
-          <p *ngIf="sesion.estado()" class="text-sm text-muted-foreground">El acceso con GitHub se habilita al configurar la integración.</p>
-        </ng-template>
-        <button uiButton variant="ghost" type="button" class="justify-self-start" (click)="cambiarModo()" [disabled]="enviando">
-          {{ registro ? 'Ya tengo una cuenta' : 'Crear una cuenta con correo' }}
-        </button>
+      <div class="grid gap-2">
+        <label for="clave-acceso" class="text-sm font-semibold">Contraseña</label>
+        <div class="relative">
+          <input uiInput id="clave-acceso" class="pr-11" [type]="mostrarClave ? 'text' : 'password'"
+            name="clave" [(ngModel)]="clave" [attr.autocomplete]="registro ? 'new-password' : 'current-password'"
+            [minlength]="registro ? 12 : 1" maxlength="128"
+            [attr.aria-describedby]="registro ? 'ayuda-clave' : null" required>
+          <button uiButton variant="ghost" size="icon" type="button" class="absolute inset-y-0 end-0 rounded-control"
+            [attr.aria-label]="mostrarClave ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            (click)="mostrarClave = !mostrarClave">
+            <lucide-icon [img]="mostrarClave ? iconoOcultarClave : iconoVerClave" [size]="16" aria-hidden="true"></lucide-icon>
+          </button>
+        </div>
+        <p *ngIf="registro" id="ayuda-clave" class="text-xs text-muted-foreground">Usa al menos 12 caracteres.</p>
       </div>
-    </ng-template>
+
+      <p *ngIf="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
+      <button uiButton type="submit" class="mt-1 w-full" [disabled]="formulario.invalid || enviando">
+        {{ enviando ? 'Procesando…' : registro ? 'Crear cuenta' : 'Iniciar sesión' }}
+      </button>
+    </form>
+
+    <div *ngIf="sesion.estado()?.githubDisponible" class="mt-4">
+      <a uiButton variant="secondary" class="w-full" [href]="autorizar">Continuar con GitHub</a>
+    </div>
+
+    <p class="mt-5 text-sm text-muted-foreground">
+      {{ registro ? '¿Ya tienes cuenta?' : '¿Primera vez aquí?' }}
+      <button type="button" (click)="cambiarModo()" [disabled]="enviando"
+        class="rounded font-semibold text-foreground underline underline-offset-4">
+        {{ registro ? 'Inicia sesión' : 'Crea una cuenta' }}
+      </button>
+    </p>
   </div>
 </section>

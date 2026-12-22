@@ -1,0 +1,199 @@
+<a [routerLink]="volver" class="mb-4 inline-block text-sm text-muted-foreground hover:underline">Volver al resultado de la revisión</a>
+<p *ngIf="!detalle && !error" role="status" class="text-sm text-muted-foreground">Cargando detalle del control…</p>
+<div *ngIf="error" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4" role="alert">
+  <p class="text-sm text-destructive">{{ error }}</p>
+  <button uiButton variant="secondary" size="sm" type="button" (click)="consultar()">Reintentar</button>
+</div>
+
+<section *ngIf="detalle as d" aria-labelledby="control-titulo">
+  <header class="mb-5 space-y-2">
+    <h2 id="control-titulo" class="break-words font-serif text-2xl font-medium tracking-tight sm:text-3xl">
+      {{ d.especificacion.id }} · {{ d.especificacion.nombre }}
+    </h2>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+      <span uiBadge [variant]="estado === 'ACREDITADO' ? 'success' : 'secondary'">{{ etiquetas[estado] || estado }}</span>
+      <span class="break-all">{{ d.archivo }}</span>
+      <time *ngIf="d.evaluacion as e" [attr.datetime]="e.fecha">{{ e.fecha | date:'dd/MM/yyyy HH:mm:ss' }}</time>
+    </div>
+    <p class="max-w-prose text-sm">{{ justificacion }}</p>
+  </header>
+
+  <nav aria-label="Secciones del control" class="mb-5 flex flex-wrap gap-1 border-b border-border pb-2 text-sm">
+    <a *ngFor="let item of secciones" [routerLink]="[]" [queryParams]="{seccion: item.id}"
+      [attr.aria-current]="seccion === item.id ? 'page' : null"
+      [class.bg-secondary]="seccion === item.id"
+      class="rounded-control px-3 py-2 hover:bg-accent">{{ item.nombre }}</a>
+  </nav>
+
+  <ng-container [ngSwitch]="seccion">
+    <section *ngSwitchCase="'resultados'" class="space-y-4" aria-label="Resultados del control">
+      <ng-container *ngIf="d.evaluacion as evaluacion; else historica">
+        <dl class="grid grid-cols-2 gap-x-5 gap-y-3 rounded-xl bg-card p-4 text-sm sm:flex sm:flex-wrap sm:gap-x-7">
+          <div *ngFor="let total of totales">
+            <dt class="text-xs text-muted-foreground">{{ etiquetas[total.estado] }}</dt>
+            <dd class="mt-1 text-base font-semibold tabular-nums">{{ total.cantidad }}</dd>
+          </div>
+          <div *ngIf="evaluacion.archivosInventariados != null">
+            <dt class="text-xs text-muted-foreground">Archivos inventariados</dt>
+            <dd class="mt-1 text-base font-semibold tabular-nums">{{ evaluacion.archivosInventariados | number }}</dd>
+          </div>
+        </dl>
+
+        <ol class="divide-y divide-border rounded-xl bg-card">
+          <li *ngFor="let paso of evaluacion.verificaciones" class="p-4 sm:px-5">
+            <ng-container *ngIf="definicion(paso) as v">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <h3 class="break-words text-sm font-semibold"><code class="text-xs text-muted-foreground">{{ paso.id }}</code> · {{ v.nombre }}</h3>
+                <span uiBadge class="shrink-0" [class.text-destructive]="paso.estado === 'ERROR' || paso.estado === 'REFUTADA'"
+                  [variant]="paso.estado === 'ACREDITADA' ? 'success' : 'secondary'">{{ etiquetas[paso.estado] }}</span>
+              </div>
+              <dl class="mt-3 grid gap-3 text-sm md:grid-cols-2">
+                <div><dt class="text-xs font-semibold text-muted-foreground">Esperado</dt><dd class="mt-1">{{ v.esperado }}</dd></div>
+                <div><dt class="text-xs font-semibold text-muted-foreground">Observado</dt><dd class="mt-1">{{ paso.observado || 'El evaluador no llegó a este paso.' }}</dd></div>
+              </dl>
+              <p *ngIf="paso.codigo" class="mt-3 text-sm text-destructive">
+                <code class="break-all text-xs">{{ paso.codigo }}</code> · {{ v.remediacion }}
+              </p>
+              <a *ngIf="paso.evidencia && d.evidencias[paso.evidencia]" [routerLink]="[]" [queryParams]="{seccion: 'evidencias'}"
+                class="mt-3 inline-block text-sm underline underline-offset-4">Consultar {{ paso.evidencia }}</a>
+            </ng-container>
+          </li>
+        </ol>
+        <p *ngIf="estado === 'REFUTADO' || estado === 'ERROR'" class="text-sm text-muted-foreground">{{ d.especificacion.reevaluacion }}</p>
+      </ng-container>
+      <ng-template #historica>
+        <p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">Esta revisión es anterior al registro por verificación. Se conserva su veredicto y el resumen original.</p>
+      </ng-template>
+    </section>
+
+    <section *ngSwitchCase="'ficha'" class="max-w-4xl space-y-5 rounded-xl bg-card p-5 sm:p-6" aria-label="Ficha técnica">
+      <div>
+        <h3 class="text-lg font-semibold">Identificación y alcance</h3>
+        <p class="mt-2 text-sm">{{ d.especificacion.dimension }} · Versión {{ d.especificacion.version }}</p>
+        <p *ngIf="!d.evaluacion" class="mt-2 text-sm text-muted-foreground">Ficha vigente. La revisión histórica no registró una versión del control.</p>
+        <p class="mt-2 text-sm">{{ d.especificacion.descripcion }}</p>
+      </div>
+      <dl class="grid gap-4 text-sm sm:grid-cols-2">
+        <div><dt class="font-semibold">Objetivo</dt><dd>{{ d.especificacion.objetivo }}</dd></div>
+        <div><dt class="font-semibold">Justificación</dt><dd>{{ d.especificacion.justificacion }}</dd></div>
+        <div><dt class="font-semibold">Riesgo mitigado</dt><dd>{{ d.especificacion.riesgo }}</dd></div>
+        <div><dt class="font-semibold">Obligatoriedad</dt><dd>{{ d.especificacion.obligatoriedad }}</dd></div>
+        <div><dt class="font-semibold">Objeto de evaluación</dt><dd>{{ d.especificacion.objeto }}</dd></div>
+        <div><dt class="font-semibold">Aplicabilidad</dt><dd>{{ d.especificacion.aplicabilidad }}</dd></div>
+        <div><dt class="font-semibold">Precondiciones</dt><dd>{{ d.especificacion.precondiciones }}</dd></div>
+        <div><dt class="font-semibold">Momento de ejecución</dt><dd>{{ d.especificacion.momento }}</dd></div>
+        <div><dt class="font-semibold">Responsabilidades</dt><dd>{{ d.especificacion.responsabilidades }}</dd></div>
+        <div><dt class="font-semibold">Dependencias</dt><dd>{{ d.especificacion.dependencias }}</dd></div>
+      </dl>
+      <div class="border-t border-border pt-4">
+        <h3 class="text-base font-semibold">Entradas y límites</h3>
+        <ul class="mt-2 space-y-3 text-sm">
+          <li *ngFor="let entrada of d.especificacion.entradas">
+            <p class="font-semibold">{{ entrada.id }} · {{ entrada.nombre }}</p>
+            <p>{{ entrada.formato }} · {{ entrada.fuente }}</p><p class="text-muted-foreground">{{ entrada.requisito }}</p>
+          </li>
+        </ul>
+        <ul class="mt-3 list-disc space-y-1 ps-5 text-sm"><li *ngFor="let parametro of d.especificacion.parametros">{{ parametro }}</li></ul>
+      </div>
+      <div class="border-t border-border pt-4">
+        <h3 class="text-base font-semibold">Procedimiento y decisión</h3>
+        <p class="mt-2 text-sm">{{ d.especificacion.metodo }} {{ d.especificacion.herramientas }}</p>
+        <ol class="mt-3 list-decimal space-y-2 ps-5 text-sm">
+          <li *ngFor="let paso of d.especificacion.verificaciones"><strong>{{ paso.nombre }}</strong> · {{ paso.esperado }}</li>
+        </ol>
+        <dl class="mt-4 space-y-2 text-sm">
+          <div *ngFor="let criterio of d.especificacion.criterios"><dt class="font-semibold">{{ criterio.estado }}</dt><dd>{{ criterio.descripcion }}</dd></div>
+        </dl>
+        <p class="mt-3 text-sm">{{ d.especificacion.reevaluacion }}</p>
+      </div>
+      <div class="border-t border-border pt-4">
+        <h3 class="text-base font-semibold">Salidas y limitaciones</h3>
+        <p class="mt-2 text-sm">{{ d.especificacion.salidas }}</p>
+        <p class="mt-2 text-sm text-muted-foreground">{{ d.especificacion.limitaciones }}</p>
+        <p *ngFor="let control of d.especificacion.relacionados" class="mt-2 text-sm">{{ control.id }} · {{ control.relacion }}</p>
+      </div>
+      <div class="border-t border-border pt-4">
+        <h3 class="text-base font-semibold">Referentes metodológicos</h3>
+        <ul class="mt-2 space-y-2 text-sm">
+          <li *ngFor="let ref of d.especificacion.referencias">
+            <a [href]="ref.url" target="_blank" rel="noopener noreferrer" class="font-semibold underline underline-offset-4">{{ ref.nombre }}</a>
+            <p class="mt-1 text-muted-foreground">{{ ref.uso }}</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section *ngSwitchCase="'evidencias'" class="min-w-0 space-y-4" aria-label="Evidencias de LOCAL-01">
+      <div *ngIf="d.evidencias['inventario.json'] as huella; else sinInventario" class="space-y-4 rounded-xl bg-card p-4 sm:p-5">
+        <header class="flex flex-wrap items-start justify-between gap-3">
+          <div class="max-w-prose min-w-0">
+            <h3 class="text-base font-semibold">Inventario de archivos</h3>
+            <p class="mt-1 text-sm text-muted-foreground">Rutas observadas, tamaños y SHA-256 calculados durante la lectura.</p>
+            <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 del inventario · {{ huella }}</p>
+          </div>
+          <a uiButton variant="secondary" size="sm" [href]="descarga" download>Descargar JSON</a>
+        </header>
+        <form (ngSubmit)="buscarArchivos()" class="flex flex-wrap items-end gap-2">
+          <label class="grid min-w-0 flex-1 gap-1 text-sm font-medium">Buscar por ruta
+            <input uiInput type="search" name="buscar" placeholder="Archivo o carpeta" [(ngModel)]="buscar" maxlength="120">
+          </label>
+          <button uiButton size="sm" type="submit" [disabled]="cargandoInventario">Buscar</button>
+        </form>
+        <p *ngIf="cargandoInventario" role="status" class="text-sm text-muted-foreground">Consultando inventario…</p>
+        <div *ngIf="errorInventario" class="flex flex-wrap items-center gap-3 text-sm" role="alert">
+          <p class="text-destructive">{{ errorInventario }}</p>
+          <button uiButton variant="secondary" size="sm" type="button" (click)="pagina(1)">Reintentar</button>
+        </div>
+        <ng-container *ngIf="inventario as i">
+          <ul *ngIf="i.archivos.length; else sinCoincidencias" class="divide-y divide-border border-y border-border">
+            <li *ngFor="let archivo of i.archivos" class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <div class="min-w-0 space-y-1">
+                <p class="break-all font-mono text-sm">{{ archivo.ruta }}</p>
+                <p class="text-xs text-muted-foreground">{{ archivo.bytes | number }} bytes</p>
+                <p class="break-all font-mono text-xs text-muted-foreground">SHA-256 {{ archivo.sha256 }}</p>
+              </div>
+              <button uiButton variant="ghost" size="sm" type="button" class="justify-self-start"
+                [attr.aria-label]="'Copiar SHA-256 de ' + archivo.ruta" (click)="copiar(archivo.sha256)">Copiar SHA-256</button>
+            </li>
+          </ul>
+          <ng-template #sinCoincidencias><p class="text-sm text-muted-foreground">No hay archivos que coincidan con la búsqueda.</p></ng-template>
+          <footer class="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p class="text-muted-foreground">{{ i.total | number }} archivos · Página {{ i.pagina }}</p>
+            <div class="flex gap-2">
+              <button uiButton variant="secondary" size="sm" [disabled]="i.pagina <= 1 || cargandoInventario" (click)="pagina(i.pagina - 1)">Anterior</button>
+              <button uiButton variant="secondary" size="sm" [disabled]="i.pagina * i.tamano >= i.total || cargandoInventario" (click)="pagina(i.pagina + 1)">Siguiente</button>
+            </div>
+          </footer>
+        </ng-container>
+        <p *ngIf="copiado" role="status" class="text-sm text-muted-foreground">{{ copiado }}</p>
+      </div>
+      <ng-template #sinInventario><p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">Esta revisión no tiene un inventario publicado.</p></ng-template>
+    </section>
+
+    <section *ngSwitchCase="'trazabilidad'" class="max-w-4xl rounded-xl bg-card p-5 sm:p-6" aria-label="Trazabilidad del control">
+      <dl class="grid gap-4 text-sm sm:grid-cols-2">
+        <div><dt class="font-semibold">ID de la evaluación</dt><dd class="break-all font-mono text-xs">{{ d.idRevision }}</dd></div>
+        <div *ngIf="ejecucionProyecto !== d.idRevision"><dt class="font-semibold">ID de ejecución del proyecto</dt>
+          <dd class="break-all font-mono text-xs">{{ ejecucionProyecto }}</dd>
+        </div>
+        <div><dt class="font-semibold">Artefacto</dt><dd class="break-all">{{ d.archivo }} · {{ d.bytes | number }} bytes</dd></div>
+        <div class="sm:col-span-2"><dt class="font-semibold">SHA-256 del artefacto</dt><dd class="break-all font-mono text-xs">{{ d.sha256 || 'Sin registro' }}</dd></div>
+        <div><dt class="font-semibold">Estado de la revisión</dt><dd>{{ etiquetas[d.estadoRevision] || d.estadoRevision }}</dd></div>
+        <div><dt class="font-semibold">Última actualización de la revisión</dt><dd>{{ d.finalizacionRevision | date:'dd/MM/yyyy HH:mm:ss' }}</dd></div>
+        <div><dt class="font-semibold">Versión aplicada</dt><dd>{{ d.evaluacion?.version || 'Sin registro' }}</dd></div>
+        <div><dt class="font-semibold">Perfil registrado</dt><dd>{{ d.perfil || 'Sin registro' }}</dd></div>
+        <div><dt class="font-semibold">Método documentado</dt><dd>{{ d.especificacion.metodo }}</dd></div>
+        <div><dt class="font-semibold">Versión del ejecutable</dt><dd>Sin registro</dd></div>
+        <ng-container *ngIf="d.evaluacion as e">
+          <div><dt class="font-semibold">Inicio del control</dt><dd>{{ e.fecha | date:'dd/MM/yyyy HH:mm:ss' }}</dd></div>
+          <div><dt class="font-semibold">Duración del control</dt><dd>{{ e.duracionMs | number }} ms</dd></div>
+          <div><dt class="font-semibold">Tipo del artefacto</dt><dd>{{ e.tipoArtefacto }}</dd></div>
+        </ng-container>
+        <div class="sm:col-span-2"><dt class="font-semibold">Evidencia asociada</dt>
+          <dd *ngIf="d.evidencias['inventario.json']; else sinVinculo"><a [routerLink]="[]" [queryParams]="{seccion: 'evidencias'}" class="underline underline-offset-4">inventario.json</a></dd>
+          <ng-template #sinVinculo><dd>Sin inventario publicado</dd></ng-template>
+        </div>
+      </dl>
+    </section>
+  </ng-container>
+</section>

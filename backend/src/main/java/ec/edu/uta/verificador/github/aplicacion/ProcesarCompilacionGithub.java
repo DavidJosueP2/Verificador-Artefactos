@@ -61,7 +61,7 @@ class ProcesarCompilacionGithub {
                 if (informacion.path("id").asLong() != p.repositorio) throw new IOException("El repositorio ya no coincide.");
                 String repo = informacion.path("full_name").asText();
                 if (trabajo.estado == EjecucionGithub.Estado.PUBLICAR) {
-                    github.completarCheck(repo, token, trabajo.check, trabajo.conclusion, trabajo.resumen);
+                    github.completarCheck(repo, token, trabajo.check, trabajo.conclusion, trabajo.resumen, trabajo.proyecto, trabajo.id);
                     repositorio.terminar(trabajo.id);
                 } else {
                     importar(trabajo, p, repo, token, informacion.path("default_branch").asText());
@@ -88,7 +88,7 @@ class ProcesarCompilacionGithub {
         }
         String commit = commitParaCheck(p, repo, token, run);
         if (t.check == null) {
-            long check = github.iniciarCheck(repo, token, commit, t.id);
+            long check = github.iniciarCheck(repo, token, commit, t.proyecto, t.id);
             repositorio.registrarCheck(t.id, commit, check);
         }
         if (!"success".equals(run.path("conclusion").asText())) {

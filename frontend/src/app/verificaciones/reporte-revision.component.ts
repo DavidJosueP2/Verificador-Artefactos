@@ -1,0 +1,116 @@
+import { CommonModule } from '@angular/common';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { ChevronRight, LucideAngularModule } from 'lucide-angular';
+import { exhaustMap, Subscription, takeWhile, timer } from 'rxjs';
+import { UiBadge, UiButton } from '../ui/primitives';
+
+type EstadoControl = 'ACREDITADO' | 'REFUTADO' | 'INDETERMINADO' | 'NO_APLICA' | 'ERROR';
+
+export interface Catalogo {
+  version: string;
+  unidades: Array<{ id: string; nombre: string; controles: Array<{ id: string; nombre: string; disponible: boolean }> }>;
+  referencias: Record<string, string>;
+}
+
+interface Revision {
+  id: string;
+  archivo: string;
+  estado: 'EN_COLA' | 'EN_EJECUCION' | 'COMPLETADA' | 'FALLIDA';
+  error?: string;
+  controlesDetallados?: string[];
+  informe?: {
+    perfil: string;
+    sha256: string;
+    decision: 'SATISFACE_PERFIL' | 'NO_SATISFACE_PERFIL' | 'NO_DETERMINADA';
+    controles: Array<{ id: string; disposiciones: string[]; estado: EstadoControl; detalle: string }>;
+    evidencias: Record<string, string>;
+  };
+}
+
+export const verificacionesApi = '/verificador-artefactos/api/verificaciones';
+
+@Component({
+  selector: 'app-reporte-revision',
+  standalone: true,
+  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton],
+  templateUrl: './reporte-revision.component.html',
+})
+export class ReporteRevisionComponent implements OnChanges {
+  @Input({ required: true }) id!: string;
+  @Input() vista: 'resultado' | 'evidencias' = 'resultado';
+  @Input() rutaRevision: string[] = [];
+  protected readonly flechaIngreso = ChevronRight;
+  protected readonly fichas = ['LOCAL-01'];
+
+  protected readonly api = verificacionesApi;
+  protected readonly estados = {
+    EN_COLA: 'En cola', EN_EJECUCION: 'Verificando', COMPLETADA: 'Completada', FALLIDA: 'Fallida',
+    ACREDITADO: 'Acreditado', REFUTADO: 'Refutado', INDETERMINADO: 'Indeterminado',
+    NO_APLICA: 'No aplica', ERROR: 'Error', SATISFACE_PERFIL: 'Satisface el perfil',
+    NO_SATISFACE_PERFIL: 'No satisface el perfil', NO_DETERMINADA: 'Decisión indeterminada',
+  };
+  protected readonly nombresArchivo: Record<string, string> = {
+    'inventario.json': 'Inventario de archivos',
+    'sbom.cdx.json': 'SBOM CycloneDX',
+    'procedencia.json': 'Declaración de procedencia',
+    'firma.sigstore.json': 'Bundle Sigstore',
+    'perfil.json': 'Perfil aplicado',
+    'verificacion.rego': 'Política Rego',
+    'evaluacion-opa.json': 'Evaluación de OPA',
+  };
+  protected revision?: Revision;
+  protected catalogo?: Catalogo;
+  protected error = '';
+  private seguimiento?: Subscription;
+  private catalogoSolicitado = false;
+  private readonly nombres = new Map<string, string>([
+    ['LOCAL-01', 'Contenedor e inventario de archivos'], ['LOCAL-02', 'Generación del SBOM'],
+  ]);
+
+  constructor(private http: HttpClient, private destroy: DestroyRef) {}
+
+  ngOnChanges(cambios: SimpleChanges): void {
+    if (cambios['id']) this.consultar();
+    if (this.vista === 'resultado' && !this.catalogoSolicitado) {
+      this.catalogoSolicitado = true;
+      this.http.get<Catalogo>(this.api + '/catalogo').pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: catalogo => {
+          this.catalogo = catalogo;
+          for (const unidad of catalogo.unidades) {
+            for (const control of unidad.controles) this.nombres.set(control.id, control.nombre);
+          }
+        },
+        error: () => {},
+      });
+    }
+  }
+
+  protected consultar(): void {
+    this.seguimiento?.unsubscribe();
+    this.revision = undefined;
+    this.error = '';
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(this.id)) {
+      this.error = 'Identificador de revisión inválido.';
+      return;
+    }
+    this.seguimiento = timer(0, 1500).pipe(
+      exhaustMap(() => this.http.get<Revision>(this.api + '/' + this.id)),
+      takeWhile(r => r.estado === 'EN_COLA' || r.estado === 'EN_EJECUCION', true),
+      takeUntilDestroyed(this.destroy),
+    ).subscribe({
+      next: revision => this.revision = revision,
+      error: (e: HttpErrorResponse) => {
+        this.error = e.status === 404 ? 'La entrega no está disponible para esta cuenta.' : 'No se pudo cargar el expediente.';
+      },
+    });
+  }
+
+  protected nombre(id: string): string { return this.nombres.get(id) ?? id; }
+
+  protected enlace(id: string, archivo: string): string {
+    return this.api + '/' + id + '/evidencias/' + encodeURIComponent(archivo);
+  }
+}

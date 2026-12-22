@@ -1,0 +1,93 @@
+<section [class]="proyecto ? '' : 'mx-auto max-w-4xl px-4 py-7 sm:px-8 sm:py-10'" aria-labelledby="titulo-configuracion">
+  <a *ngIf="!proyecto" class="mb-4 inline-block text-sm text-muted-foreground hover:underline" routerLink="/proyectos">Volver a proyectos</a>
+  <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 *ngIf="proyecto; else nuevo" id="titulo-configuracion" class="text-lg font-semibold">Configuración</h2>
+      <ng-template #nuevo><h1 id="titulo-configuracion" class="font-serif text-3xl font-medium tracking-tight">Agregar proyecto</h1></ng-template>
+      <p class="mt-1 text-sm text-muted-foreground">Define el repositorio y cómo se prepara su entrega.</p>
+    </div>
+    <div *ngIf="conexion?.usuario" class="flex flex-wrap gap-2">
+      <a *ngIf="conexion?.instalar as instalar" uiButton size="sm" variant="ghost" [href]="instalar" target="_blank" rel="noopener noreferrer">Administrar instalación</a>
+      <button uiButton size="sm" variant="secondary" type="button" (click)="cargar()" [disabled]="cargando">Actualizar repositorios</button>
+    </div>
+  </header>
+
+  <p *ngIf="aviso" class="mb-4 text-sm text-muted-foreground" role="status">{{ aviso }}</p>
+  <p *ngIf="error" class="mb-4 rounded-xl bg-card p-4 text-sm text-destructive" role="alert">{{ error }}</p>
+  <p *ngIf="cargando" class="mb-4 text-sm text-muted-foreground" role="status">Cargando repositorios…</p>
+
+  <div *ngIf="conexion && !conexion.usuario" class="rounded-xl bg-card p-6">
+    <ng-container *ngIf="conexion.habilitado; else sinIntegracion">
+      <h3 class="text-base font-semibold">{{ conexion.vinculada ? 'Autoriza GitHub' : 'Conecta GitHub' }}</h3>
+      <p class="mt-1 text-sm text-muted-foreground">
+        {{ proyecto ? 'Autoriza el acceso para cambiar la configuración del repositorio.' : 'Autoriza el acceso para elegir un repositorio e importarlo.' }}
+      </p>
+      <a uiButton class="mt-4" [href]="autorizar">{{ conexion.vinculada ? 'Autorizar GitHub' : 'Conectar GitHub' }}</a>
+    </ng-container>
+    <ng-template #sinIntegracion>
+      <p class="text-sm text-muted-foreground">La integración con GitHub no está disponible.</p>
+    </ng-template>
+  </div>
+
+  <p *ngIf="conexion?.usuario && !opcionesRepositorio.length && !cargando && !error" class="rounded-xl bg-card p-5 text-sm text-muted-foreground">
+    Autoriza el repositorio en GitHub y actualiza la lista.
+  </p>
+
+  <form *ngIf="conexion?.usuario && (opcionesRepositorio.length || proyecto)" (ngSubmit)="guardar()"
+    class="grid gap-5 rounded-xl bg-card p-5 sm:grid-cols-2 sm:p-6">
+    <div *ngIf="proyecto; else selectorRepo" class="min-w-0">
+      <p class="ui-label">Repositorio</p>
+      <p class="mt-2 break-all text-sm">{{ proyecto.nombreRepositorio }}</p>
+      <p *ngIf="!repositorio && !cargando" class="mt-1 text-xs text-destructive">La cuenta necesita acceso de administración a este repositorio.</p>
+    </div>
+    <ng-template #selectorRepo>
+      <ui-select label="Repositorio" name="repo" placeholder="Selecciona un repositorio" searchPlaceholder="Buscar repositorio…"
+        [options]="opcionesRepositorio" [ngModel]="repositorio?.id" (ngModelChange)="elegirRepositorio($event)"
+        [searchable]="true" [clearable]="true" [required]="true"></ui-select>
+    </ng-template>
+    <label class="grid min-w-0 content-start gap-2 text-sm font-semibold">Nombre del proyecto
+      <input uiInput name="nombre" [(ngModel)]="nombre" maxlength="100" required>
+    </label>
+
+    <fieldset class="sm:col-span-2">
+      <legend class="mb-2 text-sm font-semibold">Fuente de la entrega</legend>
+      <div class="flex flex-wrap gap-x-5 gap-y-2">
+        <label class="ui-control-label"><input type="radio" class="ui-radio" name="modo" [checked]="modo === 'servidor'"
+          (change)="cambiarModo('servidor')"> Servidor propio</label>
+        <label class="ui-control-label"><input type="radio" class="ui-radio" name="modo" [checked]="modo === 'actions'"
+          (change)="cambiarModo('actions')"> GitHub Actions</label>
+      </div>
+    </fieldset>
+
+    <ng-container *ngIf="modo === 'servidor'; else actions">
+      <label class="grid min-w-0 content-start gap-2 text-sm font-semibold">Comando de compilación
+        <textarea uiTextarea class="font-mono" name="comando" rows="3" [(ngModel)]="comando" maxlength="2000"
+          placeholder="npm ci --offline && npm run build" required></textarea>
+        <span class="text-xs font-normal text-muted-foreground">Se ejecuta desde la raíz del repositorio.</span>
+      </label>
+      <label class="grid min-w-0 content-start gap-2 text-sm font-semibold">Archivos o carpetas de salida
+        <textarea uiTextarea class="font-mono" name="salidas" rows="3" [(ngModel)]="salidas" maxlength="1600"
+          placeholder="backend/build/libs/verificador-artefactos.war" required></textarea>
+        <span class="text-xs font-normal text-muted-foreground">Una ruta relativa por línea.</span>
+      </label>
+    </ng-container>
+    <ng-template #actions>
+      <ui-select label="Workflow de compilación" name="workflow"
+        [placeholder]="cargandoWorkflows ? 'Cargando…' : 'Selecciona un workflow activo'"
+        searchPlaceholder="Buscar workflow…" [options]="opcionesWorkflow"
+        [ngModel]="workflow" (ngModelChange)="workflow = $event ?? undefined"
+        [disabled]="!repositorio || cargandoWorkflows" [searchable]="true" [clearable]="true" [required]="true"></ui-select>
+      <label class="grid min-w-0 content-start gap-2 text-sm font-semibold">Patrón del artefacto
+        <input uiInput class="font-mono" name="patron" [(ngModel)]="patronArtefacto" maxlength="90" required>
+      </label>
+    </ng-template>
+    <div class="flex flex-wrap items-center gap-2 sm:col-span-2">
+      <button uiButton type="submit" [disabled]="!puedeGuardar">
+        {{ guardando ? 'Procesando…' : proyecto && !proyecto.activo ? 'Guardar y reactivar' : 'Guardar proyecto' }}
+      </button>
+      <a uiButton variant="ghost" [routerLink]="volver">Cancelar</a>
+      <button *ngIf="proyecto?.activo" uiButton variant="ghost" type="button" class="sm:ms-auto"
+        [disabled]="guardando" (click)="pausar()">Pausar proyecto</button>
+    </div>
+  </form>
+</section>

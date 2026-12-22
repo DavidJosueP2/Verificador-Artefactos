@@ -1,0 +1,49 @@
+<ng-container *ngIf="proyecto as p">
+  <a *ngIf="vista !== 'control' || error" class="mb-4 inline-block text-sm text-muted-foreground hover:underline"
+    [routerLink]="['/proyectos', p.id, 'historial']">Volver al historial</a>
+  <p *ngIf="error" class="rounded-xl bg-card p-4 text-sm text-destructive" role="alert">{{ error }}</p>
+  <p *ngIf="!registro && !error" class="text-sm text-muted-foreground" role="status">Cargando revisión…</p>
+
+  <ng-container *ngIf="registro as r">
+    <app-detalle-control *ngIf="vista === 'control' && r.entrega; else revision"
+      [entrega]="r.entrega" [control]="control" [volver]="['/proyectos', p.id, 'revisiones', r.id]"></app-detalle-control>
+    <ng-template #revision>
+  <section aria-labelledby="titulo-revision">
+    <header class="mb-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 id="titulo-revision" class="text-lg font-semibold">Revisión del proyecto</h2>
+        <span uiBadge variant="secondary">{{ estados[r.estado] || r.estado }}</span>
+      </div>
+      <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        <a *ngIf="r.pr; else tipo" [routerLink]="['/proyectos', p.id, 'pull-requests', r.pr]" class="underline underline-offset-4">{{ origen(r) }}</a>
+        <ng-template #tipo><span>{{ origen(r) }}</span></ng-template>
+        <code *ngIf="r.commit" [title]="r.commit">{{ r.commit | slice:0:8 }}</code>
+        <span *ngIf="r.rama" class="break-all">{{ r.rama }}</span>
+        <span *ngIf="r.fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+      </div>
+    </header>
+
+    <nav class="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Expediente de la revisión">
+      <a [routerLink]="['/proyectos', p.id, 'revisiones', r.id]" routerLinkActive="bg-secondary text-foreground"
+        [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Resultado</a>
+      <a [routerLink]="['/proyectos', p.id, 'revisiones', r.id, 'evidencias']" routerLinkActive="bg-secondary text-foreground"
+        ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Evidencias</a>
+    </nav>
+
+    <app-reporte-revision *ngIf="r.entrega; else sinEntrega" [id]="r.entrega"
+      [vista]="vista === 'evidencias' ? 'evidencias' : 'resultado'"
+      [rutaRevision]="['/proyectos', p.id, 'revisiones', r.id]"></app-reporte-revision>
+    <ng-template #sinEntrega>
+      <p class="rounded-xl bg-card p-5 text-sm text-muted-foreground" role="status">
+        {{ r.aviso || (r.estado === 'FALLIDA' || r.estado === 'TERMINADA' ? 'La ejecución terminó sin una entrega verificable.' : 'La entrega aparecerá aquí cuando termine la compilación.') }}
+      </p>
+    </ng-template>
+
+    <details *ngIf="r.bitacora && vista === 'resultado'" class="mt-4 rounded-xl bg-card p-5">
+      <summary class="cursor-pointer text-sm font-semibold">Bitácora de compilación</summary>
+      <pre class="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-control bg-background p-3 text-xs" tabindex="0">{{ r.bitacora }}</pre>
+    </details>
+  </section>
+    </ng-template>
+  </ng-container>
+</ng-container>

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
-import { switchMap, tap } from 'rxjs';
+import { finalize, Observable, shareReplay, switchMap, tap } from 'rxjs';
 
 interface EstadoSesion {
   usuario: string | null;
@@ -13,11 +13,17 @@ export class SesionService {
   private readonly opciones = { headers: { 'X-Verificador-Operacion': '1' } };
   private readonly sesion = signal<EstadoSesion | undefined>(undefined);
   readonly estado = this.sesion.asReadonly();
+  private consulta?: Observable<EstadoSesion>;
 
   constructor(private http: HttpClient) {}
 
   actualizar() {
-    return this.http.get<EstadoSesion>(this.api).pipe(tap(estado => this.sesion.set(estado)));
+    this.consulta ??= this.http.get<EstadoSesion>(this.api).pipe(
+      tap(estado => this.sesion.set(estado)),
+      finalize(() => this.consulta = undefined),
+      shareReplay(1),
+    );
+    return this.consulta;
   }
 
   ingresar(datos: { nombre?: string; correo: string; clave: string }, registro: boolean) {

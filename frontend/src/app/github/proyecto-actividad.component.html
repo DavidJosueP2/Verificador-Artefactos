@@ -1,0 +1,104 @@
+<ng-container *ngIf="proyecto as p">
+  <p *ngIf="error" class="mb-4 rounded-xl bg-card p-4 text-sm text-destructive" role="alert">{{ error }}</p>
+  <div *ngIf="autorizacion as enlace" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4">
+    <p class="text-sm text-muted-foreground">Autoriza GitHub para iniciar una compilación manual.</p>
+    <a uiButton variant="secondary" [href]="enlace">Autorizar GitHub</a>
+  </div>
+  <ng-container [ngSwitch]="vista">
+    <section *ngSwitchCase="'resumen'" aria-labelledby="titulo-resumen">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="titulo-resumen" class="text-lg font-semibold">Resumen</h2>
+        <button *ngIf="p.comando && p.activo" uiButton type="button" (click)="compilar()" [disabled]="lanzando">
+          {{ lanzando ? 'Enviando…' : 'Compilar ahora' }}
+        </button>
+      </div>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div class="min-w-0 rounded-xl bg-card p-5">
+          <h3 class="text-sm font-semibold">Integración</h3>
+          <dl class="mt-3 grid gap-3 text-sm">
+            <div><dt class="text-xs text-muted-foreground">Fuente de la entrega</dt><dd class="mt-1">{{ p.comando ? 'Servidor propio' : 'GitHub Actions' }}</dd></div>
+            <div *ngIf="p.comando && p.salidas as salidas"><dt class="text-xs text-muted-foreground">Salidas configuradas</dt>
+              <dd class="mt-1 whitespace-pre-wrap break-all font-mono text-xs">{{ salidas }}</dd>
+            </div>
+            <div *ngIf="!p.comando"><dt class="text-xs text-muted-foreground">Patrón del artefacto</dt><dd class="mt-1 break-all font-mono text-xs">{{ p.patronArtefacto }}</dd></div>
+          </dl>
+        </div>
+        <div class="min-w-0 rounded-xl bg-card p-5">
+          <h3 class="text-sm font-semibold">Última revisión registrada</h3>
+          <ng-container *ngIf="registros?.[0] as ultima; else sinActividad">
+            <p class="mt-3 text-sm">{{ origen(ultima) }} <span class="ms-1" uiBadge>{{ estados[ultima.estado] || ultima.estado }}</span></p>
+            <a class="mt-3 inline-block text-sm font-medium underline underline-offset-4"
+              [routerLink]="['/proyectos', p.id, 'revisiones', ultima.id]">Abrir revisión</a>
+          </ng-container>
+          <ng-template #sinActividad>
+            <p class="mt-3 text-sm text-muted-foreground">{{ registros ? 'Aún no hay revisiones registradas.' : 'Consultando actividad…' }}</p>
+          </ng-template>
+          <a class="mt-3 block text-sm text-muted-foreground hover:underline" [routerLink]="['/proyectos', p.id, 'historial']">Consultar historial</a>
+        </div>
+      </div>
+    </section>
+
+    <section *ngSwitchCase="'historial'" aria-labelledby="titulo-historial">
+      <h2 id="titulo-historial" class="mb-1 text-lg font-semibold">Historial de revisiones</h2>
+      <p class="mb-4 text-sm text-muted-foreground">Ejecuciones recientes del proyecto.</p>
+      <ng-container *ngTemplateOutlet="tablaRevisiones; context: { $implicit: registros }"></ng-container>
+    </section>
+
+    <section *ngSwitchCase="'prs'" aria-labelledby="titulo-prs">
+      <h2 id="titulo-prs" class="mb-1 text-lg font-semibold">Pull requests</h2>
+      <p class="mb-4 text-sm text-muted-foreground">Pull requests asociados a las revisiones recientes.</p>
+      <div *ngIf="registros; else cargando" class="overflow-hidden rounded-xl bg-card">
+        <ul *ngIf="prs.length; else sinPr" class="divide-y divide-border">
+          <li *ngFor="let pr of prs">
+            <a [routerLink]="['/proyectos', p.id, 'pull-requests', pr.numero]"
+              class="flex items-center gap-3 px-4 py-3.5 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
+              <span class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span class="font-semibold">Pull request #{{ pr.numero }}</span>
+                <span class="text-muted-foreground">{{ pr.revisiones.length }} {{ pr.revisiones.length === 1 ? 'revisión' : 'revisiones' }}</span>
+              </span>
+              <lucide-icon [img]="flechaIngreso" [size]="18" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+            </a>
+          </li>
+        </ul>
+        <ng-template #sinPr><p class="p-5 text-sm text-muted-foreground">Aún no hay pull requests asociados.</p></ng-template>
+      </div>
+    </section>
+
+    <section *ngSwitchCase="'pr'" aria-labelledby="titulo-pr">
+      <a class="mb-3 inline-block text-sm text-muted-foreground hover:underline" [routerLink]="['/proyectos', p.id, 'pull-requests']">Volver a pull requests</a>
+      <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="titulo-pr" class="text-lg font-semibold">Pull request #{{ numero }}</h2>
+        <a *ngIf="revisionesPr.length" uiButton variant="secondary" size="sm"
+          [href]="'https://github.com/' + p.nombreRepositorio + '/pull/' + numero" target="_blank" rel="noopener noreferrer">Abrir PR en GitHub</a>
+      </header>
+      <ng-container *ngTemplateOutlet="tablaRevisiones; context: { $implicit: registros ? revisionesPr : undefined }"></ng-container>
+    </section>
+  </ng-container>
+
+  <ng-template #tablaRevisiones let-filas>
+    <ng-container *ngIf="filas; else cargando">
+      <ul *ngIf="filas.length; else sinRevisiones" class="divide-y divide-border overflow-hidden rounded-xl bg-card">
+        <li *ngFor="let r of filas">
+          <a [routerLink]="['/proyectos', p.id, 'revisiones', r.id]"
+            class="flex items-center gap-3 p-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
+            <div class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div class="min-w-0">
+                <span class="break-words text-sm font-semibold">{{ origen(r) }}</span>
+                <p class="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                  <code *ngIf="r.commit">{{ r.commit | slice:0:8 }}</code>
+                  <span *ngIf="r.rama" class="min-w-0 break-all">{{ r.rama }}</span>
+                  <span *ngIf="r.fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+                  <span *ngIf="r.intento">Intento {{ r.intento }}</span>
+                </p>
+              </div>
+              <span uiBadge [variant]="r.estado === 'FALLIDA' ? 'outline' : 'secondary'">{{ estados[r.estado] || r.estado }}</span>
+            </div>
+            <lucide-icon [img]="flechaIngreso" [size]="18" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+          </a>
+        </li>
+      </ul>
+      <ng-template #sinRevisiones><p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">Aún no hay revisiones en esta vista.</p></ng-template>
+    </ng-container>
+  </ng-template>
+  <ng-template #cargando><p class="text-sm text-muted-foreground" role="status">Cargando actividad…</p></ng-template>
+</ng-container>

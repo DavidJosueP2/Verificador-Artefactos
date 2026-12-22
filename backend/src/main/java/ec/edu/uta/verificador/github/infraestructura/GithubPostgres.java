@@ -23,7 +23,7 @@ class GithubPostgres implements RepositorioGithub {
         r.getInt("intento"), r.getLong("workflow"), r.getString("artefacto"),
         EjecucionGithub.Estado.valueOf(r.getString("estado")), r.getObject("entrega", UUID.class),
         r.getString("commit_sha"), r.getObject("check_id", Long.class), r.getString("conclusion"),
-        r.getString("resumen"), r.getInt("errores"));
+        r.getString("resumen"), r.getInt("errores"), r.getTimestamp("creada_en").toInstant());
 
     private final JdbcTemplate jdbc;
 
@@ -81,6 +81,12 @@ class GithubPostgres implements RepositorioGithub {
     @Override
     public List<EjecucionGithub> ejecuciones(UUID proyecto) {
         return jdbc.query("SELECT * FROM github_ejecucion WHERE proyecto=? ORDER BY creada_en DESC LIMIT 25", EJECUCION, proyecto);
+    }
+
+    @Override
+    public Optional<EjecucionGithub> ejecucion(UUID proyecto, UUID revision) {
+        return jdbc.query("SELECT * FROM github_ejecucion WHERE proyecto=? AND id=?", EJECUCION, proyecto, revision)
+            .stream().findFirst();
     }
 
     @Override

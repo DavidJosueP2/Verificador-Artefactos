@@ -16,6 +16,7 @@ public interface RepositorioGithub {
     void desactivarRepositorio(long instalacion, long repositorio);
     void encolar(long instalacion, long repositorio, long workflow, long run, int intento);
     List<EjecucionGithub> ejecuciones(UUID proyecto);
+    Optional<EjecucionGithub> ejecucion(UUID proyecto, UUID revision);
     Optional<Long> usuarioDeEntrega(UUID entrega);
     Optional<EjecucionGithub> reclamar();
     void registrarCheck(UUID id, String commit, long check);

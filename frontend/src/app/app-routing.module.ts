@@ -1,21 +1,16 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
+import { requiereSesion } from './acceso/sesion.guard';
 
 const routes: Routes = [
-  { path: '', redirectTo: 'github', pathMatch: 'full' },
+  { path: '', redirectTo: 'proyectos', pathMatch: 'full' },
   { path: 'acceso', loadComponent: () => import('./acceso/acceso.component').then(module => module.AccesoComponent) },
-  {
-    path: 'verificaciones',
-    loadComponent: () => import('./verificaciones/verificacion.component').then((module) => module.VerificacionComponent),
-  },
-  {
-    path: 'revisiones/nueva',
-    loadComponent: () => import('./revision-manual/revision-manual.component').then((module) => module.RevisionManualComponent),
-  },
+  { path: 'perfil', canActivate: [requiereSesion], loadComponent: () => import('./acceso/perfil.component').then(module => module.PerfilComponent) },
+  { path: 'proyectos', canActivate: [requiereSesion], loadChildren: () => import('./github/proyectos.routes').then(module => module.proyectosRutas) },
   { path: 'diagnostico', loadComponent: () => import('./home.component').then((module) => module.HomeComponent) },
-  { path: 'github', loadComponent: () => import('./github/github.component').then((module) => module.GithubComponent) },
+  { path: 'github', redirectTo: 'proyectos', pathMatch: 'full' },
   { path: 'componentes', loadComponent: () => import('./catalog.component').then((module) => module.CatalogComponent) },
-  { path: '**', redirectTo: '' },
+  { path: '**', redirectTo: 'proyectos' },
 ];
 
 @NgModule({

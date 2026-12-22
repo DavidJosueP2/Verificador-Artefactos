@@ -11,6 +11,7 @@ import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -27,9 +28,11 @@ import java.io.IOException;
 import javax.servlet.http.HttpServletRequest;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -42,14 +45,22 @@ class VerificacionesController {
     private final RepositorioGithub github;
     private final ConstruirEnServidor constructor;
     private final GithubRemoto cuentas;
+    private final ObjectMapper json;
+    private final EspecificacionesControles especificaciones;
+    private final LectorInventario inventarios;
+    private static final String INVENTARIO = "inventario.json";
 
     VerificacionesController(RevisarEntrega servicio, ArchivosRevision archivos, ObjectMapper json,
-                             RepositorioGithub github, ConstruirEnServidor constructor, GithubRemoto cuentas) throws IOException {
+                             RepositorioGithub github, ConstruirEnServidor constructor, GithubRemoto cuentas,
+                             EspecificacionesControles especificaciones, LectorInventario inventarios) throws IOException {
         this.servicio = servicio;
         this.archivos = archivos;
         this.github = github;
         this.constructor = constructor;
         this.cuentas = cuentas;
+        this.json = json;
+        this.especificaciones = especificaciones;
+        this.inventarios = inventarios;
         try (InputStream entrada = new ClassPathResource("slsa/catalogo.json").getInputStream()) {
             this.catalogo = json.readTree(entrada);
         }
@@ -84,6 +95,76 @@ class VerificacionesController {
         exigirAcceso(id, solicitud);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
             servicio.consultar(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+    }
+
+    @GetMapping("/{id}/controles/{control}")
+    ResponseEntity<Map<String, Object>> detalleControl(@PathVariable UUID id, @PathVariable String control,
+                                                       HttpServletRequest solicitud) {
+        VistaRevision revision = revisionAutorizada(id, solicitud);
+        JsonNode evaluacion = revision.evaluacion(control);
+        String version = evaluacion == null ? null : evaluacion.path("version").asText();
+        JsonNode ficha = especificaciones.obtener(control, version);
+        JsonNode informe = json.valueToTree(revision.informe);
+        JsonNode resultado = resultado(informe, control);
+        if (ficha == null || (evaluacion == null && resultado == null)) throw noDisponible();
+
+        Map<String, Object> detalle = new LinkedHashMap<>();
+        detalle.put("idRevision", id);
+        detalle.put("archivo", revision.archivo);
+        detalle.put("bytes", revision.bytes);
+        detalle.put("estadoRevision", revision.estado);
+        detalle.put("finalizacionRevision", revision.actualizadaEn);
+        detalle.put("perfil", informe.path("perfil").asText(null));
+        detalle.put("sha256", informe.path("sha256").asText(
+            evaluacion == null ? null : evaluacion.path("sha256Artefacto").asText(null)));
+        detalle.put("especificacion", ficha);
+        detalle.put("resultado", resultado);
+        detalle.put("evaluacion", evaluacion);
+        String huella = huellaInventario(informe, control);
+        detalle.put("evidencias", huella != null && Files.isRegularFile(archivos.evidencia(id, INVENTARIO), LinkOption.NOFOLLOW_LINKS)
+            ? Collections.singletonMap(INVENTARIO, huella) : Collections.emptyMap());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(detalle);
+    }
+
+    @GetMapping("/{id}/controles/{control}/inventario")
+    ResponseEntity<LectorInventario.Pagina> inventario(@PathVariable UUID id, @PathVariable String control,
+            @RequestParam(defaultValue = "1") int pagina, @RequestParam(defaultValue = "25") int tamano,
+            @RequestParam(defaultValue = "") String buscar, HttpServletRequest solicitud) {
+        VistaRevision revision = revisionAutorizada(id, solicitud);
+        if (pagina < 1 || pagina > 10000 || tamano < 1 || tamano > 100 || buscar.length() > 120) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Revisa los parámetros del inventario.");
+        }
+        if (huellaInventario(json.valueToTree(revision.informe), control) == null) throw noDisponible();
+        Path ruta = archivos.evidencia(id, INVENTARIO);
+        if (!Files.isRegularFile(ruta, LinkOption.NOFOLLOW_LINKS)) throw noDisponible();
+        try {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(inventarios.leer(ruta, pagina, tamano, buscar));
+        } catch (IOException error) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El inventario almacenado no se puede leer.");
+        }
+    }
+
+    private VistaRevision revisionAutorizada(UUID id, HttpServletRequest solicitud) {
+        if (!SesionCuenta.actual(solicitud).isPresent()) throw noDisponible();
+        exigirAcceso(id, solicitud);
+        return servicio.consultar(id).orElseThrow(VerificacionesController::noDisponible);
+    }
+
+    private static JsonNode resultado(JsonNode informe, String control) {
+        for (JsonNode r : informe.path("controles")) {
+            if (control.equals(r.path("id").asText())) return r;
+        }
+        return null;
+    }
+
+    private static String huellaInventario(JsonNode informe, String control) {
+        if (!Resultado.Control.ENVASE.id.equals(control) || resultado(informe, control) == null) return null;
+        String huella = informe.path("evidencias").path(INVENTARIO).asText();
+        return huella.matches("[a-f0-9]{64}") ? huella : null;
+    }
+
+    private static ResponseStatusException noDisponible() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "El expediente no está disponible.");
     }
 
     @GetMapping("/{id}/evidencias/{nombre:.+}")

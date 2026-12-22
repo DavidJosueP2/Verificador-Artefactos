@@ -29,6 +29,11 @@ class ConstruccionesPostgres implements RepositorioConstrucciones {
         return jdbc.query("SELECT * FROM github_construccion WHERE proyecto=? ORDER BY creada_en DESC LIMIT 20", FILA, proyecto);
     }
 
+    @Override public Optional<Construccion> buscar(UUID proyecto, UUID revision) {
+        return jdbc.query("SELECT * FROM github_construccion WHERE proyecto=? AND id=?", FILA, proyecto, revision)
+            .stream().findFirst();
+    }
+
     @Override public Optional<Long> propietario(UUID id) {
         return jdbc.query("SELECT p.usuario_github FROM github_construccion c JOIN github_proyecto p ON p.id=c.proyecto WHERE c.id=?",
             (r, n) -> r.getLong(1), id).stream().findFirst();

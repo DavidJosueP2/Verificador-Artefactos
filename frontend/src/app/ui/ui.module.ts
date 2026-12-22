@@ -7,7 +7,7 @@ import { NgModule } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { UiCommand, UiNavigationMenu, UiToggleGroup } from './actions';
 import { UiDataTable, UiPagination } from './collections';
-import { UiAccordion, UiDirection, UiTab, UiTabs, UiThemeToggle } from './disclosure';
+import { UiAccordion, UiDirection, UiTab, UiTabs } from './disclosure';
 import { UiCalendar, UiCombobox, UiDatePicker, UiDateRangePicker, UiInputOtp, UiSelect, UiSlider, UiToggle } from './forms';
 import { UiQuestion, UiQuestionnaire, UiResizable, UiSidebar } from './layout';
 import { UiAvatar, UiCarousel, UiChart, UiCodeBlock, UiMessageScroller, UiProgress, UiSocialFeedback } from './media';
@@ -18,7 +18,7 @@ import { UiToaster } from './toast';
 const components = [
   ClipboardModule, DialogModule, CdkListboxModule, CdkMenuModule, OverlayModule, MatTooltipModule,
   UiCommand, UiNavigationMenu, UiToggleGroup,
-  UiDataTable, UiPagination, UiAccordion, UiDirection, UiTab, UiTabs, UiThemeToggle,
+  UiDataTable, UiPagination, UiAccordion, UiDirection, UiTab, UiTabs,
   UiCalendar, UiCombobox, UiDatePicker, UiDateRangePicker, UiInputOtp, UiSelect, UiSlider, UiToggle, UiQuestion, UiQuestionnaire,
   UiResizable, UiSidebar, UiAvatar, UiCarousel, UiChart, UiCodeBlock, UiMessageScroller, UiProgress,
   UiSocialFeedback, UiDialogPanel, UiDialogTrigger, UiPopover, UiBadge, UiButton, UiInput, UiSwitch, UiToaster,

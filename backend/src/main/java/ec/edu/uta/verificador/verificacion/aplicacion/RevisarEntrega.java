@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -73,7 +74,9 @@ public final class RevisarEntrega {
             repositorio.completar(entrega.id, informe);
         } catch (IOException | RuntimeException error) {
             LOG.warn("No se pudo procesar la entrega {}", entrega.id, error);
-            repositorio.fallar(entrega.id, "La ejecución se interrumpió. Consulta el registro del servicio.");
+            repositorio.fallar(entrega.id, "La ejecución se interrumpió. Consulta el registro del servicio.",
+                error instanceof EvaluacionInterrumpida ? ((EvaluacionInterrumpida) error).evaluaciones()
+                    : Collections.emptyList());
         }
     }
 }

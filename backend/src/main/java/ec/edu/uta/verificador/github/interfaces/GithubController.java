@@ -23,6 +23,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -58,18 +59,26 @@ class GithubController {
     ResponseEntity<Map<String, Object>> estado(HttpServletRequest solicitud) {
         Map<String, Object> respuesta = new LinkedHashMap<>();
         Usuario usuario = SesionGithub.usuario(solicitud);
+        Cuenta cuenta = SesionCuenta.actual(solicitud).orElse(null);
         respuesta.put("habilitado", github.habilitado());
         respuesta.put("usuario", usuario == null ? null : usuario.login);
+        respuesta.put("vinculada", cuenta != null && cuenta.github != null);
         respuesta.put("instalar", github.habilitado() ? github.instalar().toString() : null);
         return sinCache(respuesta);
     }
 
     @GetMapping("/autorizar")
-    ResponseEntity<Void> autorizar(HttpServletRequest solicitud) {
+    ResponseEntity<Void> autorizar(@RequestParam(value = "volver", required = false) String volver,
+                                    @RequestParam(value = "modo", required = false) String modo,
+                                    HttpServletRequest solicitud) {
         exigirConfiguracion();
         String estado = aleatorio();
         String verificador = aleatorio();
-        solicitud.getSession(true).setAttribute(SOLICITUD, new OAuthPendiente(estado, verificador));
+        Cuenta cuenta = SesionCuenta.actual(solicitud).orElse(null);
+        boolean inicio = "acceso".equals(modo) || cuenta == null;
+        if (inicio && cuenta != null) return redirigir(github.interfaz().resolve(rutaInterna(volver)));
+        solicitud.getSession(true).setAttribute(SOLICITUD, new OAuthPendiente(
+            estado, verificador, rutaInterna(volver), cuenta == null ? null : cuenta.id));
         return redirigir(github.autorizar(estado, reto(verificador)));
     }
 
@@ -81,10 +90,14 @@ class GithubController {
         HttpSession sesion = solicitud.getSession(false);
         OAuthPendiente pendiente = sesion == null ? null : (OAuthPendiente) sesion.getAttribute(SOLICITUD);
         if (sesion != null) sesion.removeAttribute(SOLICITUD);
+        Cuenta actual = SesionCuenta.actual(solicitud).orElse(null);
         if (pendiente == null || estado == null || codigo == null || codigo.length() > 500 ||
                 System.currentTimeMillis() >= pendiente.vence || !MessageDigest.isEqual(
                     pendiente.estado.getBytes(StandardCharsets.UTF_8), estado.getBytes(StandardCharsets.UTF_8))) {
-            return redirigir(URI.create(github.interfaz() + "/github?conexion=cancelada"));
+            return falloAutorizacion(pendiente, actual, "cancelada");
+        }
+        if (!java.util.Objects.equals(pendiente.cuenta, actual == null ? null : actual.id)) {
+            return falloAutorizacion(pendiente, actual, "cancelada");
         }
         try {
             String token = github.intercambio(codigo, pendiente.verificador);
@@ -92,14 +105,28 @@ class GithubController {
             long id = datos.path("id").asLong();
             String login = datos.path("login").asText();
             if (id <= 0 || login.isEmpty()) throw new IOException("La cuenta no se pudo identificar.");
-            Cuenta cuenta = acceder.github(SesionCuenta.actual(solicitud).orElse(null),
-                id, login, datos.path("name").asText(null));
+            Cuenta cuenta = acceder.github(actual, id, login, datos.path("name").asText(null));
             SesionGithub.guardar(SesionCuenta.iniciar(solicitud, cuenta), new Usuario(id, login, token));
-            return redirigir(URI.create(github.interfaz() + "/github"));
+            return redirigir(URI.create(github.interfaz() + pendiente.volver));
         } catch (DuplicateKeyException | IllegalStateException ex) {
-            return redirigir(URI.create(github.interfaz() + "/github?conexion=ocupada"));
+            return falloAutorizacion(pendiente, actual, "ocupada");
         } catch (IOException ex) {
-            return redirigir(URI.create(github.interfaz() + "/github?conexion=fallida"));
+            return falloAutorizacion(pendiente, actual, "fallida");
+        }
+    }
+
+    private ResponseEntity<Void> falloAutorizacion(OAuthPendiente pendiente, Cuenta cuenta, String motivo) {
+        String volver = pendiente == null ? "/proyectos" : pendiente.volver;
+        String destino = cuenta == null ? "/acceso?conexion=" + motivo + "&volver=" + codificar(volver)
+            : volver + "?conexion=" + motivo;
+        return redirigir(URI.create(github.interfaz() + destino));
+    }
+
+    private static String codificar(String valor) {
+        try {
+            return URLEncoder.encode(valor, StandardCharsets.UTF_8.name());
+        } catch (java.io.UnsupportedEncodingException imposible) {
+            throw new IllegalStateException(imposible);
         }
     }
 
@@ -124,7 +151,22 @@ class GithubController {
 
     @GetMapping("/proyectos")
     ResponseEntity<List<ProyectoGithub>> proyectos(HttpServletRequest req) {
-        return sinCache(repositorio.proyectos(exigirUsuario(req).id));
+        Cuenta cuenta = exigirCuenta(req);
+        return sinCache(cuenta.github == null ? java.util.Collections.emptyList() : repositorio.proyectos(cuenta.github));
+    }
+
+    @GetMapping("/proyectos/{id}")
+    ResponseEntity<ProyectoGithub> proyecto(@PathVariable UUID id, HttpServletRequest req) {
+        return sinCache(proyectoPropio(id, exigirIdentidadGithub(req)));
+    }
+
+    @GetMapping("/proyectos/{id}/revisiones/{revision}")
+    ResponseEntity<Object> revision(@PathVariable UUID id, @PathVariable UUID revision, HttpServletRequest req)
+            throws IOException {
+        long usuario = exigirIdentidadGithub(req);
+        return sinCache(constructor.buscar(id, revision, usuario).<Object>map(c -> c)
+            .orElseGet(() -> repositorio.ejecucion(id, revision)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))));
     }
 
     @PostMapping("/proyectos")
@@ -141,7 +183,7 @@ class GithubController {
 
     @GetMapping("/proyectos/{id}/construcciones")
     ResponseEntity<List<Construccion>> construcciones(@PathVariable UUID id, HttpServletRequest req) throws IOException {
-        return sinCache(constructor.listar(id, exigirUsuario(req).id));
+        return sinCache(constructor.listar(id, exigirIdentidadGithub(req)));
     }
 
     @PostMapping("/proyectos/{id}/construcciones")
@@ -160,16 +202,25 @@ class GithubController {
     @PostMapping("/proyectos/{id}/pausar")
     ResponseEntity<Void> pausar(@PathVariable("id") UUID id, HttpServletRequest req) {
         exigirOperacion(req);
-        if (!repositorio.pausar(id, exigirUsuario(req).id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!repositorio.pausar(id, exigirIdentidadGithub(req))) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/proyectos/{id}/ejecuciones")
     ResponseEntity<List<EjecucionGithub>> ejecuciones(@PathVariable("id") UUID id, HttpServletRequest req) {
-        Usuario usuario = exigirUsuario(req);
-        repositorio.proyecto(id).filter(p -> p.usuario == usuario.id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        proyectoPropio(id, exigirIdentidadGithub(req));
         return sinCache(repositorio.ejecuciones(id));
+    }
+
+    private ProyectoGithub proyectoPropio(UUID id, long usuario) {
+        return repositorio.proyecto(id).filter(p -> p.usuario == usuario)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private static String rutaInterna(String ruta) {
+        if (ruta != null && ruta.length() <= 240
+                && ruta.matches("/(?:perfil/?|proyectos(?:/[a-zA-Z0-9-]+)*/?)")) return ruta;
+        return "/proyectos";
     }
 
     @ExceptionHandler(IOException.class)
@@ -192,10 +243,23 @@ class GithubController {
     }
 
     private Usuario exigirUsuario(HttpServletRequest req) {
+        Cuenta cuenta = exigirCuenta(req);
         exigirConfiguracion();
         Usuario usuario = SesionGithub.usuario(req);
-        if (usuario == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        if (usuario == null || cuenta.github == null || usuario.id != cuenta.github)
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Autoriza GitHub para realizar esta operación.");
         return usuario;
+    }
+
+    private static Cuenta exigirCuenta(HttpServletRequest req) {
+        return SesionCuenta.actual(req)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    private static long exigirIdentidadGithub(HttpServletRequest req) {
+        Long github = exigirCuenta(req).github;
+        if (github == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return github;
     }
 
     private static void exigirOperacion(HttpServletRequest req) {
@@ -238,11 +302,15 @@ class GithubController {
     private static final class OAuthPendiente {
         final String estado;
         final String verificador;
+        final String volver;
+        final Long cuenta;
         final long vence = System.currentTimeMillis() + 10 * 60 * 1000;
 
-        OAuthPendiente(String estado, String verificador) {
+        OAuthPendiente(String estado, String verificador, String volver, Long cuenta) {
             this.estado = estado;
             this.verificador = verificador;
+            this.volver = volver;
+            this.cuenta = cuenta;
         }
     }
 

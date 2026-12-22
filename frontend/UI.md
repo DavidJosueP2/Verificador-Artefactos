@@ -6,6 +6,8 @@ Los títulos de página y de sección usan Fraunces. Los controles, estados y ta
 
 Los componentes viven en `src/app/ui/`. Importa las piezas standalone que necesites o `UiModule` para acceder al conjunto y a las directivas de Angular CDK. El catálogo interactivo está en `/componentes` y se carga al abrir esa ruta.
 
+Para campos de selección usa `ui-select`. La selección simple devuelve un valor y admite `[searchable]="true"`. La selección múltiple se activa con `[multiple]="true"`, incluye un filtro y devuelve un arreglo. Ambos modos admiten `ngModel`, formularios reactivos y opciones deshabilitadas.
+
 ## Cambiar los colores
 
 Edita los valores de [`src/styles/_theme.scss`](src/styles/_theme.scss). Los bloques `:root` y `.dark` tienen las mismas variables de color. La paleta de partida es neutra. Las clases `bg-primary`, `text-primary-foreground`, `border-border` y `bg-primary/50` leen estas variables. Los estados de interacción, los overlays y los gráficos también las usan. [Convención de temas de shadcn/ui](https://ui.shadcn.com/docs/theming)
@@ -72,7 +74,7 @@ Esta tabla coteja las 66 entradas de [All Components](https://ui.shadcn.com/docs
 | Menubar | `cdkMenuBar` con `.ui-menubar` | Interacciones |
 | Message | `.ui-message` y `.ui-bubble` | Básicos |
 | Message Scroller | `ui-message-scroller` con desplazamiento al final | Básicos |
-| Native Select | `select[uiNativeSelect]` | Formularios |
+| Native Select | `select[uiNativeSelect]` | Disponible en el kit |
 | Navigation Menu | `ui-navigation-menu` con enlaces del router y grupos desplegables | Interacciones |
 | Pagination | `ui-pagination` con números, elipsis y anterior/siguiente | Datos y medios |
 | Popover | `uiPopover` con overlay, Escape y restitución del foco | Interacciones |

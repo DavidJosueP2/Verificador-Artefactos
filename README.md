@@ -43,14 +43,18 @@ Los valores `VERIFICADOR_CONFIANZA_*` se configuran en el servicio, desde inform
 
 ## GitHub App en local
 
-En [Proyectos de GitHub](http://localhost:4200/github), conecta la cuenta, instala la GitHub App en los repositorios que autorizas y actualiza la lista. Selecciona un repositorio que administras, el workflow de compilación y el patrón de artefacto. El worker descarga el artefacto del intento seleccionado y publica **EEASA / Verificación de artefactos** como un check del commit. Puedes abrir el expediente desde la pantalla de proyectos.
+En [Proyectos](http://localhost:4200/proyectos), conecta tu cuenta de GitHub, autoriza los repositorios de la instalación y pulsa **Agregar proyecto**. Abre el proyecto para consultar por separado el resumen, el historial, los pull requests asociados y la configuración. Cada revisión tiene un expediente con el resultado y una página de evidencias descargables.
+
+El check **EEASA / Verificación de artefactos** lleva al expediente de la revisión en el verificador. El backend genera ese enlace a partir de `GITHUB_UI_URL`, que debe contener la dirección del frontend. Para las pruebas en el mismo equipo, usa `http://localhost:4200`.
 
 La interfaz, el worker y PostgreSQL se quedan en tu equipo. GitHub necesita una URL HTTPS accesible para entregar los webhooks. Abre un túnel **solamente al puerto 8081**, que publica una única ruta para webhooks. El puerto 4200 queda para la interfaz y el 8080 para la API local.
+
+Si ejecutas Spring Boot y Angular directamente, carga las variables de la GitHub App en la terminal del backend antes de arrancarlo. Para `GITHUB_PRIVATE_KEY_FILE` usa la ruta absoluta de la llave en Windows. Con el backend activo en `127.0.0.1:8080`, ejecuta `python scripts/webhook_local.py` desde la raíz y apunta el túnel a `http://127.0.0.1:8081`. El puerto 8081 debe quedar disponible para ese receptor local.
 
 ### Registrar la integración una vez
 
 1. Levanta los servicios con `docker compose up -d --build`. Con Cloudflare Tunnel instalado, puedes abrir un túnel de desarrollo con `cloudflared tunnel --url http://127.0.0.1:8081`. Para una URL estable puedes usar un túnel administrado. Si cambia el dominio del túnel temporal, actualiza el webhook.
-2. En GitHub crea una **GitHub App** en `Settings → Developer settings → GitHub Apps`. Configura el callback de usuario en `http://localhost:4200/verificador-artefactos/api/github/callback`. Indica como Webhook URL `https://TU-TUNEL/verificador-artefactos/api/github/webhook` y usa un secreto aleatorio de alta entropía. La sesión se inicia desde `http://localhost:4200/github` con el mismo origen del callback.
+2. En GitHub crea una **GitHub App** en `Settings → Developer settings → GitHub Apps`. Configura el callback de usuario en `http://localhost:4200/verificador-artefactos/api/github/callback`. Indica como Webhook URL `https://TU-TUNEL/verificador-artefactos/api/github/webhook` y usa un secreto aleatorio de alta entropía. La sesión se inicia desde `http://localhost:4200/proyectos` con el mismo origen del callback.
 3. En permisos de repositorio asigna **Actions: Read**, **Pull requests: Read** y **Checks: Read and write**. GitHub añade Metadata de lectura. Suscríbete a **Workflow run**. El servicio también usa los eventos de instalación y retirada de repositorios para pausar vínculos. Conserva sin permisos de escritura los contenidos y los workflows.
 4. Obtén el App ID, el Client ID, el Client Secret y la llave privada de la app. Copia `.env.example` a `.env` y configura estos valores. Genera la llave PKCS#8 y guárdala en `.github/credentials/`, carpeta excluida de Git.
 
@@ -130,7 +134,9 @@ El ZIP fuente incluye archivos del commit. Una compilación que depende de subm�
 
 ### Cuentas
 
-El acceso está en **Iniciar sesión** en la cabecera. Se puede crear una cuenta con correo y contraseña o continuar con GitHub. El registro local guarda una derivación de la contraseña con PBKDF2, sal y 600 000 iteraciones. Se puede vincular GitHub desde **Proyectos** después de iniciar sesión con correo. La vinculación se autoriza en GitHub y se asocia por el ID de GitHub. Las entregas manuales nuevas requieren una sesión y se guardan con el propietario.
+La plataforma admite inicio de sesión con correo y contraseña o con GitHub. Una cuenta creada con correo entra directamente a **Proyectos** y puede consultar los repositorios ya vinculados en sesiones posteriores. **Agregar proyecto** solicita autorización de GitHub para elegir un repositorio. El registro local guarda una derivación de la contraseña con PBKDF2, sal y 600 000 iteraciones.
+
+La interfaz organiza sus expedientes por proyecto. El cliente de línea de comandos sigue usando la API de verificaciones para revisar una entrega individual con una sesión autorizada.
 
 ### Configuración para un servicio compartido
 
@@ -157,11 +163,15 @@ apps/web/dist
 
 ## API local
 
+Desde **Resultado → LOCAL-01** en el expediente de una revisión se puede consultar la ficha técnica versionada, las verificaciones observadas y su inventario. Las evaluaciones nuevas conservan por separado la versión del control, los estados de cada paso y los datos de ejecución. Las antiguas conservan su resumen e inventario publicado. El detalle se consulta por el identificador de la entrega y no dispara una nueva evaluación.
+
 | Método | Ruta bajo `/verificador-artefactos/api` |
 |---|---|
 | POST | `/verificaciones` multipart con `archivo` obligatorio y `procedencia` y `firma` opcionales |
 | GET | `/verificaciones/{id}` estado, informe y huellas |
 | GET | `/verificaciones/{id}/evidencias/{nombre}` descarga de evidencias del informe |
+| GET | `/verificaciones/{id}/controles/LOCAL-01` especificación y resultado histórico |
+| GET | `/verificaciones/{id}/controles/LOCAL-01/inventario` inventario paginado con `pagina`, `tamano` de 1 a 100 y `buscar` |
 | GET | `/verificaciones/catalogo` catálogo y referencias |
 
 ```powershell

@@ -205,7 +205,7 @@ class GithubHttp implements GithubRemoto {
     }
 
     @Override
-    public long iniciarCheck(String repo, String token, String sha, UUID ejecucion) throws IOException {
+    public long iniciarCheck(String repo, String token, String sha, UUID proyecto, UUID ejecucion) throws IOException {
         String id = "eeasa-" + ejecucion;
         String checks = ruta(repo) + "/commits/" + sha + "/check-runs?app_id=" + config.appId +
             "&check_name=" + URLEncoder.encode(CHECK, "UTF-8") + "&filter=all";
@@ -213,7 +213,7 @@ class GithubHttp implements GithubRemoto {
             if (id.equals(anterior.path("external_id").asText())) return anterior.path("id").asLong();
         }
         ObjectNode body = json.createObjectNode().put("name", CHECK).put("head_sha", sha)
-            .put("external_id", id).put("status", "in_progress");
+            .put("external_id", id).put("status", "in_progress").put("details_url", expediente(proyecto, ejecucion));
         body.putObject("output").put("title", "Revisión en curso").put("summary", "Preparando las evidencias de la compilación.");
         long check = enviar(api("POST", ruta(repo) + "/check-runs", token, body)).path("id").asLong();
         if (check <= 0) throw new IOException("El check no tiene un identificador válido.");
@@ -221,10 +221,16 @@ class GithubHttp implements GithubRemoto {
     }
 
     @Override
-    public void completarCheck(String repo, String token, long check, String conclusion, String resumen) throws IOException {
-        ObjectNode body = json.createObjectNode().put("status", "completed").put("conclusion", conclusion);
+    public void completarCheck(String repo, String token, long check, String conclusion, String resumen,
+                               UUID proyecto, UUID ejecucion) throws IOException {
+        ObjectNode body = json.createObjectNode().put("status", "completed").put("conclusion", conclusion)
+            .put("details_url", expediente(proyecto, ejecucion));
         body.putObject("output").put("title", "Resultado de verificación").put("summary", resumen);
         enviar(api("PATCH", ruta(repo) + "/check-runs/" + check, token, body));
+    }
+
+    private String expediente(UUID proyecto, UUID ejecucion) {
+        return config.interfaz + "/proyectos/" + proyecto + "/revisiones/" + ejecucion;
     }
 
     private List<JsonNode> paginas(String path, String campo, String token) throws IOException {

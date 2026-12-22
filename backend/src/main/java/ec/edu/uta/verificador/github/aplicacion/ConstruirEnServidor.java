@@ -48,6 +48,11 @@ public class ConstruirEnServidor {
         return cola.listar(id);
     }
 
+    public Optional<Construccion> buscar(UUID proyecto, UUID revision, long usuario) throws IOException {
+        propio(proyecto, usuario);
+        return cola.buscar(proyecto, revision);
+    }
+
     public void iniciar(UUID id, long usuario, String tokenUsuario) throws IOException {
         ProyectoGithub proyecto = propio(id, usuario);
         if (!proyecto.activo || proyecto.comando == null) throw new IllegalArgumentException("Activa la compilación en servidor.");
@@ -162,11 +167,11 @@ public class ConstruirEnServidor {
         JsonNode repositorio = github.repositorioInstalado(p, token);
         if (repositorio.path("id").asLong() != p.repositorio) throw new IOException("El repositorio de publicación cambió.");
         String repo = repositorio.path("full_name").asText();
-        long check = c.check == null ? github.iniciarCheck(repo, token, c.revision, c.id) : c.check;
+        long check = c.check == null ? github.iniciarCheck(repo, token, c.revision, c.proyecto, c.id) : c.check;
         if (c.check == null) cola.guardarCheck(c.id, check);
         if (!c.terminada()) return;
         if (c.estado == Construccion.Estado.FALLIDA) {
-            github.completarCheck(repo, token, check, "failure", c.mensaje);
+            github.completarCheck(repo, token, check, "failure", c.mensaje, c.proyecto, c.id);
         } else {
             VistaRevision r = revisiones.consultar(c.entrega).orElseThrow(FileNotFoundException::new);
             JsonNode informe = json.valueToTree(r.informe);
@@ -181,7 +186,7 @@ public class ConstruirEnServidor {
                 if (codigo.matches("[A-Z0-9.-]+") && estado.matches("[A-Z_]+"))
                     resumen.append("| ").append(codigo).append(" | ").append(estado).append(" |\n");
             }
-            github.completarCheck(repo, token, check, conclusion, resumen.toString());
+            github.completarCheck(repo, token, check, conclusion, resumen.toString(), c.proyecto, c.id);
         }
         cola.confirmarCheck(c.id);
     }

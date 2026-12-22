@@ -26,6 +26,7 @@ public interface GithubRemoto {
     void descargar(String repo, String token, long artefacto, Path destino) throws IOException;
     String revisionRama(String repo, String token, String rama) throws IOException;
     void descargarFuente(String repo, String token, String commit, Path destino) throws IOException;
-    long iniciarCheck(String repo, String token, String sha, UUID ejecucion) throws IOException;
-    void completarCheck(String repo, String token, long check, String conclusion, String resumen) throws IOException;
+    long iniciarCheck(String repo, String token, String sha, UUID proyecto, UUID ejecucion) throws IOException;
+    void completarCheck(String repo, String token, long check, String conclusion, String resumen,
+                       UUID proyecto, UUID ejecucion) throws IOException;
 }

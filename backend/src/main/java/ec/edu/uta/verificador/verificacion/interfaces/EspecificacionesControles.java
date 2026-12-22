@@ -1,0 +1,34 @@
+package ec.edu.uta.verificador.verificacion.interfaces;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@Component
+final class EspecificacionesControles {
+    // Ordenar primero la versión vigente de cada control. Las versiones anteriores se conservan.
+    private static final String[] ARCHIVOS = {"LOCAL-01-1.0.0.json"};
+    private final Map<String, JsonNode> vigentes = new LinkedHashMap<>();
+    private final Map<String, JsonNode> versiones = new LinkedHashMap<>();
+
+    EspecificacionesControles(ObjectMapper json) throws IOException {
+        for (String archivo : ARCHIVOS) {
+            try (InputStream entrada = new ClassPathResource("controles/" + archivo).getInputStream()) {
+                JsonNode ficha = json.readTree(entrada);
+                String id = ficha.path("id").asText();
+                versiones.put(id + "/" + ficha.path("version").asText(), ficha);
+                vigentes.putIfAbsent(id, ficha);
+            }
+        }
+    }
+
+    JsonNode obtener(String id, String version) {
+        return version == null ? vigentes.get(id) : versiones.get(id + "/" + version);
+    }
+}

@@ -75,9 +75,11 @@
             <div class="ui-field"><label for="nombre-demo">Nombre del candidato</label><input uiInput id="nombre-demo" placeholder="incidencias.war"></div>
             <div class="ui-field"><label for="ref-demo">Referencia</label><div class="ui-input-group"><span class="text-xs font-semibold">REF</span><input uiInput id="ref-demo" placeholder="2027-001"></div></div>
             <div class="ui-field"><label for="nota-demo">Observaciones</label><textarea uiTextarea id="nota-demo" rows="2"></textarea></div>
-            <ui-select label="Formato" [options]="formatos" [(ngModel)]="format"></ui-select>
+            <ui-select label="Formato" placeholder="Selecciona un formato" [clearable]="true"
+              [options]="formatos" [(ngModel)]="format"></ui-select>
+            <ui-select label="Evidencias" placeholder="Selecciona evidencias" searchPlaceholder="Filtrar evidencias…"
+              [options]="evidencias" [(ngModel)]="evidenciasSeleccionadas" [multiple]="true"></ui-select>
             <ui-combobox label="Buscar formato" [options]="formatos" [(ngModel)]="selected"></ui-combobox>
-            <div class="ui-field"><label for="estado-demo">Estado</label><select id="estado-demo" uiNativeSelect><option>Pendiente</option><option>Completada</option></select></div>
           </div>
         </section>
         <section class="ui-card" aria-labelledby="controles">

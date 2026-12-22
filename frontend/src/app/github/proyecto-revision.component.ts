@@ -1,0 +1,49 @@
+import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { catchError, distinctUntilChanged, EMPTY, exhaustMap, map, switchMap, takeWhile, timer } from 'rxjs';
+import { UiBadge } from '../ui/primitives';
+import { ReporteRevisionComponent } from '../verificaciones/reporte-revision.component';
+import { DetalleControlComponent } from '../verificaciones/detalle-control.component';
+import { Actividad, ProyectosApi, errorProyecto, estadosActividad, origenActividad, proyectoActivo } from './proyectos.api';
+
+@Component({
+  standalone: true,
+  imports: [CommonModule, RouterLink, RouterLinkActive, UiBadge, ReporteRevisionComponent, DetalleControlComponent],
+  templateUrl: './proyecto-revision.component.html',
+})
+export class ProyectoRevisionComponent implements OnInit {
+  protected readonly proyecto = proyectoActivo(this.ruta.snapshot).proyecto;
+  protected readonly vista: 'resultado' | 'evidencias' | 'control' = this.ruta.snapshot.data['vista'];
+  protected readonly estados = estadosActividad;
+  protected readonly origen = origenActividad;
+  protected registro?: Actividad;
+  protected error = '';
+
+  constructor(private api: ProyectosApi, private ruta: ActivatedRoute, private destroy: DestroyRef) {}
+
+  protected get control(): string { return this.ruta.snapshot.paramMap.get('controlId') ?? ''; }
+
+  ngOnInit(): void {
+    const proyectoId = this.proyecto?.id;
+    if (!proyectoId) return;
+    this.ruta.paramMap.pipe(
+      map(params => params.get('revisionId') ?? ''),
+      distinctUntilChanged(),
+      switchMap(id => {
+        this.registro = undefined;
+        this.error = '';
+        return timer(0, 3500).pipe(
+          exhaustMap(() => this.api.revision(proyectoId, id)),
+          takeWhile(r => !['COMPLETADA', 'TERMINADA', 'FALLIDA'].includes(r.estado), true),
+          catchError(e => {
+            this.error = errorProyecto(e, 'No se pudo consultar la revisión.');
+            return EMPTY;
+          }),
+        );
+      }),
+      takeUntilDestroyed(this.destroy),
+    ).subscribe(registro => this.registro = registro);
+  }
+}

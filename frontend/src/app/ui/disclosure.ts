@@ -1,5 +1,5 @@
-import { CommonModule, DOCUMENT } from '@angular/common';
-import { AfterContentInit, Component, ContentChildren, Directive, ElementRef, EventEmitter, Inject, Input, OnDestroy, Output, QueryList, TemplateRef, ViewChildren } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { AfterContentInit, Component, ContentChildren, Directive, ElementRef, EventEmitter, Input, OnDestroy, Output, QueryList, TemplateRef, ViewChildren } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 let nextTabsId = 0;
@@ -121,31 +121,4 @@ export class UiAccordion {
 })
 export class UiDirection {
   @Input() uiDirection: 'ltr' | 'rtl' | 'auto' = 'ltr';
-}
-
-@Component({
-  selector: 'ui-theme-toggle',
-  standalone: true,
-  imports: [CommonModule],
-  template: `<button type="button" class="ui-button" data-variant="outline" data-size="icon"
-    [attr.aria-label]="label" [title]="label" (click)="toggle()">
-    <svg *ngIf="!dark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.471-9.471 7 7 0 0 0 9.471 9.471"/></svg>
-    <svg *ngIf="dark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
-  </button>`,
-})
-export class UiThemeToggle {
-  protected dark: boolean;
-
-  constructor(@Inject(DOCUMENT) private readonly document: Document) {
-    this.dark = this.document.documentElement.classList.contains('dark');
-  }
-
-  protected get label(): string { return this.dark ? 'Activar tema claro' : 'Activar tema oscuro'; }
-
-  protected toggle(): void {
-    this.dark = !this.dark;
-    this.document.documentElement.classList.toggle('dark', this.dark);
-    try { this.document.defaultView?.localStorage.setItem('ui-theme', this.dark ? 'dark' : 'light'); }
-    catch { /* La preferencia sigue activa en esta página. */ }
-  }
 }

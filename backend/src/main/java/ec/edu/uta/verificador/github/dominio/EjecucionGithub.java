@@ -1,5 +1,6 @@
 package ec.edu.uta.verificador.github.dominio;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public final class EjecucionGithub {
@@ -18,10 +19,11 @@ public final class EjecucionGithub {
     public final String conclusion;
     public final String resumen;
     public final int errores;
+    public final Instant creadaEn;
 
     public EjecucionGithub(UUID id, UUID proyecto, long run, int intento, long workflow, String artefacto,
                            Estado estado, UUID entrega, String commit, Long check,
-                           String conclusion, String resumen, int errores) {
+                           String conclusion, String resumen, int errores, Instant creadaEn) {
         this.id = id;
         this.proyecto = proyecto;
         this.run = run;
@@ -35,5 +37,6 @@ public final class EjecucionGithub {
         this.conclusion = conclusion;
         this.resumen = resumen;
         this.errores = errores;
+        this.creadaEn = creadaEn;
     }
 }

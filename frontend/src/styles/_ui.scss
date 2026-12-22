@@ -111,6 +111,10 @@
   }
   .ui-menu-item { @apply flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-start text-sm hover:bg-accent focus:bg-accent disabled:opacity-50; }
   .ui-menu-item:focus { outline-offset: -2px; }
+  .ui-combobox-option[aria-selected='true'] {
+    @apply border-0 bg-accent text-accent-foreground;
+    outline: none;
+  }
   .ui-command { @apply grid gap-2; }
   .ui-tooltip {
     @apply rounded-control bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground;

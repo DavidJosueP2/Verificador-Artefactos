@@ -1,0 +1,89 @@
+<p *ngIf="!revision && !error" role="status" class="text-sm text-muted-foreground">Cargando expediente…</p>
+<div *ngIf="error" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4" role="alert">
+  <p class="text-sm text-destructive">{{ error }}</p>
+  <button uiButton variant="secondary" size="sm" type="button" (click)="consultar()">Reintentar</button>
+</div>
+
+<ng-container *ngIf="revision as r">
+  <p *ngIf="r.error" class="rounded-xl bg-card p-4 text-sm text-destructive" role="alert">{{ r.error }}</p>
+  <p *ngIf="!r.informe && !r.error" class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">{{ estados[r.estado] }}</p>
+  <ng-container *ngIf="!r.informe && vista === 'resultado' && rutaRevision.length">
+    <ng-container *ngFor="let control of r.controlesDetallados">
+      <a *ngIf="fichas.includes(control)" [routerLink]="rutaRevision.concat('controles', control)"
+        class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm font-semibold hover:bg-accent">
+        <span>{{ control }} · {{ nombre(control) }}</span>
+        <lucide-icon [img]="flechaIngreso" [size]="18" aria-hidden="true"></lucide-icon>
+      </a>
+    </ng-container>
+  </ng-container>
+
+  <ng-container *ngIf="r.informe as informe">
+    <div *ngIf="vista === 'resultado'; else evidencias" class="grid gap-4">
+      <section class="min-w-0 rounded-xl bg-card p-5" aria-label="Decisión">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-semibold">{{ estados[informe.decision] }}</h3>
+            <p class="mt-1 break-all text-sm text-muted-foreground">{{ r.archivo }} · {{ informe.perfil }}</p>
+          </div>
+          <span uiBadge [variant]="informe.decision === 'SATISFACE_PERFIL' ? 'success' : 'secondary'">{{ estados[r.estado] }}</span>
+        </div>
+        <dl class="mt-3">
+          <dt class="text-xs text-muted-foreground">SHA-256</dt>
+          <dd class="mt-1 break-all font-mono text-xs">{{ informe.sha256 }}</dd>
+        </dl>
+      </section>
+
+      <section class="overflow-hidden rounded-xl bg-card" aria-label="Controles evaluados">
+        <h3 class="px-5 pt-4 text-sm font-semibold">Controles evaluados</h3>
+        <ul class="divide-y divide-border">
+          <li *ngFor="let control of informe.controles">
+            <a *ngIf="rutaRevision.length && fichas.includes(control.id); else resumenControl"
+              [routerLink]="rutaRevision.concat('controles', control.id)"
+              class="flex items-center gap-3 px-5 py-3.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              <div class="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
+                <div class="min-w-0">
+                  <p class="break-words text-sm font-semibold">{{ control.id }} · {{ nombre(control.id) }}</p>
+                  <p class="mt-1 break-words text-sm text-muted-foreground">{{ control.detalle }}</p>
+                </div>
+                <span uiBadge class="shrink-0" [variant]="control.estado === 'ACREDITADO' ? 'success' : 'secondary'">{{ estados[control.estado] }}</span>
+              </div>
+              <lucide-icon [img]="flechaIngreso" [size]="18" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+            </a>
+            <ng-template #resumenControl>
+            <div class="grid gap-2 px-5 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div class="min-w-0">
+              <p class="break-words text-sm font-semibold">{{ control.id }} · {{ nombre(control.id) }}</p>
+              <p class="mt-1 break-words text-sm text-muted-foreground">{{ control.detalle }}</p>
+              <div *ngIf="catalogo as c" class="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                <ng-container *ngFor="let disposicion of control.disposiciones">
+                  <a *ngIf="c.referencias[disposicion] as url" [href]="url" target="_blank" rel="noopener noreferrer"
+                    class="underline underline-offset-2">{{ disposicion }}</a>
+                </ng-container>
+              </div>
+            </div>
+            <span class="justify-self-start" uiBadge [variant]="control.estado === 'ACREDITADO' ? 'success' : 'secondary'">{{ estados[control.estado] }}</span>
+            </div>
+            </ng-template>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <ng-template #evidencias>
+      <ng-container *ngIf="informe.evidencias | keyvalue as archivos">
+        <ul *ngIf="archivos.length; else sinEvidencias" class="divide-y divide-border overflow-hidden rounded-xl bg-card">
+          <li *ngFor="let archivo of archivos" class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+            <div class="min-w-0">
+              <p class="break-all text-sm font-semibold">{{ nombresArchivo[archivo.key] || archivo.key }}</p>
+              <p class="mt-1 break-all text-xs text-muted-foreground">{{ archivo.key }}</p>
+              <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ archivo.value }}</p>
+            </div>
+            <a uiButton variant="secondary" size="sm" [href]="enlace(r.id, archivo.key)" download
+              [attr.aria-label]="'Descargar ' + archivo.key">Descargar</a>
+          </li>
+        </ul>
+        <ng-template #sinEvidencias><p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">La revisión quedó sin archivos de evidencia.</p></ng-template>
+      </ng-container>
+    </ng-template>
+  </ng-container>
+</ng-container>

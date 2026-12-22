@@ -6,20 +6,16 @@ import { DateAdapter, MAT_DATE_LOCALE, MatNativeDateModule } from '@angular/mate
 import { DateRange, MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSliderModule } from '@angular/material/slider';
 import { UiDatepickerIntl } from './datepicker-intl';
+import type { UiOption } from './select.component';
+export { UiSelect } from './select.component';
+export type { UiOption } from './select.component';
 
 const dateProviders = [
   { provide: MAT_DATE_LOCALE, useValue: 'es-EC' },
   { provide: MatDatepickerIntl, useClass: UiDatepickerIntl },
 ];
-
-export interface UiOption {
-  value: string;
-  label: string;
-  disabled?: boolean;
-}
 
 let nextFieldId = 0;
 
@@ -48,7 +44,7 @@ let nextFieldId = 0;
           <li *ngFor="let option of results; index as i" role="option"
             [id]="id + '-option-' + i" [attr.aria-selected]="option.value === value"
             [attr.aria-disabled]="option.disabled ? true : null" [class.bg-accent]="i === active"
-            class="ui-menu-item cursor-default aria-disabled:opacity-50"
+            class="ui-menu-item ui-combobox-option cursor-default aria-disabled:opacity-50"
             (mousedown)="$event.preventDefault()" (click)="select(option)">
               {{ option.label }}
           </li>
@@ -416,40 +412,4 @@ export class UiSlider implements ControlValueAccessor {
   }
 
   private clamp(value: number): number { return Math.max(this.min, Math.min(this.max, value)); }
-}
-
-@Component({
-  selector: 'ui-select',
-  standalone: true,
-  imports: [CommonModule, MatSelectModule, MatFormFieldModule],
-  providers: [{ provide: NG_VALUE_ACCESSOR, multi: true, useExisting: forwardRef(() => UiSelect) }],
-  template: `
-    <mat-form-field appearance="outline" class="ui-material-field">
-      <mat-label>{{ label }}</mat-label>
-      <mat-select [value]="value" [disabled]="disabled" panelClass="ui-select-panel"
-        (selectionChange)="select($event.value)" (closed)="onTouched()">
-        <mat-option *ngFor="let option of options" [value]="option.value" [disabled]="option.disabled">{{ option.label }}</mat-option>
-      </mat-select>
-    </mat-form-field>
-  `,
-})
-export class UiSelect implements ControlValueAccessor {
-  @Input({ required: true }) label!: string;
-  @Input() options: readonly UiOption[] = [];
-  @Output() readonly valueChange = new EventEmitter<string>();
-  protected value: string | null = null;
-  protected disabled = false;
-  protected onTouched = () => {};
-  private onChange = (_value: string) => {};
-
-  writeValue(value: string | null): void { this.value = value; }
-  registerOnChange(change: (value: string) => void): void { this.onChange = change; }
-  registerOnTouched(touched: () => void): void { this.onTouched = touched; }
-  setDisabledState(disabled: boolean): void { this.disabled = disabled; }
-
-  protected select(value: string): void {
-    this.value = value;
-    this.onChange(value);
-    this.valueChange.emit(value);
-  }
 }

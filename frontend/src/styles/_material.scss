@@ -6,8 +6,6 @@ $accent: mat.define-palette(mat.$gray-palette, 700);
 $theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
 @include mat.form-field-theme($theme);
 @include mat.input-theme($theme);
-@include mat.select-theme($theme);
-@include mat.option-theme($theme);
 @include mat.datepicker-theme($theme);
 @include mat.tooltip-theme($theme);
 @include mat.slider-theme($theme);
@@ -26,9 +24,6 @@ $theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
   --mdc-outlined-text-field-error-outline-color: var(--destructive);
   --mdc-outlined-text-field-error-focus-outline-color: var(--destructive);
   --mdc-outlined-text-field-error-label-text-color: var(--destructive);
-  --mat-select-enabled-trigger-text-color: var(--foreground);
-  --mat-select-enabled-arrow-color: var(--muted-foreground);
-  --mat-select-focused-arrow-color: var(--ring);
   --mat-datepicker-toggle-icon-color: var(--muted-foreground);
   --mat-datepicker-toggle-active-state-icon-color: var(--primary);
   --mat-datepicker-range-input-separator-color: var(--muted-foreground);
@@ -44,17 +39,9 @@ $theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
   }
 }
 
-.ui-select-panel.mat-mdc-select-panel, .mat-datepicker-content:has(.ui-calendar-panel) {
+.mat-datepicker-content:has(.ui-calendar-panel) {
   background-color: var(--popover);
   color: var(--popover-foreground);
-  --mat-option-label-text-color: var(--popover-foreground);
-  --mat-option-selected-state-label-text-color: var(--foreground);
-  --mat-option-selected-state-layer-color: var(--accent);
-  --mat-option-hover-state-layer-color: var(--accent);
-  --mat-option-focus-state-layer-color: var(--accent);
-  --mat-pseudo-checkbox-full-selected-icon-color: var(--primary);
-  --mat-pseudo-checkbox-full-selected-checkmark-color: var(--primary-foreground);
-  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--primary);
 }
 
 .ui-calendar, .ui-calendar-panel {

@@ -18,14 +18,23 @@ public final class Informe {
     public final Decision decision;
     public final List<Resultado> controles;
     public final Map<String, String> evidencias;
+    private final List<EvaluacionControl> evaluaciones;
 
     public Informe(String perfil, String sha256, List<Resultado> controles, Map<String, String> evidencias) {
+        this(perfil, sha256, controles, evidencias, Collections.emptyList());
+    }
+
+    public Informe(String perfil, String sha256, List<Resultado> controles, Map<String, String> evidencias,
+                   List<EvaluacionControl> evaluaciones) {
         this.perfil = perfil;
         this.sha256 = sha256;
         this.controles = Collections.unmodifiableList(new ArrayList<>(controles));
         this.evidencias = Collections.unmodifiableMap(new LinkedHashMap<>(evidencias));
+        this.evaluaciones = Collections.unmodifiableList(new ArrayList<>(evaluaciones));
         this.decision = decidir(controles);
     }
+
+    public List<EvaluacionControl> evaluaciones() { return evaluaciones; }
 
     private static Decision decidir(List<Resultado> controles) {
         Set<String> acreditados = new HashSet<>();
