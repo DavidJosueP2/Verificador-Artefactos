@@ -1,0 +1,15 @@
+package ec.edu.uta.verificador.verificacion.aplicacion;
+
+import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import ec.edu.uta.verificador.verificacion.dominio.Informe;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface RepositorioRevisiones {
+    void registrar(Entrega entrega, long bytes);
+    Optional<Entrega> tomarPendiente();
+    void recuperarInterrumpidas();
+    void completar(UUID id, Informe informe);
+    void fallar(UUID id, String mensaje);
+    Optional<VistaRevision> consultar(UUID id);
+}

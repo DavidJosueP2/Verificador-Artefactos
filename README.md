@@ -1,39 +1,107 @@
 # Verificador de artefactos
 
-Base de la aplicación de tesis para la verificación previa a la liberación de artefactos de software en EEASA.
+Marco de verificación previa a la liberación de software para la tesis de EEASA. La aplicación recibe un WAR, un JAR o un ZIP con una entrega completa, ejecuta las comprobaciones disponibles en segundo plano y conserva el veredicto, las versiones del perfil y las huellas de la evidencia.
 
-- `backend/` usa Spring Boot 2.7.12 y Gradle 8.3. Se compila con el JDK 17 para Java 8.
-- `frontend/` usa Angular 16.2.12, Angular CLI 16.2.16, Node.js 18.20.8 y npm 10.8.2.
+## Inicio local
 
-## Desarrollo local
-
-En una terminal de PowerShell, abre `backend/` y selecciona el JDK 17 instalado en el equipo.
+Desde la raíz del monorepo, con Docker Desktop iniciado:
 
 ```powershell
-$env:JAVA_HOME = 'C:\Program Files\Amazon Corretto\jdk17.0.20_8'
-.\gradlew.bat bootRun
+docker compose up -d --build
+docker compose ps
 ```
 
-En otra terminal, abre `frontend/` para instalar las dependencias y arrancar Angular.
+- [Verificaciones](http://localhost:4200/verificaciones) — carga de entregas, estado, controles y descarga de evidencias.
+- [Revisión manual original](http://localhost:4200/revisiones/nueva) — preparación de un WAR y cálculo de su huella.
+- [Catálogo JSON](http://localhost:8080/verificador-artefactos/api/verificaciones/catalogo) — 64 unidades, 135 controles derivados y enlaces a las 333 candidaturas. El campo `disponible` indica si el motor implementa una comprobación para el perfil actual.
+- PostgreSQL local en `localhost:5433`, base y usuario `verificador`. La contraseña y los puertos se pueden configurar copiando `.env.example` a `.env`.
+
+`docker compose down` detiene los servicios y conserva los volúmenes. Los expedientes y los datos de PostgreSQL tienen volúmenes distintos. Mantén ambos al trasladar un entorno. El servicio está pensado para uso local y el Compose publica sus puertos en loopback. El acceso institucional requerirá autenticación, permisos y una política de retención acordada.
+
+## Qué evalúa la primera entrega
+
+| Control | Comprobación del perfil local | Evidencia o herramienta |
+|---|---|---|
+| CV-B08.1 | Tipo exacto del predicado Build v1 | Statement de procedencia |
+| CV-B07.1 | Estructuras exigidas de Statement y objetos principales de Build v1 | Procedencia |
+| CV-B07.2 | Identidad explícita del constructor mediante URI | `runDetails.builder.id` |
+| CV-B04.1 | Correspondencia por nombre único y SHA-256 del objeto recibido | Sujeto declarado y bytes del archivo |
+| CV-B14.2 | Firma keyless de los bytes originales de la declaración y restricciones de identidad y emisor | Cosign y bundle Sigstore |
+| CV-B15.3 | Pareja autorizada de firmante autenticado y constructor | OPA y perfil local |
+| CV-B17.1 | Tipo de construcción y parámetros esperados coincidentes | OPA con comparación exacta |
+| CV-B17.2 | Detección de claves externas imprevistas | OPA |
+| LOCAL-01 | Legibilidad y límites del contenedor, inventario de rutas y huellas observadas | ZIP/JAR/WAR y SHA-256 |
+| LOCAL-02 | Emisión de un SBOM CycloneDX del material escaneado | Syft |
+
+Los ocho controles SLSA se aplican con el alcance de este perfil, que admite una declaración Build v1 relativa al archivo recibido y una expectativa exacta de invocación. La salida agregada se refiere a ese perfil. El catálogo conserva las demás unidades como trabajo pendiente. El perfil no declara un nivel Build o Source. La huella de un ZIP identifica los bytes del conjunto recibido. La cobertura de lo que **debía** formar parte de esa versión requerirá un manifiesto autorizado independiente y la trazabilidad de cada ejecución. El SBOM describe lo descubierto durante el análisis. Syft no se usa para afirmar exhaustividad ni para deducir dependencias de JavaScript cuya información de origen no está en la entrega.
+
+Los resultados distinguen `ACREDITADO`, `REFUTADO`, `INDETERMINADO`, `NO_APLICA` y `ERROR`. Un control acreditado del formato o de la huella expresa lo observado contra el mensaje recibido. La confianza en las afirmaciones del mensaje también exige comprobar su firma. Si falta firma o perfil confiable, la decisión agregada queda indeterminada salvo que otra evidencia ya refute una condición. Un fallo de Cosign puede deberse a firma, identidad o conectividad a Sigstore. Se conserva como firma no acreditada y bloquea la aceptación del perfil.
+
+### Política y confianza
+
+Los valores `VERIFICADOR_CONFIANZA_*` se configuran en el servicio, desde información aprobada por el operador. No se toman de la carga. `IDENTIDAD` es la URI exacta del firmante, `EMISOR` es el emisor OIDC, `CONSTRUCTOR` es el `builder.id` permitido, `TIPO` es el `buildType` permitido y `PARAMETROS` es el objeto JSON con las expectativas. La política compara por igualdad y el conjunto de claves es cerrado. La CLI conserva las comprobaciones ordinarias de Sigstore. La declaración se adjunta como los mismos bytes que se firmaron. Cambiar su formato después de firmarla invalida la verificación.
+
+## GitHub Actions
+
+[Revisión de artefactos](.github/workflows/verificar.yml) integra un *check* de Actions en el repositorio. En cada push, pull request o ejecución manual, el workflow compila el WAR y la distribución Angular, empaqueta ambos y evalúa el ZIP en PostgreSQL y el backend del runner. El job de verificación de pull requests lee el motor de la revisión base y opera con permisos de lectura. Para que pueda leerlo, esta implementación debe estar presente en la rama base.
+
+Con la variable de Actions `FIRMA_PUBLICA_SIGSTORE=true`, un push a la rama predeterminada activa un job separado con OIDC que genera y firma un Statement Build v1 del ZIP. Habilita esa opción si el repositorio admite que la identidad del firmante y los metadatos de firma queden registrados en el servicio público de transparencia de Sigstore. La revisión compara identidad de workflow, constructor esperado, tipo, repositorio, referencia y revisión. En esa ruta, el *check* falla si el perfil no queda acreditado. En pull requests y demás rutas sin firma, el *check* publica un informe preliminar y puede completarse sin acreditar el perfil. Los resultados refutados y errores del motor siguen fallando el job. El resumen aparece en Actions y el informe JSON y las evidencias quedan como artefactos de la ejecución. Usar el servicio local desde otra CI se hace con la misma API o con el cliente `scripts/revisar_entrega.py`.
+
+La integración actual es un workflow de Actions, con estado de verificación visible en GitHub. El uso mediante una GitHub App con instalaciones independientes y verificaciones en cualquier repositorio queda fuera de esta implementación. La procedencia emitida describe el workflow del ejemplo. No demuestra aislamiento del constructor, robustez frente a manipulación por el usuario ni nivel SLSA. Para producción se deberá establecer la confianza en las ramas y workflows que pueden firmar, y validar la disponibilidad de OIDC y la política del repositorio antes de usar el resultado como requisito de liberación.
+
+## API local
+
+| Método | Ruta bajo `/verificador-artefactos/api` |
+|---|---|
+| POST | `/verificaciones` multipart con `archivo` obligatorio y `procedencia` y `firma` opcionales |
+| GET | `/verificaciones/{id}` estado, informe y huellas |
+| GET | `/verificaciones/{id}/evidencias/{nombre}` descarga de evidencias del informe |
+| GET | `/verificaciones/catalogo` catálogo y referencias |
 
 ```powershell
-node --version
-npm ci
-npm start
+python scripts/revisar_entrega.py entrega.zip --informe informe.json --evidencias expediente
+python scripts/revisar_entrega.py entrega.zip --procedencia procedencia.json --firma firma.sigstore.json --exigir-perfil
 ```
 
-Angular sirve la interfaz en `http://localhost:4200`. Su proxy local envía las llamadas a `/verificador-artefactos/api` al backend en el puerto 8080. La comprobación de conexión está en `/diagnostico`.
+El modo estricto exige `SATISFACE_PERFIL`. Sin ese modo una revisión indeterminada puede finalizar con código cero para permitir un informe preliminar. El cliente valida las huellas al descargar el expediente. El servicio limita el tamaño de evidencia a 2 MiB por entrada, el ZIP expandido a 400 MiB y las herramientas a plazos y tamaños de salida definidos. WAR y JAR se inspeccionan como archivos. Un ZIP con varias salidas se abre en almacenamiento temporal con límites e inventario de rutas para que Syft examine su contenido.
 
-La ruta `/componentes` muestra ejemplos del [kit de interfaz](frontend/UI.md).
+## Arquitectura del backend
 
-## Revisión manual
+El contexto `ec.edu.uta.verificador.verificacion` organiza la entrega y su decisión con un diseño orientado al dominio.
 
-La pantalla inicial carga un WAR mediante `POST /api/revisiones` y consulta el estado mediante `GET /api/revisiones/{id}`. Usa un WAR de prueba para recorrer la carga. La preparación abre el contenedor para validar su estructura y calcula SHA-256. El estado **WAR preparado** indica que el archivo está listo para los controles de verificación.
+| Paquete | Responsabilidad |
+|---|---|
+| `dominio` | Tipo de entrega, estados, controles, resultados y decisión del perfil |
+| `aplicacion` | Caso de uso y puertos de persistencia, archivos y evaluación |
+| `infraestructura` | PostgreSQL/Flyway, almacenamiento de expedientes, worker y adaptadores de herramientas |
+| `interfaces` | Contrato HTTP y exposición del catálogo |
 
-El tamaño máximo inicial es de 150 MiB. Spring Boot lo configura con `spring.servlet.multipart.max-file-size` y `spring.servlet.multipart.max-request-size`. Los WAR y sus estados se guardan en el directorio configurado por `verificador.revisiones.directorio`, que por defecto es `./data/revisiones` relativo al proceso del backend.
+PostgreSQL conserva la cola y los informes. El worker toma un registro con una transición atómica, de modo que dos trabajadores no procesen el mismo trabajo. Las solicitudes pendientes sobreviven un reinicio. Las que quedan en ejecución sin finalizar pasan a fallida al superar la ventana de recuperación de 20 minutos. Los datos de la pantalla original de revisión manual permanecen en su almacenamiento previo.
 
-## Compilación
+## Herramientas y versiones
 
-Ejecuta `.\gradlew.bat bootWar` desde `backend/` para generar `backend/build/libs/verificador-artefactos.war`. El descriptor del WAR configura `/verificador-artefactos` como el contexto de WebLogic.
+| Paquete | Versión |
+|---|---|
+| Spring Boot | 2.7.12 |
+| Java | JDK 17 para compilar. El proyecto mantiene bytecode Java 8 para el WAR. El contenedor ejecuta Temurin 17.0.17+10 |
+| Gradle | 8.3 |
+| PostgreSQL | 16.13 |
+| PostgreSQL JDBC | 42.7.8 |
+| Flyway | 9.22.3, inicializado de forma explícita con el DataSource de Spring para PostgreSQL 16 |
+| Angular y Angular CLI | 16.2.12 y 16.2.16 |
+| Angular Material y CDK | 16.2.14 |
+| Node.js y npm | 18.20.8 y 10.8.2 |
+| TypeScript y Tailwind CSS | 4.9.5 y 3.4.19 |
+| Syft | 1.38.2, salida CycloneDX JSON |
+| Cosign | 2.6.1, bundle Sigstore |
+| OPA | 1.11.0, Rego v1 |
+| Nginx del frontend | 1.28.0 |
+| Docker y Compose probados localmente | 28.5.1 y 2.40.3 |
 
-Ejecuta `npm run build` desde `frontend/` para generar los archivos estáticos en `frontend/dist/verificador-frontend/`. Al servir el frontend y el backend bajo el mismo origen, ese servidor debe enrutar `/verificador-artefactos/api` al WAR.
+Flyway 9.22.3 avisa que PostgreSQL 16 es posterior a la versión que declara haber probado. En local se verificaron la migración V1 y la recuperación de expedientes después de recrear el backend.
+
+Para desarrollar Angular fuera de Docker usa `npm ci` y `npm start` desde `frontend/`, dejando levantados `postgres` y `backend` mediante Compose. No levantes simultáneamente el contenedor del frontend y `ng serve` en el mismo puerto. El proxy de Angular envía las peticiones al backend local en 8080.
+
+Desde `backend/`, `.\gradlew.bat bootWar` genera `build/libs/verificador-artefactos.war` con el contexto WebLogic definido por el proyecto. Un despliegue fuera de Compose necesita configurar PostgreSQL, el directorio de evidencias y los ejecutables de Syft, Cosign y OPA. La ruta `/componentes` muestra el [kit de interfaz](frontend/UI.md).
+
+Referencias técnicas. [SLSA Build v1](https://slsa.dev/spec/v1.2/build-provenance), [Syft y sus formatos de SBOM](https://oss.anchore.com/docs/guides/sbom/formats/), [verificación Sigstore con Cosign](https://docs.sigstore.dev/cosign/verifying/verify/) y [CLI de OPA](https://www.openpolicyagent.org/docs/cli).

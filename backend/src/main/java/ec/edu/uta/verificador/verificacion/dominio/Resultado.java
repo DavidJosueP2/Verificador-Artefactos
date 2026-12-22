@@ -1,0 +1,44 @@
+package ec.edu.uta.verificador.verificacion.dominio;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+public final class Resultado {
+    public enum Estado {
+        ACREDITADO, REFUTADO, INDETERMINADO, NO_APLICA, ERROR
+    }
+
+    public final String id;
+    public final List<String> disposiciones;
+    public final Estado estado;
+    public final String detalle;
+
+    public Resultado(Control control, Estado estado, String detalle) {
+        this.id = control.id;
+        this.disposiciones = Collections.unmodifiableList(Arrays.asList(control.disposiciones.split(" ")));
+        this.estado = estado;
+        this.detalle = detalle;
+    }
+
+    public enum Control {
+        TIPO("CV-B08.1", "FP.01 VB1.05"),
+        ESTRUCTURA("CV-B07.1", "FM.01 FM.02 FM.03 FM.04"),
+        IDENTIDAD_CONSTRUCTOR("CV-B07.2", "FM.05 FI.08"),
+        HUELLA("CV-B04.1", "BC1.02 VB1.04 AT.04"),
+        FIRMA("CV-B14.2", "VB1.03 BC2.02 BB2.01"),
+        PAREJA("CV-B15.3", "VB1.02 FI.07 VB1.06"),
+        INVOCACION("CV-B17.1", "VB2.03 FE.02 VB2.04"),
+        PARAMETROS("CV-B17.2", "VB2.05 VB2.06 FE.06"),
+        ENVASE("LOCAL-01", "PERFIL-EEASA"),
+        INVENTARIO("LOCAL-02", "PERFIL-EEASA");
+
+        public final String id;
+        private final String disposiciones;
+
+        Control(String id, String disposiciones) {
+            this.id = id;
+            this.disposiciones = disposiciones;
+        }
+    }
+}

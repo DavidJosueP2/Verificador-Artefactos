@@ -1,0 +1,2035 @@
+{
+  "version": "SLSA v1.2 / OE1",
+  "unidades": [
+    {
+      "id": "B01",
+      "nombre": "Aptitud y adopción de la plataforma",
+      "controles": [
+        {
+          "id": "CV-B01.1",
+          "nombre": "Capacidad del modo seleccionado",
+          "disponible": false,
+          "disposiciones": [
+            "BG.01",
+            "BP1.01"
+          ]
+        },
+        {
+          "id": "CV-B01.2",
+          "nombre": "Adopción en la ejecución concreta",
+          "disponible": false,
+          "disposiciones": [
+            "BG.02",
+            "BP1.01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B02",
+      "nombre": "Seguridad general del servicio",
+      "controles": [
+        {
+          "id": "CV-B02.1",
+          "nombre": "Acceso y canales de la implementación",
+          "disponible": false,
+          "disposiciones": [
+            "BG.03",
+            "BG.04"
+          ]
+        },
+        {
+          "id": "CV-B02.2",
+          "nombre": "Mantenimiento de la base de confianza",
+          "disponible": false,
+          "disposiciones": [
+            "BG.03",
+            "BG.05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B03",
+      "nombre": "Producción de la procedencia",
+      "controles": [
+        {
+          "id": "CV-B03.1",
+          "nombre": "Emisión vinculada al trabajo",
+          "disponible": false,
+          "disposiciones": [
+            "BC1.01",
+            "BB1.01"
+          ]
+        },
+        {
+          "id": "CV-B03.2",
+          "nombre": "Descripción del proceso de producción",
+          "disponible": false,
+          "disposiciones": [
+            "BC1.03",
+            "BB1.01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B04",
+      "nombre": "Correspondencia entre salida y declaración",
+      "controles": [
+        {
+          "id": "CV-B04.1",
+          "nombre": "Identidad criptográfica de la salida",
+          "disponible": true,
+          "disposiciones": [
+            "BC1.02",
+            "VB1.04",
+            "AT.04"
+          ]
+        },
+        {
+          "id": "CV-B04.2",
+          "nombre": "Correspondencia por producto y ejecución",
+          "disponible": false,
+          "disposiciones": [
+            "DP.01",
+            "FP.02",
+            "BC1.02"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B05",
+      "nombre": "Formato aceptable y equivalencia de contenido",
+      "controles": [
+        {
+          "id": "CV-B05.1",
+          "nombre": "Aceptación del formato por el destinatario",
+          "disponible": false,
+          "disposiciones": [
+            "BC1.04",
+            "BC1.05",
+            "DF.03",
+            "DF.04"
+          ]
+        },
+        {
+          "id": "CV-B05.2",
+          "nombre": "Fidelidad de formatos alternativos",
+          "disponible": false,
+          "disposiciones": [
+            "BC1.06",
+            "BC1.07",
+            "DF.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B06",
+      "nombre": "Completitud según el nivel pretendido",
+      "controles": [
+        {
+          "id": "CV-B06.1",
+          "nombre": "Suficiencia y omisiones en L1",
+          "disponible": false,
+          "disposiciones": [
+            "BC1C.02",
+            "BC1C.03",
+            "BC1C.04"
+          ]
+        },
+        {
+          "id": "CV-B06.2",
+          "nombre": "Completitud recomendada de la declaración",
+          "disponible": false,
+          "disposiciones": [
+            "BC2C.01",
+            "BC3.07"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B07",
+      "nombre": "Estructura del predicado de construcción",
+      "controles": [
+        {
+          "id": "CV-B07.1",
+          "nombre": "Estructura de la declaración Build v1",
+          "disponible": true,
+          "disposiciones": [
+            "FM.01",
+            "FM.02",
+            "FM.03",
+            "FM.04"
+          ]
+        },
+        {
+          "id": "CV-B07.2",
+          "nombre": "Presencia explícita de la identidad del constructor",
+          "disponible": true,
+          "disposiciones": [
+            "FM.05",
+            "FI.08"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B08",
+      "nombre": "Tipo, versión y extensiones del predicado",
+      "controles": [
+        {
+          "id": "CV-B08.1",
+          "nombre": "Identificador del predicado Build",
+          "disponible": true,
+          "disposiciones": [
+            "FP.01",
+            "VB1.05"
+          ]
+        },
+        {
+          "id": "CV-B08.2",
+          "nombre": "Interpretación de campos y extensiones",
+          "disponible": false,
+          "disposiciones": [
+            "FP.05",
+            "FP.07",
+            "FX.01",
+            "FX.02"
+          ]
+        },
+        {
+          "id": "CV-B08.3",
+          "nombre": "Independencia semántica de las extensiones",
+          "disponible": false,
+          "disposiciones": [
+            "FX.03",
+            "FX.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B09",
+      "nombre": "Publicación y acceso a la procedencia",
+      "controles": [
+        {
+          "id": "CV-B09.1",
+          "nombre": "Disponibilidad efectiva de procedencia",
+          "disponible": false,
+          "disposiciones": [
+            "BP3.01",
+            "BP3.02",
+            "DP.05",
+            "DL.01"
+          ]
+        },
+        {
+          "id": "CV-B09.2",
+          "nombre": "Redundancia y capacidades de los canales",
+          "disponible": false,
+          "disposiciones": [
+            "DL.02",
+            "DL.03",
+            "DL.06",
+            "BB1.01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B10",
+      "nombre": "Cardinalidad y localización por producto",
+      "controles": [
+        {
+          "id": "CV-B10.1",
+          "nombre": "Multiplicidad del índice de declaraciones",
+          "disponible": false,
+          "disposiciones": [
+            "DP.02",
+            "DP.03",
+            "DP.04"
+          ]
+        },
+        {
+          "id": "CV-B10.2",
+          "nombre": "Resolución de archivos acompañantes",
+          "disponible": false,
+          "disposiciones": [
+            "DP.06",
+            "DL.04",
+            "AS.02"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B11",
+      "nombre": "Permanencia de lo publicado",
+      "controles": [
+        {
+          "id": "CV-B11.1",
+          "nombre": "Permanencia de la declaración publicada",
+          "disponible": false,
+          "disposiciones": [
+            "DF.01",
+            "DF.02",
+            "DL.05"
+          ]
+        },
+        {
+          "id": "CV-B11.2",
+          "nombre": "Procedencia tras transformación intermedia",
+          "disponible": false,
+          "disposiciones": [
+            "DF.06"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B12",
+      "nombre": "Plataforma alojada y autoridad de emisión",
+      "controles": [
+        {
+          "id": "CV-B12.1",
+          "nombre": "Alojamiento de todos los pasos",
+          "disponible": false,
+          "disposiciones": [
+            "BI2.01"
+          ]
+        },
+        {
+          "id": "CV-B12.2",
+          "nombre": "Autoridad de generación",
+          "disponible": false,
+          "disposiciones": [
+            "BC2.06",
+            "BC2.07",
+            "BB2.01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B13",
+      "nombre": "Autoridad de los campos y resistencia a falsificación",
+      "controles": [
+        {
+          "id": "CV-B13.1",
+          "nombre": "Resistencia frente a la intervención del proyecto",
+          "disponible": false,
+          "disposiciones": [
+            "BC2.08",
+            "BC3.01",
+            "BC3.06"
+          ]
+        },
+        {
+          "id": "CV-B13.2",
+          "nombre": "Autoría y contraste por campo",
+          "disponible": false,
+          "disposiciones": [
+            "BC3.05",
+            "BC2E.01",
+            "BC2E.02",
+            "BC3.06"
+          ]
+        },
+        {
+          "id": "CV-B13.3",
+          "nombre": "Transparencia del origen de los campos",
+          "disponible": false,
+          "disposiciones": [
+            "BC2E.03",
+            "FI.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B14",
+      "nombre": "Autenticidad de la procedencia de Build",
+      "controles": [
+        {
+          "id": "CV-B14.1",
+          "nombre": "Capacidad de autenticar el mensaje",
+          "disponible": false,
+          "disposiciones": [
+            "BC2.01",
+            "BC2.02",
+            "BB2.02",
+            "BB2.01"
+          ]
+        },
+        {
+          "id": "CV-B14.2",
+          "nombre": "Validación criptográfica del ejemplar",
+          "disponible": true,
+          "disposiciones": [
+            "VB1.03",
+            "BC2.02",
+            "BB2.01"
+          ]
+        },
+        {
+          "id": "CV-B14.3",
+          "nombre": "Capacidad de detectar compromisos",
+          "disponible": false,
+          "disposiciones": [
+            "BC2.05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B15",
+      "nombre": "Identidad del constructor y modalidad confiable",
+      "controles": [
+        {
+          "id": "CV-B15.1",
+          "nombre": "Perímetro de la identidad del constructor",
+          "disponible": false,
+          "disposiciones": [
+            "BC2.03",
+            "FP.03",
+            "FI.06",
+            "FI.03"
+          ]
+        },
+        {
+          "id": "CV-B15.2",
+          "nombre": "Separación entre modos de seguridad",
+          "disponible": false,
+          "disposiciones": [
+            "FI.01",
+            "FI.02"
+          ]
+        },
+        {
+          "id": "CV-B15.3",
+          "nombre": "Autorización de la pareja firmante y constructor",
+          "disponible": true,
+          "disposiciones": [
+            "VB1.02",
+            "FI.07",
+            "VB1.06"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B16",
+      "nombre": "Exhaustividad de las influencias externas",
+      "controles": [
+        {
+          "id": "CV-B16.1",
+          "nombre": "Cobertura de influencias externas",
+          "disponible": false,
+          "disposiciones": [
+            "AB.05",
+            "FE.02",
+            "BC3.08",
+            "FE.03"
+          ]
+        },
+        {
+          "id": "CV-B16.2",
+          "nombre": "Interacciones remotas con la construcción",
+          "disponible": false,
+          "disposiciones": [
+            "BI3.09"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B17",
+      "nombre": "Aceptación de parámetros externos",
+      "controles": [
+        {
+          "id": "CV-B17.1",
+          "nombre": "Correspondencia de la invocación con la política",
+          "disponible": true,
+          "disposiciones": [
+            "VB2.03",
+            "FE.02",
+            "VB2.04"
+          ]
+        },
+        {
+          "id": "CV-B17.2",
+          "nombre": "Tratamiento de parámetros imprevistos",
+          "disponible": true,
+          "disposiciones": [
+            "VB2.05",
+            "VB2.06",
+            "FE.06"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B18",
+      "nombre": "Contrato de invocación y configuración",
+      "controles": [
+        {
+          "id": "CV-B18.1",
+          "nombre": "Contrato suficiente de inicio",
+          "disponible": false,
+          "disposiciones": [
+            "FE.01",
+            "FE.10",
+            "FE.05",
+            "FE.11"
+          ]
+        },
+        {
+          "id": "CV-B18.2",
+          "nombre": "Justificación de valores internos o implícitos",
+          "disponible": false,
+          "disposiciones": [
+            "FE.07",
+            "FC.01",
+            "FC.02",
+            "FC.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B19",
+      "nombre": "Resolución de entradas y configuración del cliente",
+      "controles": [
+        {
+          "id": "CV-B19.1",
+          "nombre": "Resolución de recursos de entrada",
+          "disponible": false,
+          "disposiciones": [
+            "FE.12",
+            "FE.13",
+            "FC.07",
+            "FC.06"
+          ]
+        },
+        {
+          "id": "CV-B19.2",
+          "nombre": "Configuración evaluada por el cliente",
+          "disponible": false,
+          "disposiciones": [
+            "FC.04",
+            "FC.05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B20",
+      "nombre": "Dependencias observadas y alcance recursivo",
+      "controles": [
+        {
+          "id": "CV-B20.1",
+          "nombre": "Registro de dependencias observables",
+          "disponible": false,
+          "disposiciones": [
+            "FE.09",
+            "FP.04",
+            "FI.05"
+          ]
+        },
+        {
+          "id": "CV-B20.2",
+          "nombre": "Verificación recursiva de dependencias",
+          "disponible": false,
+          "disposiciones": [
+            "VB2.07"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B21",
+      "nombre": "Metadatos de la ejecución",
+      "controles": [
+        {
+          "id": "CV-B21.1",
+          "nombre": "Correlación de los metadatos de ejecución",
+          "disponible": false,
+          "disposiciones": [
+            "FR.03",
+            "FR.04",
+            "FR.05"
+          ]
+        },
+        {
+          "id": "CV-B21.2",
+          "nombre": "Justificación de productos secundarios",
+          "disponible": false,
+          "disposiciones": [
+            "FR.02"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B22",
+      "nombre": "Protección de secretos de autenticación",
+      "controles": [
+        {
+          "id": "CV-B22.1",
+          "nombre": "Custodia y titulares de las credenciales",
+          "disponible": false,
+          "disposiciones": [
+            "BC2.04",
+            "BC3.02",
+            "BC3.03",
+            "AB.08"
+          ]
+        },
+        {
+          "id": "CV-B22.2",
+          "nombre": "Separación de secretos respecto del trabajo",
+          "disponible": false,
+          "disposiciones": [
+            "BC3.04",
+            "BI3.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B23",
+      "nombre": "Aislamiento entre ejecuciones",
+      "controles": [
+        {
+          "id": "CV-B23.1",
+          "nombre": "Aislamiento simultáneo",
+          "disponible": false,
+          "disposiciones": [
+            "BI3.01",
+            "BI3.02",
+            "BI3.04",
+            "AB.09"
+          ]
+        },
+        {
+          "id": "CV-B23.2",
+          "nombre": "Aislamiento sucesivo y entorno efímero",
+          "disponible": false,
+          "disposiciones": [
+            "BI3.01",
+            "BI3.02",
+            "BI3.05",
+            "BI3.06",
+            "AB.09"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B24",
+      "nombre": "Integridad de caché y resultados compartidos",
+      "controles": [
+        {
+          "id": "CV-B24.1",
+          "nombre": "Autoridad de escritura en caché",
+          "disponible": false,
+          "disposiciones": [
+            "BI3.07",
+            "AM.01",
+            "AB.10"
+          ]
+        },
+        {
+          "id": "CV-B24.2",
+          "nombre": "Invariancia del resultado frente a caché",
+          "disponible": false,
+          "disposiciones": [
+            "BI3.08"
+          ]
+        },
+        {
+          "id": "CV-B24.3",
+          "nombre": "Separación del almacenamiento de salidas",
+          "disponible": false,
+          "disposiciones": [
+            "AB.10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B25",
+      "nombre": "Conversión de procedencia antigua",
+      "controles": [
+        {
+          "id": "CV-B25.1",
+          "nombre": "Correspondencia semántica en migración",
+          "disponible": false,
+          "disposiciones": [
+            "FZ.01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B26",
+      "nombre": "Afirmación de construcción reproducida",
+      "controles": [
+        {
+          "id": "CV-B26.1",
+          "nombre": "Independencia de la reproducción declarada",
+          "disponible": false,
+          "disposiciones": [
+            "VP.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "nombre": "Referencia autorizada del origen",
+      "controles": [
+        {
+          "id": "CV-T01.1",
+          "nombre": "Estabilidad de las expectativas del paquete",
+          "disponible": false,
+          "disposiciones": [
+            "BP2.01",
+            "BP2.03",
+            "VB2.01"
+          ]
+        },
+        {
+          "id": "CV-T01.2",
+          "nombre": "Origen admitido para el paquete",
+          "disponible": false,
+          "disposiciones": [
+            "VB2.02"
+          ]
+        },
+        {
+          "id": "CV-T01.3",
+          "nombre": "Origen permitido para la revisión",
+          "disponible": false,
+          "disposiciones": [
+            "VS2.01",
+            "VS2.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "nombre": "Procedencia y protección de expectativas",
+      "controles": [
+        {
+          "id": "CV-T02.1",
+          "nombre": "Fundamento de las expectativas",
+          "disponible": false,
+          "disposiciones": [
+            "BP2.02",
+            "VB3.01",
+            "VB3.03",
+            "VS3.01"
+          ]
+        },
+        {
+          "id": "CV-T02.2",
+          "nombre": "Control del canal de expectativas",
+          "disponible": false,
+          "disposiciones": [
+            "VB3.02",
+            "VS3.02"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "nombre": "Momento y cobertura de la verificación",
+      "controles": [
+        {
+          "id": "CV-T03.1",
+          "nombre": "Ubicación y continuidad de la comprobación",
+          "disponible": false,
+          "disposiciones": [
+            "VB4.01",
+            "VB4.02",
+            "VB4.03",
+            "VS3.04"
+          ]
+        },
+        {
+          "id": "CV-T03.2",
+          "nombre": "Publicidad de expectativas del monitor",
+          "disponible": false,
+          "disposiciones": [
+            "VB4.05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "nombre": "Evaluación de los servicios de confianza",
+      "controles": [
+        {
+          "id": "CV-T04.1",
+          "nombre": "Alcance de confianza en la plataforma Build",
+          "disponible": false,
+          "disposiciones": [
+            "VB1.07",
+            "AB.01",
+            "AB.02",
+            "AB.03",
+            "AB.04"
+          ]
+        },
+        {
+          "id": "CV-T04.2",
+          "nombre": "Alcance de confianza en el SCS",
+          "disponible": false,
+          "disposiciones": [
+            "AC.01",
+            "AC.02",
+            "AC.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "nombre": "Autoridad privilegiada y operación del servicio",
+      "controles": [
+        {
+          "id": "CV-T05.1",
+          "nombre": "Autoridad administrativa y recuperación",
+          "disponible": false,
+          "disposiciones": [
+            "AB.06",
+            "AQ.03"
+          ]
+        },
+        {
+          "id": "CV-T05.2",
+          "nombre": "Integridad del plano de control",
+          "disponible": false,
+          "disposiciones": [
+            "AB.07",
+            "AQ.06"
+          ]
+        },
+        {
+          "id": "CV-T05.3",
+          "nombre": "Gestión de secretos del SCS",
+          "disponible": false,
+          "disposiciones": [
+            "AQ.07"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T06",
+      "nombre": "Valor probatorio de los informes de evaluación",
+      "controles": [
+        {
+          "id": "CV-T06.1",
+          "nombre": "Admisibilidad del informe de evaluación",
+          "disponible": false,
+          "disposiciones": [
+            "AB.11",
+            "AQ.09"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V01",
+      "nombre": "Firma directa y atestación estructurada",
+      "controles": [
+        {
+          "id": "CV-V01.1",
+          "nombre": "Semántica de la firma directa",
+          "disponible": false,
+          "disposiciones": [
+            "AT.01",
+            "AT.02"
+          ]
+        },
+        {
+          "id": "CV-V01.2",
+          "nombre": "Cobertura del mensaje autenticado",
+          "disponible": false,
+          "disposiciones": [
+            "AT.03",
+            "AT.05",
+            "AT.06",
+            "AT.07",
+            "AT.08",
+            "AT.09"
+          ]
+        },
+        {
+          "id": "CV-V01.3",
+          "nombre": "Familia de representación seleccionada",
+          "disponible": false,
+          "disposiciones": [
+            "AS.01",
+            "AS.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V02",
+      "nombre": "Versión y lectura de la VSA",
+      "controles": [
+        {
+          "id": "CV-V02.1",
+          "nombre": "Tipo de resumen de verificación",
+          "disponible": false,
+          "disposiciones": [
+            "VA.01",
+            "VT.03"
+          ]
+        },
+        {
+          "id": "CV-V02.2",
+          "nombre": "Compatibilidad y versión del resumen",
+          "disponible": false,
+          "disposiciones": [
+            "VA.02",
+            "VA.03",
+            "VA.06",
+            "VD.07"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V03",
+      "nombre": "Autenticación del verificador de una VSA",
+      "controles": [
+        {
+          "id": "CV-V03.1",
+          "nombre": "Firma del resumen recibido",
+          "disponible": false,
+          "disposiciones": [
+            "VT.01",
+            "VS1.03"
+          ]
+        },
+        {
+          "id": "CV-V03.2",
+          "nombre": "Autoridad del verificador declarado",
+          "disponible": false,
+          "disposiciones": [
+            "VA.04",
+            "VA.05",
+            "VT.04",
+            "VS1.01",
+            "VS1.02",
+            "VS1.03",
+            "VS2.02"
+          ]
+        },
+        {
+          "id": "CV-V03.3",
+          "nombre": "Alcance previo de confianza en el verificador",
+          "disponible": false,
+          "disposiciones": [
+            "VT.09",
+            "VA.05",
+            "VS1.01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V04",
+      "nombre": "Sujeto y recurso del resumen",
+      "controles": [
+        {
+          "id": "CV-V04.1",
+          "nombre": "Correspondencia del sujeto del resumen",
+          "disponible": false,
+          "disposiciones": [
+            "VT.02",
+            "VS1.03",
+            "VS2.02",
+            "SV.03"
+          ]
+        },
+        {
+          "id": "CV-V04.2",
+          "nombre": "Recurso y ubicación esperados",
+          "disponible": false,
+          "disposiciones": [
+            "VR.01",
+            "VR.02",
+            "VR.03",
+            "VT.05",
+            "SV.09",
+            "VS2.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V05",
+      "nombre": "Política y entradas del dictamen",
+      "controles": [
+        {
+          "id": "CV-V05.1",
+          "nombre": "Política efectivamente evaluada",
+          "disponible": false,
+          "disposiciones": [
+            "VR.04",
+            "VR.05"
+          ]
+        },
+        {
+          "id": "CV-V05.2",
+          "nombre": "Respaldo de las entradas utilizadas",
+          "disponible": false,
+          "disposiciones": [
+            "VE.01",
+            "VE.02",
+            "VE.03",
+            "VE.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V06",
+      "nombre": "Decisión, nivel y propiedades declaradas",
+      "controles": [
+        {
+          "id": "CV-V06.1",
+          "nombre": "Resultado comunicado y aceptabilidad",
+          "disponible": false,
+          "disposiciones": [
+            "VV.01",
+            "VT.06",
+            "VS2.02"
+          ]
+        },
+        {
+          "id": "CV-V06.2",
+          "nombre": "Coherencia de niveles por pista",
+          "disponible": false,
+          "disposiciones": [
+            "VV.02",
+            "VV.03",
+            "VV.04",
+            "SVL.01",
+            "SVX.01"
+          ]
+        },
+        {
+          "id": "CV-V06.3",
+          "nombre": "Satisfacción de la garantía solicitada",
+          "disponible": false,
+          "disposiciones": [
+            "VT.07",
+            "VT.08",
+            "VS2.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V07",
+      "nombre": "Cobertura transitiva y niveles de dependencias",
+      "controles": [
+        {
+          "id": "CV-V07.1",
+          "nombre": "Procedencia del juicio transitivo",
+          "disponible": false,
+          "disposiciones": [
+            "VD.01",
+            "VD.02",
+            "VB2.07"
+          ]
+        },
+        {
+          "id": "CV-V07.2",
+          "nombre": "Semántica y recuento de dependencias",
+          "disponible": false,
+          "disposiciones": [
+            "VD.03",
+            "VD.04",
+            "VD.05",
+            "VD.06",
+            "SVL.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V08",
+      "nombre": "Autoridad y nombres de propiedades adicionales",
+      "controles": [
+        {
+          "id": "CV-V08.1",
+          "nombre": "Nombre y audiencia de la propiedad",
+          "disponible": false,
+          "disposiciones": [
+            "VV.05",
+            "VV.06",
+            "SVP.02",
+            "SVP.04"
+          ]
+        },
+        {
+          "id": "CV-V08.2",
+          "nombre": "Imposición del prefijo por el SCS",
+          "disponible": false,
+          "disposiciones": [
+            "SVP.03",
+            "SC9.06"
+          ]
+        },
+        {
+          "id": "CV-V08.3",
+          "nombre": "Fundamento de propiedades adicionales",
+          "disponible": false,
+          "disposiciones": [
+            "VP.01",
+            "SVL.02",
+            "SVP.01",
+            "SVP.02",
+            "SVP.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S01",
+      "nombre": "Identidad e inmutabilidad de la revisión",
+      "controles": [
+        {
+          "id": "CV-S01.1",
+          "nombre": "Identidad inequívoca de la revisión",
+          "disponible": false,
+          "disposiciones": [
+            "SC1.01",
+            "SC2.01",
+            "SD.02",
+            "SC2.03",
+            "SV.03",
+            "SV.05"
+          ]
+        },
+        {
+          "id": "CV-S01.2",
+          "nombre": "Inmutabilidad del estado identificado",
+          "disponible": false,
+          "disposiciones": [
+            "SC2.01",
+            "SC2.02",
+            "SV.04",
+            "AQ.08"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "nombre": "Referencia y contexto de publicación",
+      "controles": [
+        {
+          "id": "CV-S02.1",
+          "nombre": "Contexto de referencia al emitir",
+          "disponible": false,
+          "disposiciones": [
+            "SV.06",
+            "SV.07",
+            "SV.08",
+            "SVP.05",
+            "VS3.03"
+          ]
+        },
+        {
+          "id": "CV-S02.2",
+          "nombre": "Protección de etiquetas inmutables",
+          "disponible": false,
+          "disposiciones": [
+            "SD.04",
+            "SO2.05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "nombre": "Representación comprensible del cambio",
+      "controles": [
+        {
+          "id": "CV-S03.1",
+          "nombre": "Capacidad de representar diferencias",
+          "disponible": false,
+          "disposiciones": [
+            "SC3.01",
+            "SC3.02",
+            "AQ.01"
+          ]
+        },
+        {
+          "id": "CV-S03.2",
+          "nombre": "Representación del cambio sometido a acuerdo",
+          "disponible": false,
+          "disposiciones": [
+            "SC10.09"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "nombre": "Identificación, permisos y atribución",
+      "controles": [
+        {
+          "id": "CV-S04.1",
+          "nombre": "Identificación y atribución histórica",
+          "disponible": false,
+          "disposiciones": [
+            "SC7.01",
+            "SC7.03",
+            "SC7.04"
+          ]
+        },
+        {
+          "id": "CV-S04.2",
+          "nombre": "Autorización de operaciones sensibles",
+          "disponible": false,
+          "disposiciones": [
+            "SC7.02",
+            "SO2.01",
+            "SO2.02",
+            "SD.07",
+            "SD.08"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "nombre": "Historia verificable de las referencias",
+      "controles": [
+        {
+          "id": "CV-S05.1",
+          "nombre": "Cobertura del historial consumible",
+          "disponible": false,
+          "disposiciones": [
+            "SO2.03",
+            "SO2.04"
+          ]
+        },
+        {
+          "id": "CV-S05.2",
+          "nombre": "Reconstrucción de transiciones",
+          "disponible": false,
+          "disposiciones": [
+            "SC5.01",
+            "SC5.02"
+          ]
+        },
+        {
+          "id": "CV-S05.3",
+          "nombre": "Avance por descendencia",
+          "disponible": false,
+          "disposiciones": [
+            "SC5.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "nombre": "Retirada segura y salvedad de continuidad",
+      "controles": [
+        {
+          "id": "CV-S06.1",
+          "nombre": "Procedimiento de retirada segura",
+          "disponible": false,
+          "disposiciones": [
+            "SO3.01",
+            "SO3.03"
+          ]
+        },
+        {
+          "id": "CV-S06.2",
+          "nombre": "Legitimidad de una discontinuidad excepcional",
+          "disponible": false,
+          "disposiciones": [
+            "SO3.02",
+            "SO3.05",
+            "SC6.04"
+          ]
+        },
+        {
+          "id": "CV-S06.3",
+          "nombre": "Constancia y reserva de la actuación",
+          "disponible": false,
+          "disposiciones": [
+            "SO3.04",
+            "SO3.06",
+            "SO3.07"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "nombre": "Continuidad de cada control declarado",
+      "controles": [
+        {
+          "id": "CV-S07.1",
+          "nombre": "Inicio de cobertura por control",
+          "disponible": false,
+          "disposiciones": [
+            "SD.09",
+            "SC6.01"
+          ]
+        },
+        {
+          "id": "CV-S07.2",
+          "nombre": "Continuidad y restablecimiento",
+          "disponible": false,
+          "disposiciones": [
+            "SC6.02",
+            "SC6.03",
+            "SO4.01",
+            "AQ.02"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "nombre": "Capacidad y fundamento de la Source VSA",
+      "controles": [
+        {
+          "id": "CV-S08.1",
+          "nombre": "Aptitud del sistema seleccionado",
+          "disponible": false,
+          "disposiciones": [
+            "SO1.01"
+          ]
+        },
+        {
+          "id": "CV-S08.2",
+          "nombre": "Emisión efectiva del resumen de fuente",
+          "disponible": false,
+          "disposiciones": [
+            "SC4.01"
+          ]
+        },
+        {
+          "id": "CV-S08.3",
+          "nombre": "Base de cálculo del nivel de fuente",
+          "disponible": false,
+          "disposiciones": [
+            "SC4A.01",
+            "SC4B.01",
+            "SV.01",
+            "AQ.05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "nombre": "Clasificación por falta de emisión",
+      "controles": [
+        {
+          "id": "CV-S09.1",
+          "nombre": "Clasificación por no emisión confirmada",
+          "disponible": false,
+          "disposiciones": [
+            "S0.01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S10",
+      "nombre": "Acceso a resumen y procedencia detallada",
+      "controles": [
+        {
+          "id": "CV-S10.1",
+          "nombre": "Acceso autorizado al resumen",
+          "disponible": false,
+          "disposiciones": [
+            "SC4.02"
+          ]
+        },
+        {
+          "id": "CV-S10.2",
+          "nombre": "Acceso a procedencia detallada",
+          "disponible": false,
+          "disposiciones": [
+            "SC8.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "nombre": "Generación contemporánea de hechos de fuente",
+      "controles": [
+        {
+          "id": "CV-S11.1",
+          "nombre": "Contemporaneidad del hecho de incorporación",
+          "disponible": false,
+          "disposiciones": [
+            "SC8.01",
+            "SC8.03",
+            "AQ.04"
+          ]
+        },
+        {
+          "id": "CV-S11.2",
+          "nombre": "Competencia del emisor por tipo de evidencia",
+          "disponible": false,
+          "disposiciones": [
+            "SPA.03",
+            "SPA.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "nombre": "Interpretación y uso de la evidencia de fuente",
+      "controles": [
+        {
+          "id": "CV-S12.1",
+          "nombre": "Semántica de la procedencia del SCS",
+          "disponible": false,
+          "disposiciones": [
+            "SPA.01",
+            "SC8.02",
+            "SPA.06"
+          ]
+        },
+        {
+          "id": "CV-S12.2",
+          "nombre": "Contraste detallado por el consumidor",
+          "disponible": false,
+          "disposiciones": [
+            "SPA.02",
+            "VS2.04",
+            "VS2.05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "nombre": "Aplicación de controles sobre referencias protegidas",
+      "controles": [
+        {
+          "id": "CV-S13.1",
+          "nombre": "Definición y alcance de la protección",
+          "disponible": false,
+          "disposiciones": [
+            "SC9.01",
+            "SC9.02",
+            "SO4.02"
+          ]
+        },
+        {
+          "id": "CV-S13.2",
+          "nombre": "Aplicación en la actualización concreta",
+          "disponible": false,
+          "disposiciones": [
+            "SC9.03",
+            "SO4.01"
+          ]
+        },
+        {
+          "id": "CV-S13.3",
+          "nombre": "Comunicación de controles propios",
+          "disponible": false,
+          "disposiciones": [
+            "SC9.04",
+            "SC9.05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S14",
+      "nombre": "Acuerdo previo de personas de confianza",
+      "controles": [
+        {
+          "id": "CV-S14.1",
+          "nombre": "Acuerdo previo por una vía admisible",
+          "disponible": false,
+          "disposiciones": [
+            "SC10.01",
+            "SC10.02",
+            "SC10.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S15",
+      "nombre": "Contenido y contexto del consentimiento",
+      "controles": [
+        {
+          "id": "CV-S15.1",
+          "nombre": "Cobertura del contenido final",
+          "disponible": false,
+          "disposiciones": [
+            "SC10.05",
+            "SC10.06",
+            "SC10.04"
+          ]
+        },
+        {
+          "id": "CV-S15.2",
+          "nombre": "Validez del acuerdo en su destino",
+          "disponible": false,
+          "disposiciones": [
+            "SC10.07",
+            "SC10.08"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S16",
+      "nombre": "Excepción autorizada para automatización",
+      "controles": [
+        {
+          "id": "CV-S16.1",
+          "nombre": "Calificación del robot de confianza",
+          "disponible": false,
+          "disposiciones": [
+            "SD.06"
+          ]
+        },
+        {
+          "id": "CV-S16.2",
+          "nombre": "Aplicabilidad de la dispensa",
+          "disponible": false,
+          "disposiciones": [
+            "SC10.10",
+            "SD.06"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S17",
+      "nombre": "Propiedad independiente de doble revisión",
+      "controles": [
+        {
+          "id": "CV-S17.1",
+          "nombre": "Respaldo de la propiedad de doble revisión",
+          "disponible": false,
+          "disposiciones": [
+            "VP.02",
+            "VP.03",
+            "SC10.01",
+            "SC10.05",
+            "SC10.07"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E00",
+      "nombre": "Adopción de políticas adicionales",
+      "controles": [
+        {
+          "id": "CV-E00.1",
+          "nombre": "Adopción de una política adicional",
+          "disponible": false,
+          "disposiciones": [
+            "EC.01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E01",
+      "nombre": "Aprobación por área de competencia",
+      "controles": [
+        {
+          "id": "CV-E01.1",
+          "nombre": "Cobertura de aprobación experta",
+          "disponible": false,
+          "disposiciones": [
+            "EX1.01",
+            "EX1.02",
+            "EX1.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E02",
+      "nombre": "Renovación de aprobaciones",
+      "controles": [
+        {
+          "id": "CV-E02.1",
+          "nombre": "Revocación de decisiones anteriores",
+          "disponible": false,
+          "disposiciones": [
+            "EX2.01"
+          ]
+        },
+        {
+          "id": "CV-E02.2",
+          "nombre": "Renovación completa de acuerdos",
+          "disponible": false,
+          "disposiciones": [
+            "EX2.02",
+            "EX2.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E03",
+      "nombre": "Pruebas como condición de incorporación",
+      "controles": [
+        {
+          "id": "CV-E03.1",
+          "nombre": "Condicionamiento de la rama a pruebas satisfactorias",
+          "disponible": false,
+          "disposiciones": [
+            "EX3.01",
+            "EX3.03"
+          ]
+        },
+        {
+          "id": "CV-E03.2",
+          "nombre": "Confianza y representatividad del ensayo",
+          "disponible": false,
+          "disposiciones": [
+            "EX3.02",
+            "EX3.04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E04",
+      "nombre": "Revisiones alcanzables desde la rama",
+      "controles": [
+        {
+          "id": "CV-E04.1",
+          "nombre": "Diferencia presentada para consolidación",
+          "disponible": false,
+          "disposiciones": [
+            "EX4.01"
+          ]
+        },
+        {
+          "id": "CV-E04.2",
+          "nombre": "Topología y contenido de la incorporación",
+          "disponible": false,
+          "disposiciones": [
+            "EX4.02",
+            "EX4.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E05",
+      "nombre": "Conservación del debate de revisión",
+      "controles": [
+        {
+          "id": "CV-E05.1",
+          "nombre": "Identidad y cobertura del debate",
+          "disponible": false,
+          "disposiciones": [
+            "EX5.01",
+            "EX5.02"
+          ]
+        },
+        {
+          "id": "CV-E05.2",
+          "nombre": "Permanencia de la discusión aceptada",
+          "disponible": false,
+          "disposiciones": [
+            "EX5.03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E06",
+      "nombre": "Equivalencia de la integración por lotes",
+      "controles": [
+        {
+          "id": "CV-E06.1",
+          "nombre": "Protección del proceso de integración por lotes",
+          "disponible": false,
+          "disposiciones": [
+            "EX6.01",
+            "EX6.02",
+            "EX6.03"
+          ]
+        },
+        {
+          "id": "CV-E06.2",
+          "nombre": "Equivalencia del resultado acumulado",
+          "disponible": false,
+          "disposiciones": [
+            "EX6.04",
+            "EX6.05"
+          ]
+        }
+      ]
+    }
+  ],
+  "referencias": {
+    "BG.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L22-L29",
+    "BG.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L24-L29",
+    "BG.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L66-L77",
+    "BG.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L68-L75",
+    "BG.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L68-L75",
+    "BP1.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L93-L100",
+    "BP2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L101-L107",
+    "BP2.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L103-L108",
+    "BP2.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L109-L114",
+    "BP3.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L115-L120",
+    "BP3.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L117-L120",
+    "BC1.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L159-L164",
+    "BC1.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L161-L164",
+    "BC1.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L161-L164",
+    "BC1.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L163-L164",
+    "BC1.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L166-L169",
+    "BC1.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L171-L173",
+    "BC1.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L171-L173",
+    "BB1.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-track-basics.md?plain=1#L60-L71",
+    "BC1C.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L175-L177",
+    "BC1C.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L177-L180",
+    "BC1C.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L178-L180",
+    "BC2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L187-L197",
+    "BC2.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L189-L197",
+    "BC2.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L189-L197",
+    "BC2.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L198-L201",
+    "BC2.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L201-L206",
+    "BC2.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L210-L214",
+    "BC2.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L214-L216",
+    "BC2.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L217-L220",
+    "BI2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L281-L290",
+    "BB2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-track-basics.md?plain=1#L113-L128",
+    "BB2.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-track-basics.md?plain=1#L147-L148",
+    "BC2C.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L231-L232",
+    "BC2E.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L221-L225",
+    "BC2E.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L226-L228",
+    "BC2E.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L228-L230",
+    "BC3.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L238-L241",
+    "BC3.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L242-L245",
+    "BC3.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L242-L245",
+    "BC3.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L246-L247",
+    "BC3.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L248-L251",
+    "BC3.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L249-L253",
+    "BC3.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L254-L255",
+    "BC3.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L256-L257",
+    "BI3.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L291-L300",
+    "BI3.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L297-L301",
+    "BI3.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L302-L304",
+    "BI3.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L305-L307",
+    "BI3.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L308-L309",
+    "BI3.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L309-L310",
+    "BI3.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L311-L313",
+    "BI3.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L313-L314",
+    "BI3.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L315-L318",
+    "DP.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L34-L41",
+    "DP.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L41-L48",
+    "DP.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L49-L53",
+    "DP.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L54-L71",
+    "DP.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L72-L78",
+    "DP.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L79-L83",
+    "DL.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L84-L88",
+    "DL.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L87-L90",
+    "DL.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L91-L99",
+    "DL.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L99-L106",
+    "DL.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L107-L116",
+    "DL.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L124-L134",
+    "DF.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L139-L144",
+    "DF.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L141-L145",
+    "DF.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L146-L151",
+    "DF.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L149-L152",
+    "DF.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L161-L170",
+    "VB1.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L39-L56",
+    "VB1.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L94-L97",
+    "VB1.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L98-L99",
+    "VB1.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L100-L100",
+    "VB1.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L101-L102",
+    "VB1.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L109-L116",
+    "VB2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L138-L150",
+    "VB2.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L151-L160",
+    "VB2.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L151-L160",
+    "VB2.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L24-L27",
+    "VB2.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L24-L28",
+    "VB2.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L161-L176",
+    "VB2.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L177-L197",
+    "VB3.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L198-L213",
+    "VB3.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L214-L225",
+    "VB3.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L221-L232",
+    "VB4.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L233-L247",
+    "VB4.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L248-L272",
+    "VB4.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L273-L288",
+    "VB4.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L296-L302",
+    "AT.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L16-L31",
+    "AT.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L25-L30",
+    "AT.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L85-L93",
+    "AT.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L99-L106",
+    "AT.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L107-L113",
+    "AT.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L110-L112",
+    "AT.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L114-L120",
+    "AT.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L118-L119",
+    "AT.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L120-L131",
+    "AS.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L132-L145",
+    "AS.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L132-L145",
+    "AS.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/attestation-model.md?plain=1#L136-L145",
+    "FP.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L12-L26",
+    "FP.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L29-L39",
+    "FP.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L40-L64",
+    "FP.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L89-L96",
+    "FP.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L101-L106",
+    "FP.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L110-L110",
+    "FM.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L112-L146",
+    "FM.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L147-L171",
+    "FM.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L172-L181",
+    "FM.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L307-L321",
+    "FM.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L341-L355",
+    "FE.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L181-L192",
+    "FE.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L66-L76",
+    "FE.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L193-L200",
+    "FE.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L201-L205",
+    "FE.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L206-L208",
+    "FE.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L77-L82",
+    "FE.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L219-L229",
+    "FE.10": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L230-L233",
+    "FE.11": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L234-L239",
+    "FE.12": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L240-L245",
+    "FE.13": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L242-L245",
+    "FC.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L258-L263",
+    "FC.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L263-L269",
+    "FC.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L269-L274",
+    "FC.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L275-L289",
+    "FC.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L289-L295",
+    "FC.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L295-L299",
+    "FC.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L300-L306",
+    "FR.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L327-L338",
+    "FR.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L411-L426",
+    "FR.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L426-L426",
+    "FR.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L428-L438",
+    "FI.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L350-L361",
+    "FI.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L358-L361",
+    "FI.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L362-L370",
+    "FI.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L362-L370",
+    "FI.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L371-L386",
+    "FI.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L386-L399",
+    "FI.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L400-L405",
+    "FI.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L405-L410",
+    "FX.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L440-L447",
+    "FX.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L447-L450",
+    "FX.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L451-L454",
+    "FX.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L455-L458",
+    "FZ.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L478-L490",
+    "VA.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L8-L21",
+    "VA.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L106-L114",
+    "VA.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L115-L116",
+    "VA.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L120-L143",
+    "VA.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L127-L136",
+    "VA.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L144-L153",
+    "VR.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L154-L159",
+    "VR.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L159-L162",
+    "VR.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L162-L165",
+    "VR.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L166-L173",
+    "VR.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L171-L174",
+    "VE.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L175-L181",
+    "VE.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L181-L183",
+    "VE.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L184-L186",
+    "VE.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L184-L186",
+    "VV.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L187-L191",
+    "VV.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L192-L203",
+    "VV.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L199-L203",
+    "VV.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L371-L395",
+    "VV.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L396-L398",
+    "VV.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L396-L398",
+    "VD.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L40-L61",
+    "VD.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L40-L61",
+    "VD.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L204-L211",
+    "VD.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L211-L215",
+    "VD.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L212-L216",
+    "VD.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L216-L221",
+    "VD.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L222-L227",
+    "VT.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L281-L286",
+    "VT.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L287-L289",
+    "VT.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L290-L293",
+    "VT.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L294-L297",
+    "VT.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L298-L301",
+    "VT.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L302-L304",
+    "VT.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L305-L307",
+    "VT.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L308-L312",
+    "VT.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L313-L319",
+    "VP.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verified-properties.md?plain=1#L13-L19",
+    "VP.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verified-properties.md?plain=1#L30-L37",
+    "AB.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L10-L16",
+    "AB.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L39-L70",
+    "AB.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L71-L80",
+    "AB.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L81-L86",
+    "AB.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L87-L107",
+    "AB.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L108-L137",
+    "AB.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L138-L157",
+    "AB.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L158-L171",
+    "AB.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L172-L209",
+    "AB.10": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L211-L232",
+    "AB.11": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-build-platforms.md?plain=1#L233-L239",
+    "AM.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/threats.md?plain=1#L574-L582",
+    "SD.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L15-L35",
+    "SD.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L25-L42",
+    "SD.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L53-L60",
+    "SD.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L60-L60",
+    "SD.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L60-L60",
+    "SD.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L62-L69",
+    "S0.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L326-L327",
+    "SO1.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L185-L195",
+    "SC1.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L293-L298",
+    "SC2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L299-L301",
+    "SC2.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L301-L303",
+    "SC2.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L303-L306",
+    "SC3.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L308-L312",
+    "SC3.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L311-L315",
+    "SC4.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L317-L322",
+    "SC4.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L323-L325",
+    "SC4A.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L329-L332",
+    "SO2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L196-L201",
+    "SO2.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L198-L201",
+    "SO2.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L206-L209",
+    "SO2.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L206-L210",
+    "SO2.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L211-L219",
+    "SO3.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L221-L227",
+    "SO3.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L223-L228",
+    "SO3.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L250-L255",
+    "SO3.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L252-L255",
+    "SO3.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L257-L259",
+    "SO3.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L261-L264",
+    "SO3.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L263-L265",
+    "SC5.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L336-L346",
+    "SC5.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L344-L346",
+    "SC5.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L347-L357",
+    "SC6.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L359-L367",
+    "SC6.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L366-L368",
+    "SC6.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L368-L370",
+    "SC6.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L371-L379",
+    "SC7.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L381-L385",
+    "SC7.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L386-L390",
+    "SC7.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L390-L398",
+    "SC7.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L398-L401",
+    "SC4B.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L329-L333",
+    "SC8.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L403-L410",
+    "SC8.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L409-L411",
+    "SC8.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L412-L414",
+    "SC8.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L415-L417",
+    "SO4.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L267-L272",
+    "SO4.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L273-L284",
+    "SC9.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L425-L428",
+    "SC9.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L429-L445",
+    "SC9.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L446-L449",
+    "SC9.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L446-L453",
+    "SC9.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L446-L456",
+    "SC9.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L446-L459",
+    "SC10.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L461-L464",
+    "SC10.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L465-L467",
+    "SC10.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L465-L467",
+    "SC10.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L469-L470",
+    "SC10.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L471-L473",
+    "SC10.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L471-L474",
+    "SC10.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L475-L478",
+    "SC10.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L475-L479",
+    "SC10.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L480-L481",
+    "SC10.10": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L482-L490",
+    "SV.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L494-L516",
+    "SV.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L521-L522",
+    "SV.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L521-L521",
+    "SV.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L522-L523",
+    "SV.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L524-L524",
+    "SV.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L524-L524",
+    "SV.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L525-L525",
+    "SV.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L526-L527",
+    "SVL.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L528-L529",
+    "SVL.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L528-L529",
+    "SVL.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L530-L530",
+    "SVX.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verification_summary.md?plain=1#L371-L396",
+    "SVP.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L532-L536",
+    "SVP.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L537-L540",
+    "SVP.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L537-L541",
+    "SVP.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L540-L548",
+    "SVP.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L550-L559",
+    "SPA.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L494-L508",
+    "SPA.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L590-L604",
+    "SPA.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L605-L605",
+    "SPA.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L605-L605",
+    "SPA.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-requirements.md?plain=1#L623-L627",
+    "VS1.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L28-L54",
+    "VS1.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L47-L54",
+    "VS1.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L91-L94",
+    "VS2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L96-L107",
+    "VS2.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L108-L121",
+    "VS2.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L108-L121",
+    "VS2.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L123-L127",
+    "VS2.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L127-L132",
+    "VS3.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L133-L145",
+    "VS3.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L145-L153",
+    "VS3.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L153-L157",
+    "VS3.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-source.md?plain=1#L158-L169",
+    "VP.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verified-properties.md?plain=1#L20-L26",
+    "VP.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verified-properties.md?plain=1#L27-L29",
+    "AC.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L9-L14",
+    "AC.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L25-L47",
+    "AC.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L48-L57",
+    "AQ.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L115-L123",
+    "AQ.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L124-L134",
+    "AQ.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L135-L153",
+    "AQ.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L154-L165",
+    "AQ.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L166-L170",
+    "AQ.06": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L171-L180",
+    "AQ.07": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L181-L193",
+    "AQ.08": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L194-L198",
+    "AQ.09": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/assessing-source-systems.md?plain=1#L199-L205",
+    "EC.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L5-L20",
+    "EX1.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L39-L45",
+    "EX1.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L46-L50",
+    "EX1.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L46-L51",
+    "EX2.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L69-L75",
+    "EX2.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L74-L76",
+    "EX2.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L77-L79",
+    "EX3.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L97-L101",
+    "EX3.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L102-L104",
+    "EX3.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L105-L107",
+    "EX3.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L108-L113",
+    "EX4.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L151-L161",
+    "EX4.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L162-L177",
+    "EX4.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L168-L180",
+    "EX5.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L198-L202",
+    "EX5.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L203-L205",
+    "EX5.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L206-L208",
+    "EX6.01": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L230-L251",
+    "EX6.02": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L253-L265",
+    "EX6.03": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L263-L267",
+    "EX6.04": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L269-L272",
+    "EX6.05": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/source-example-controls.md?plain=1#L269-L272"
+  }
+}

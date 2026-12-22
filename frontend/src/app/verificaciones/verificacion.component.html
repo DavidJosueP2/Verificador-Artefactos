@@ -1,0 +1,87 @@
+<section class="mx-auto max-w-5xl px-5 py-10 sm:px-8" aria-labelledby="titulo-verificacion">
+  <div class="mb-7 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 id="titulo-verificacion" class="font-heading text-3xl font-semibold tracking-tight">Verificar entrega</h1>
+      <p class="mt-2 max-w-2xl text-sm text-muted-foreground">Carga un WAR, JAR o ZIP con las salidas de una versión. Adjunta la declaración y su bundle Sigstore cuando estén disponibles.</p>
+    </div>
+    <button uiButton type="button" *ngIf="id" (click)="nueva()">Nueva revisión</button>
+  </div>
+
+  <form *ngIf="!id" (submit)="enviar($event)" class="rounded-lg border border-border bg-card p-5">
+    <div class="grid gap-5 sm:grid-cols-3">
+      <label for="entrega" class="grid gap-2 text-sm font-semibold">
+        Entrega
+        <input id="entrega" type="file" required accept=".war,.jar,.zip" (change)="elegir('archivo', $event)" class="w-full rounded border border-input p-2 text-sm font-normal">
+      </label>
+      <label for="procedencia" class="grid gap-2 text-sm font-semibold">
+        Procedencia opcional
+        <input id="procedencia" type="file" accept=".json" (change)="elegir('procedencia', $event)" class="w-full rounded border border-input p-2 text-sm font-normal">
+      </label>
+      <label for="firma" class="grid gap-2 text-sm font-semibold">
+        Bundle Sigstore opcional
+        <input id="firma" type="file" accept=".json" (change)="elegir('firma', $event)" class="w-full rounded border border-input p-2 text-sm font-normal">
+      </label>
+    </div>
+    <div class="mt-5 flex items-center gap-4">
+      <button uiButton type="submit" [disabled]="!archivos.archivo || cargando">{{ cargando ? 'Cargando…' : 'Iniciar verificación' }}</button>
+      <span class="text-sm text-muted-foreground">Hasta 150 MiB por entrega.</span>
+    </div>
+  </form>
+
+  <div *ngIf="error" class="my-4 rounded-md border border-destructive p-3 text-sm text-destructive" role="alert">
+    {{ error }}
+    <button uiButton type="button" *ngIf="id" (click)="consultar()">Reintentar consulta</button>
+  </div>
+
+  <p *ngIf="id && !revision && !error" role="status" class="text-sm text-muted-foreground">Consultando la revisión…</p>
+  <article *ngIf="revision as r" class="rounded-lg border border-border bg-card p-5">
+    <header class="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="break-all font-heading text-lg font-semibold">{{ r.archivo }}</h2>
+        <span class="text-xs text-muted-foreground">{{ r.id }}</span>
+      </div>
+      <span uiBadge role="status">{{ estados[r.estado] }}</span>
+    </header>
+    <p *ngIf="r.error" class="text-sm text-destructive">{{ r.error }}</p>
+    <div *ngIf="r.informe as informe">
+      <h3 class="font-semibold">{{ estados[informe.decision] }}</h3>
+      <p class="mt-1 text-sm text-muted-foreground">{{ informe.perfil }} · Perfil local de comprobaciones</p>
+      <p class="mt-2 break-all font-mono text-xs">SHA-256 {{ informe.sha256 }}</p>
+      <ul class="mt-4 divide-y divide-border">
+        <li *ngFor="let control of informe.controles" class="grid gap-2 py-3 sm:grid-cols-[1fr_auto]">
+          <div>
+            <p class="text-sm font-semibold">{{ control.id }} · {{ nombre(control.id) }}</p>
+            <p class="mt-1 text-sm text-muted-foreground">{{ control.detalle }}</p>
+            <div class="mt-1 flex flex-wrap gap-x-2 text-xs" *ngIf="catalogo as c">
+              <ng-container *ngFor="let idOrigen of control.disposiciones">
+                <a *ngIf="c.referencias[idOrigen] as referencia" [href]="referencia" target="_blank" rel="noopener noreferrer" class="underline">{{ idOrigen }}</a>
+              </ng-container>
+            </div>
+          </div>
+          <div><span uiBadge>{{ estados[control.estado] }}</span></div>
+        </li>
+      </ul>
+      <h3 class="mt-5 font-semibold">Evidencias de la revisión</h3>
+      <ul class="mt-2 space-y-2">
+        <li *ngFor="let evidencia of informe.evidencias | keyvalue">
+          <a class="text-sm underline" [href]="api + '/' + r.id + '/evidencias/' + evidencia.key">{{ evidencia.key }}</a>
+          <p class="break-all font-mono text-xs text-muted-foreground">{{ evidencia.value }}</p>
+        </li>
+      </ul>
+    </div>
+  </article>
+
+  <details *ngIf="catalogo as c" class="mt-6 rounded-lg border border-border p-5">
+    <summary class="cursor-pointer font-semibold">Catálogo SLSA · {{ c.unidades.length }} unidades</summary>
+    <div *ngFor="let unidad of c.unidades" class="mt-4">
+      <h3 class="text-sm font-semibold">{{ unidad.id }} · {{ unidad.nombre }}</h3>
+      <ul class="mt-1 space-y-1 pl-3 text-sm text-muted-foreground">
+        <li *ngFor="let control of unidad.controles">
+          {{ control.id }} · {{ control.nombre }}
+          <span class="ml-1 text-xs">{{ control.disponible ? 'Disponible en este perfil' : 'Pendiente' }}</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+  <p *ngIf="errorCatalogo" class="mt-5 text-sm text-muted-foreground">{{ errorCatalogo }}</p>
+</section>

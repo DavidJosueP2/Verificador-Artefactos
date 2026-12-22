@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16.13-alpine
+    environment:
+      POSTGRES_DB: verificador
+      POSTGRES_USER: verificador
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-verificador-local}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "verificador", "-d", "verificador"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/verificador
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_USERNAME: verificador
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-verificador-local}
+      VERIFICADOR_EVIDENCIAS_DIRECTORIO: /app/data/verificaciones
+      VERIFICADOR_CONFIANZA_IDENTIDAD: ${VERIFICADOR_CONFIANZA_IDENTIDAD:-}
+      VERIFICADOR_CONFIANZA_EMISOR: ${VERIFICADOR_CONFIANZA_EMISOR:-}
+      VERIFICADOR_CONFIANZA_CONSTRUCTOR: ${VERIFICADOR_CONFIANZA_CONSTRUCTOR:-}
+      VERIFICADOR_CONFIANZA_TIPO: ${VERIFICADOR_CONFIANZA_TIPO:-}
+      VERIFICADOR_CONFIANZA_PARAMETROS: ${VERIFICADOR_CONFIANZA_PARAMETROS:-}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - evidencias:/app/data
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    pids_limit: 128
+    init: true
+    stop_grace_period: 25s
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-4200}:80"
+
+volumes:
+  postgres_data:
+  evidencias:

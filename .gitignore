@@ -3,3 +3,6 @@
 /backend/build/
 /backend/data/
 /data/revisiones/
+/data/verificaciones/
+/.env
+/.env.local

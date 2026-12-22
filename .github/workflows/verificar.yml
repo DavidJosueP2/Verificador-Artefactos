@@ -1,0 +1,151 @@
+name: Revisión de artefactos
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4.8.0
+        with:
+          distribution: corretto
+          java-version: '17'
+          cache: gradle
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '18.20.8'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Compilar WAR
+        working-directory: backend
+        run: bash gradlew --no-daemon bootWar
+      - name: Compilar Angular
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Empaquetar la entrega completa
+        run: |
+          mkdir -p candidato/servidor candidato/web
+          cp backend/build/libs/verificador-artefactos.war candidato/servidor/
+          cp -a frontend/dist/verificador-frontend/. candidato/web/
+          (cd candidato && zip -qr ../entrega.zip servidor web)
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: entrega
+          path: entrega.zip
+          if-no-files-found: error
+
+  firmar:
+    needs: compilar
+    if: vars.FIRMA_PUBLICA_SIGSTORE == 'true' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: entrega
+          path: candidato
+      - uses: sigstore/cosign-installer@v3.10.0
+        with:
+          cosign-release: v2.6.1
+      - name: Emitir y firmar la declaración
+        run: |
+          mkdir evidencias
+          python3 scripts/procedencia_ci.py candidato/entrega.zip evidencias/procedencia.json
+          cosign sign-blob --yes --new-bundle-format=true \
+            --bundle evidencias/firma.sigstore.json evidencias/procedencia.json
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: procedencia-firmada
+          path: evidencias/
+          if-no-files-found: error
+
+  verificar:
+    name: Verificar entrega
+    needs: [compilar, firmar]
+    if: always() && needs.compilar.result == 'success' && (needs.firmar.result == 'success' || needs.firmar.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: entrega
+          path: candidato
+      - uses: actions/download-artifact@v4.3.0
+        if: needs.firmar.result == 'success'
+        with:
+          name: procedencia-firmada
+          path: evidencias
+      - name: Iniciar verificador local del runner
+        env:
+          VERIFICADOR_CONFIANZA_EMISOR: https://token.actions.githubusercontent.com
+        run: |
+          export VERIFICADOR_CONFIANZA_IDENTIDAD="https://github.com/$GITHUB_REPOSITORY/.github/workflows/verificar.yml@$GITHUB_REF"
+          export VERIFICADOR_CONFIANZA_CONSTRUCTOR="https://github.com/$GITHUB_REPOSITORY/.github/workflows/verificar.yml#github-actions"
+          export VERIFICADOR_CONFIANZA_TIPO="https://github.com/$GITHUB_REPOSITORY/.github/workflows/verificar.yml#entrega-war-angular-v1"
+          VERIFICADOR_CONFIANZA_PARAMETROS="$(python3 -c 'import json, os; print(json.dumps(dict(repository=os.environ["GITHUB_REPOSITORY"], ref=os.environ["GITHUB_REF"], revision=os.environ["GITHUB_SHA"])))')"
+          export VERIFICADOR_CONFIANZA_PARAMETROS
+          docker compose up -d --build backend
+          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 2 \
+            http://localhost:8080/verificador-artefactos/api/verificaciones/catalogo --output /dev/null
+      - name: Evaluar la entrega
+        env:
+          FIRMADA: ${{ needs.firmar.result }}
+        run: |
+          args=()
+          if [ "$FIRMADA" = "success" ]; then
+            args+=(--procedencia evidencias/procedencia.json --firma evidencias/firma.sigstore.json --exigir-perfil)
+          fi
+          python3 scripts/revisar_entrega.py candidato/entrega.zip --informe informe.json --evidencias expediente "${args[@]}"
+      - name: Publicar resumen en la ejecución
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          print("## Verificación de la entrega")
+          ruta = Path("informe.json")
+          if not ruta.exists():
+              print("El servicio no produjo un informe. Consulta el registro de este job.")
+          else:
+              informe = json.loads(ruta.read_text())
+              resultados = informe.get("informe") or {}
+              print("**" + resultados.get("decision", informe["estado"]) + "**")
+              print()
+              print("| Control | Estado |")
+              print("|---|---|")
+              for control in resultados.get("controles", []):
+                  print(f"| {control['id']} | {control['estado']} |")
+          PY
+      - uses: actions/upload-artifact@v4.6.2
+        if: always()
+        with:
+          name: informe-verificador
+          path: |
+            informe.json
+            expediente/
+          if-no-files-found: ignore
+      - name: Registrar diagnóstico
+        if: failure()
+        run: docker compose logs --tail 100 backend postgres

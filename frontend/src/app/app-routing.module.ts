@@ -2,7 +2,11 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 
 const routes: Routes = [
-  { path: '', redirectTo: 'revisiones/nueva', pathMatch: 'full' },
+  { path: '', redirectTo: 'verificaciones', pathMatch: 'full' },
+  {
+    path: 'verificaciones',
+    loadComponent: () => import('./verificaciones/verificacion.component').then((module) => module.VerificacionComponent),
+  },
   {
     path: 'revisiones/nueva',
     loadComponent: () => import('./revision-manual/revision-manual.component').then((module) => module.RevisionManualComponent),
