@@ -2,7 +2,7 @@ import { CommonModule, DOCUMENT } from '@angular/common';
 import { ConnectedPosition, Overlay, OverlayModule } from '@angular/cdk/overlay';
 import { Component, ElementRef, EventEmitter, forwardRef, HostListener, Inject, Input, Output, ViewChild } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { Check, ChevronDown, LucideAngularModule, Search } from 'lucide-angular';
+import { Check, ChevronDown, LucideAngularComponent, LucideAngularModule, Search, X } from 'lucide-angular';
 
 type SelectKey = string | number;
 type SelectValue<T extends SelectKey> = T | readonly T[] | null;
@@ -34,6 +34,8 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
   @Input() searchable = false;
   @Input() required = false;
   @Input() clearable = false;
+  @Input() variant: 'field' | 'chip' = 'field';
+  @Input() chipIcon?: LucideAngularComponent['img'];
   @Input() set disabled(value: boolean) {
     this.inputDisabled = value;
     if (this.isDisabled) this.close(false);
@@ -53,6 +55,7 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
   protected readonly checkIcon = Check;
   protected readonly arrowIcon = ChevronDown;
   protected readonly searchIcon = Search;
+  protected readonly clearIcon = X;
   protected readonly positions: ConnectedPosition[] = [
     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 5 },
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -5 },
@@ -102,7 +105,7 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
   @HostListener('window:resize')
   protected measureTrigger(): void {
     if (!this.open) return;
-    const width = Math.ceil(this.trigger.nativeElement.getBoundingClientRect().width);
+    const width = Math.max(Math.ceil(this.trigger.nativeElement.getBoundingClientRect().width), this.variant === 'chip' ? 224 : 0);
     this.panelWidth = 'min(' + width + 'px, calc(100vw - 16px))';
   }
 
@@ -142,9 +145,7 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
   protected choose(option: SelectRow<T> | undefined): void {
     if (this.isDisabled || !option || option.disabled) return;
     if (option.value === null) {
-      this.selection.clear();
-      this.emit(null);
-      this.close(true);
+      this.clearSelection();
       return;
     }
     if (!this.multiple) {
@@ -156,6 +157,14 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
       else this.selection.add(option.value);
       this.emit([...this.selection]);
     }
+  }
+
+  protected clearSelection(): void {
+    if (this.isDisabled) return;
+    this.selection.clear();
+    this.emit(null);
+    this.close(false);
+    this.trigger.nativeElement.focus({ preventScroll: true });
   }
 
   protected close(restoreFocus: boolean): void {

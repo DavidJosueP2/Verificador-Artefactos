@@ -1,17 +1,24 @@
-<div class="select-field">
-  <label class="ui-label" [id]="id + '-label'" [for]="id + '-trigger'">{{ label }}</label>
+<div class="select-field" [class.select-chip]="variant === 'chip'" [class.select-chip-active]="variant === 'chip' && selectedLabels.length > 0">
+  <label class="ui-label" [class.sr-only]="variant === 'chip'" [id]="id + '-label'" [for]="id + '-trigger'">{{ label }}</label>
   <button #trigger cdkOverlayOrigin #origin="cdkOverlayOrigin"
     class="select-trigger" type="button" [id]="id + '-trigger'" [disabled]="isDisabled"
-    [attr.aria-labelledby]="id + '-label ' + id + '-value'"
+    [attr.aria-labelledby]="variant === 'chip' ? id + '-value' : id + '-label ' + id + '-value'"
     [attr.aria-haspopup]="hasSearch ? 'dialog' : 'listbox'" [attr.aria-expanded]="open"
     [attr.aria-controls]="open ? id + (hasSearch ? '-panel' : '-list') : null"
     (click)="toggle()" (keydown)="openFromKeyboard($event)" (blur)="blurTrigger()">
+    <lucide-icon *ngIf="(variant === 'chip' ? chipIcon : null) as icon" [img]="icon" [size]="14"
+      class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
     <ng-container *ngIf="selectedLabels as labels">
-      <span class="select-trigger-value" [id]="id + '-value'" [class.select-placeholder]="!labels.length"
-        [title]="labels.join(', ')">{{ labels.join(', ') || placeholder }}</span>
+      <span class="select-trigger-value" [id]="id + '-value'" [class.select-placeholder]="variant === 'field' && !labels.length"
+        [title]="labels.join(', ')">{{ variant === 'chip' ? label + (labels.length ? ': ' + labels.join(', ') : '') : (labels.join(', ') || placeholder) }}</span>
       <span *ngIf="multiple && labels.length > 1" class="select-count" aria-hidden="true">{{ labels.length }}</span>
     </ng-container>
-    <lucide-icon [img]="arrowIcon" class="select-arrow" [size]="16" aria-hidden="true"></lucide-icon>
+    <lucide-icon *ngIf="variant === 'field' || !selectedLabels.length" [img]="arrowIcon" class="select-arrow"
+      [size]="variant === 'chip' ? 12 : 16" aria-hidden="true"></lucide-icon>
+  </button>
+  <button *ngIf="variant === 'chip' && clearable && selectedLabels.length" type="button" class="select-chip-clear"
+    [disabled]="isDisabled" [attr.aria-label]="'Quitar filtro de ' + label" (click)="clearSelection()">
+    <lucide-icon [img]="clearIcon" [size]="13" aria-hidden="true"></lucide-icon>
   </button>
 </div>
 

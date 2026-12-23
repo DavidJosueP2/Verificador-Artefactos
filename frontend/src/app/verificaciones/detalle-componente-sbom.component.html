@@ -1,0 +1,78 @@
+<ui-dialog-panel>
+  <header class="mb-5 pe-9">
+    <button *ngIf="anterior as paquete" type="button" (click)="volver()"
+      class="mb-3 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-control text-start text-xs font-medium text-muted-foreground hover:text-foreground hover:underline">
+      <lucide-icon [img]="flechaVolver" [size]="15" class="shrink-0" aria-hidden="true"></lucide-icon>
+      <span class="min-w-0 truncate">Volver a {{ paquete.nombre }}</span>
+    </button>
+    <h2 #titulo id="sbom-titulo-componente" tabindex="-1" class="break-words text-xl font-semibold">
+      <span class="sr-only">Detalle de </span>{{ detalle.componente.nombre }}
+    </h2>
+    <p *ngIf="detalle.componente.version" class="mt-1 font-mono text-sm text-muted-foreground">{{ detalle.componente.version }}</p>
+  </header>
+
+  <dl class="mb-6 grid grid-cols-2 gap-3 rounded-xl bg-card p-4 text-sm">
+    <div>
+      <dt class="text-xs text-muted-foreground">Relación</dt>
+      <dd class="mt-1"><span uiBadge [variant]="detalle.rutas.length ? 'info' : 'secondary'">{{ detalle.componente.relacion }}</span></dd>
+    </div>
+    <div *ngIf="detalle.componente.ecosistema">
+      <dt class="text-xs text-muted-foreground">Ecosistema</dt><dd class="mt-1">{{ detalle.componente.ecosistema }}</dd>
+    </div>
+    <div *ngIf="detalle.componente.tipo">
+      <dt class="text-xs text-muted-foreground">Tipo declarado</dt><dd class="mt-1">{{ detalle.componente.tipo }}</dd>
+    </div>
+    <div *ngIf="detalle.componente.licencias" class="col-span-2">
+      <dt class="text-xs text-muted-foreground">Licencias registradas</dt><dd class="mt-1 break-words">{{ detalle.componente.licencias }}</dd>
+    </div>
+    <div *ngIf="detalle.componente.purl" class="col-span-2">
+      <dt class="text-xs text-muted-foreground">Package URL</dt>
+      <dd class="mt-1 break-all font-mono text-xs">{{ detalle.componente.purl }}</dd>
+    </div>
+  </dl>
+
+  <section aria-labelledby="sbom-requerido-por" class="mb-6">
+    <h3 id="sbom-requerido-por" class="mb-2 text-sm font-semibold">Requerido por</h3>
+    <ul *ngIf="detalle.requeridoPor.length; else sinPadres" class="divide-y divide-border rounded-xl bg-card">
+      <li *ngFor="let paquete of detalle.requeridoPor" class="first:rounded-t-xl last:rounded-b-xl">
+        <button *ngIf="paquete.componente as padre; else soloReferencia" type="button" (click)="abrir(padre)"
+          class="flex w-full items-center gap-2.5 rounded-[inherit] px-4 py-2.5 text-start text-sm hover:bg-accent">
+          <ng-container *ngTemplateOutlet="datosPaquete"></ng-container>
+          <lucide-icon [img]="flecha" [size]="16" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+        </button>
+        <ng-template #soloReferencia>
+          <div class="flex items-center px-4 py-2.5 text-sm"><ng-container *ngTemplateOutlet="datosPaquete"></ng-container></div>
+        </ng-template>
+        <ng-template #datosPaquete>
+          <span class="min-w-0 flex-1 break-all font-medium">{{ paquete.nombre }}</span>
+          <span *ngIf="paquete.version" class="shrink-0 font-mono text-xs text-muted-foreground">{{ paquete.version }}</span>
+        </ng-template>
+      </li>
+    </ul>
+    <ng-template #sinPadres><p class="text-sm text-muted-foreground">El SBOM no registra un paquete que requiera este componente.</p></ng-template>
+  </section>
+
+  <section aria-labelledby="sbom-rutas-dependencia">
+    <h3 id="sbom-rutas-dependencia" class="mb-2 text-sm font-semibold">Rutas de dependencia</h3>
+    <ng-container *ngIf="detalle.rutas.length; else sinRutas">
+      <p *ngIf="!detalle.raizDeclarada" class="mb-3 text-xs text-muted-foreground">
+        Estas rutas parten de componentes con dependencias y sin un padre registrado en el grafo.
+      </p>
+      <ul class="space-y-2">
+        <li *ngFor="let ruta of detalle.rutas" class="rounded-xl bg-card px-4 py-3">
+          <p class="mb-1.5 text-xs font-semibold">{{ ruta.tipo }} desde {{ ruta.pasos[0].nombre }}</p>
+          <ol class="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-xs" aria-label="Secuencia de paquetes">
+            <li *ngFor="let paso of ruta.pasos; let primero = first" class="flex min-w-0 items-center gap-1.5">
+              <lucide-icon *ngIf="!primero" [img]="flecha" [size]="13" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+              <span class="min-w-0 break-all font-mono">{{ paso.nombre }}<span *ngIf="paso.version" class="text-muted-foreground">@{{ paso.version }}</span></span>
+            </li>
+          </ol>
+        </li>
+      </ul>
+    </ng-container>
+    <ng-template #sinRutas>
+      <p class="text-sm text-muted-foreground">{{ detalle.origen ? 'Este componente es un punto de partida del grafo registrado.'
+        : 'El grafo almacenado no permite establecer una ruta desde un origen hasta este componente.' }}</p>
+    </ng-template>
+  </section>
+</ui-dialog-panel>

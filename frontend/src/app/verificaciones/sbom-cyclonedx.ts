@@ -7,23 +7,29 @@ export const archivosSbom = {
 
 export type OrigenSbom = keyof typeof archivosSbom;
 
+export const relacionesSbom = ['Directa', 'Transitiva', 'Directa y transitiva', 'Origen del grafo', 'No determinada'] as const;
+export type RelacionSbom = typeof relacionesSbom[number];
+
 export interface ComponenteSbom extends UiTableRow {
   nombre: string;
   version: string | null;
   ecosistema: string | null;
   licencias: string | null;
+  licenciasRegistradas: readonly string[];
   purl: string | null;
   tipo: string | null;
   referencia: string | null;
+  relacion: RelacionSbom;
 }
 
 interface NodoSbom {
   nombre: string;
   version: string | null;
+  componente?: ComponenteSbom;
 }
 
 interface GrafoSbom {
-  nodos: ReadonlyMap<string, NodoSbom>;
+  nodos: ReadonlyMap<string, ComponenteSbom>;
   salientes: ReadonlyMap<string, ReadonlySet<string>>;
   entrantes: ReadonlyMap<string, ReadonlySet<string>>;
   origenes: readonly string[];
@@ -63,13 +69,30 @@ function referencia(valor: unknown): string {
   return typeof valor === 'string' && valor.trim() ? valor : '';
 }
 
-function licencias(valor: unknown): string {
+function licencias(valor: unknown): string[] {
   const identificadores = lista(valor).map(elemento => {
     const entrada = objeto(elemento);
     const licencia = objeto(entrada['license']);
     return texto(entrada['expression']) || texto(licencia['id']) || texto(licencia['name']);
   }).filter(Boolean);
-  return [...new Set(identificadores)].join(', ');
+  return [...new Set(identificadores)];
+}
+
+function leerComponente(datos: Record<string, unknown>, nombre: string): ComponenteSbom {
+  const grupo = texto(datos['group']);
+  const purl = texto(datos['purl']);
+  const licenciasRegistradas = licencias(datos['licenses']);
+  return {
+    nombre: grupo ? grupo + '/' + nombre : nombre,
+    version: texto(datos['version']) || null,
+    ecosistema: /^pkg:([a-z0-9.+-]+)\//i.exec(purl)?.[1] || null,
+    licencias: licenciasRegistradas.join(', ') || null,
+    licenciasRegistradas,
+    purl: purl || null,
+    tipo: texto(datos['type']) || null,
+    referencia: referencia(datos['bom-ref']) || null,
+    relacion: 'No determinada',
+  };
 }
 
 export function leerSbom(datos: unknown): InventarioSbom {
@@ -85,17 +108,7 @@ export function leerSbom(datos: unknown): InventarioSbom {
   while (pendientes.length) {
     const componente = objeto(pendientes.pop());
     const nombre = texto(componente['name']);
-    const grupo = texto(componente['group']);
-    const purl = texto(componente['purl']);
-    if (nombre) componentes.push({
-      nombre: grupo ? grupo + '/' + nombre : nombre,
-      version: texto(componente['version']) || null,
-      ecosistema: /^pkg:([a-z0-9.+-]+)\//i.exec(purl)?.[1] || null,
-      licencias: licencias(componente['licenses']) || null,
-      purl: purl || null,
-      tipo: texto(componente['type']) || null,
-      referencia: referencia(componente['bom-ref']) || null,
-    });
+    if (nombre) componentes.push(leerComponente(componente, nombre));
     for (const hijo of [...lista(componente['components'])].reverse()) pendientes.push(hijo);
   }
 
@@ -107,20 +120,21 @@ export function leerSbom(datos: unknown): InventarioSbom {
     return [texto(herramienta['name']), texto(herramienta['version'])].filter(Boolean).join(' ');
   }).filter(Boolean);
   const grafo = leerGrafo(componentes, objeto(metadatos['component']), lista(documento['dependencies']));
+  clasificarComponentes(grafo);
   const relaciones = [...grafo.salientes.values()].reduce((total, hijos) => total + hijos.size, 0);
   return { version, fecha: Number.isNaN(Date.parse(fecha)) ? '' : fecha, herramientas, componentes, relaciones, grafo };
 }
 
 function leerGrafo(componentes: ComponenteSbom[], principal: Record<string, unknown>, dependencias: unknown[]): GrafoSbom {
-  const nodos = new Map<string, NodoSbom>();
+  const nodos = new Map<string, ComponenteSbom>();
   for (const componente of componentes) {
     if (componente.referencia) nodos.set(componente.referencia, componente);
   }
   const raiz = referencia(principal['bom-ref']);
-  if (raiz && !nodos.has(raiz)) nodos.set(raiz, {
-    nombre: principal['type'] === 'file' ? 'Componente principal del SBOM' : texto(principal['name']) || 'Componente principal del SBOM',
-    version: texto(principal['version']) || null,
-  });
+  if (raiz && !nodos.has(raiz)) {
+    const nombre = principal['type'] === 'file' ? '' : texto(principal['name']);
+    nodos.set(raiz, leerComponente(principal, nombre || 'Componente principal del SBOM'));
+  }
 
   const salientes = new Map<string, Set<string>>();
   const entrantes = new Map<string, Set<string>>();
@@ -146,10 +160,47 @@ function leerGrafo(componentes: ComponenteSbom[], principal: Record<string, unkn
   return { nodos, salientes, entrantes, origenes, raizDeclarada };
 }
 
+function clasificarComponentes(grafo: GrafoSbom): void {
+  const origenes = new Set(grafo.origenes);
+  const primeros = new Map<string, Set<string>>();
+  const pendientes: { ref: string; primero: string }[] = [];
+
+  function encolar(ref: string, primero: string): void {
+    if (origenes.has(ref)) return;
+    const saltos = primeros.get(ref) ?? new Set<string>();
+    // Dos primeros saltos bastan para distinguir una ruta propia de otra que pasa por un paquete intermedio.
+    if (saltos.size === 2 || saltos.has(primero)) return;
+    saltos.add(primero);
+    primeros.set(ref, saltos);
+    pendientes.push({ ref, primero });
+  }
+
+  for (const origen of origenes) {
+    for (const hijo of grafo.salientes.get(origen) ?? []) encolar(hijo, hijo);
+  }
+  for (let i = 0; i < pendientes.length; i++) {
+    const { ref, primero } = pendientes[i];
+    for (const hijo of grafo.salientes.get(ref) ?? []) encolar(hijo, primero);
+  }
+
+  for (const [ref, componente] of grafo.nodos) {
+    const saltos = primeros.get(ref);
+    const directa = saltos?.has(ref) ?? false;
+    const transitiva = !!saltos && saltos.size > Number(directa);
+    if (directa && transitiva) componente.relacion = 'Directa y transitiva';
+    else if (directa) componente.relacion = 'Directa';
+    else if (transitiva) componente.relacion = 'Transitiva';
+    else if (origenes.has(ref)) componente.relacion = 'Origen del grafo';
+  }
+}
+
 export function detallarDependencia(bom: InventarioSbom, componente: ComponenteSbom): DetalleDependenciaSbom {
   const { grafo } = bom;
   const ref = componente.referencia;
-  const nodo = (clave: string): NodoSbom => grafo.nodos.get(clave) ?? { nombre: clave, version: null };
+  const nodo = (clave: string): NodoSbom => {
+    const paquete = grafo.nodos.get(clave);
+    return paquete ? { nombre: paquete.nombre, version: paquete.version, componente: paquete } : { nombre: clave, version: null };
+  };
   const requeridoPor = ref ? [...(grafo.entrantes.get(ref) ?? [])].map(nodo) : [];
   const rutas: RutaDependencia[] = [];
   if (ref) {

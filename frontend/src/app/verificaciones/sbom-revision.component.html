@@ -51,7 +51,14 @@
     </div>
     <ng-container *ngIf="vista.inventario as bom">
       <ui-data-table *ngIf="bom.componentes.length; else sinComponentes" label="Componentes del SBOM"
-        [rows]="bom.componentes" [columns]="columnas" [filterable]="true" emptyText="Ningún componente coincide con la búsqueda.">
+        [rows]="bom.componentes" [columns]="columnas" [filterable]="true" actionColumn="nombre"
+        [columnFilters]="filtros" emptyText="Ningún componente coincide con los filtros." (rowActivate)="abrirComponente(bom, $event)">
+        <div *ngIf="vista.opciones as opciones" uiTableFilter class="mb-3 flex min-w-0 flex-wrap items-center gap-2"
+          role="group" aria-label="Filtros de componentes">
+          <ui-select *ngFor="let filtro of camposFiltro" variant="chip" class="max-w-full" [label]="filtro.etiqueta" [chipIcon]="filtro.icono"
+            [options]="opciones[filtro.campo]" [clearable]="true" [multiple]="true"
+            [ngModel]="seleccion[filtro.campo] ?? null" (ngModelChange)="filtrar(filtro.campo, $event)"></ui-select>
+        </div>
       </ui-data-table>
       <ng-template #sinComponentes>
         <p class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">

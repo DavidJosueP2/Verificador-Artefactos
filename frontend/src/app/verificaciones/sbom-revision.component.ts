@@ -1,12 +1,17 @@
 import { CommonModule } from '@angular/common';
+import { Dialog, DialogModule, DialogRef } from '@angular/cdk/dialog';
+import { Overlay } from '@angular/cdk/overlay';
 import { HttpClient } from '@angular/common/http';
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, DestroyRef, Input, OnChanges } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Download, LucideAngularModule } from 'lucide-angular';
+import { Download, Layers3, LucideAngularModule, Network, ScrollText } from 'lucide-angular';
 import { catchError, combineLatest, map, of, ReplaySubject, startWith, Subject, switchMap } from 'rxjs';
-import { UiColumn, UiDataTable } from '../ui/collections';
+import { UiColumn, UiColumnFilter, UiDataTable, UiTableRow } from '../ui/collections';
 import { UiButton } from '../ui/primitives';
-import { archivosSbom, InventarioSbom, leerSbom, OrigenSbom } from './sbom-cyclonedx';
+import { UiOption, UiSelect } from '../ui/select.component';
+import { DetalleComponenteSbomComponent } from './detalle-componente-sbom.component';
+import { archivosSbom, InventarioSbom, leerSbom, OrigenSbom, relacionesSbom } from './sbom-cyclonedx';
 
 interface FuenteSbom {
   origen: OrigenSbom;
@@ -21,8 +26,26 @@ interface VistaSbom {
   fuentes: FuenteSbom[];
   fuente?: FuenteSbom;
   inventario?: InventarioSbom;
+  opciones?: OpcionesSbom;
   cargando?: boolean;
   error?: string;
+}
+
+type CampoFiltroSbom = 'relacion' | 'ecosistema' | 'licenciasRegistradas';
+type OpcionesSbom = Record<CampoFiltroSbom, readonly UiOption[]>;
+
+function opcionesRegistradas(valores: string[], etiquetaSinDato: string): UiOption[] {
+  return [...new Set(valores)].sort((a, b) => a.localeCompare(b, 'es'))
+    .map(valor => ({ value: valor, label: valor || etiquetaSinDato }));
+}
+
+function opcionesPara(bom: InventarioSbom): OpcionesSbom {
+  return {
+    relacion: relacionesSbom.map(relacion => ({ value: relacion, label: relacion })),
+    ecosistema: opcionesRegistradas(bom.componentes.map(componente => componente.ecosistema ?? ''), 'Sin ecosistema registrado'),
+    licenciasRegistradas: opcionesRegistradas(bom.componentes.flatMap(componente =>
+      componente.licenciasRegistradas.length ? componente.licenciasRegistradas : ['']), 'Sin licencia registrada'),
+  };
 }
 
 const fuentesSbom = [
@@ -33,7 +56,7 @@ const fuentesSbom = [
 @Component({
   selector: 'app-sbom-revision',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule, UiButton, UiDataTable],
+  imports: [CommonModule, DialogModule, FormsModule, RouterLink, LucideAngularModule, UiButton, UiDataTable, UiSelect],
   templateUrl: './sbom-revision.component.html',
 })
 export class SbomRevisionComponent implements OnChanges {
@@ -43,24 +66,45 @@ export class SbomRevisionComponent implements OnChanges {
   protected readonly columnas: readonly UiColumn[] = [
     { key: 'nombre', label: 'Componente', sortable: true },
     { key: 'version', label: 'Versión', sortable: true },
+    { key: 'relacion', label: 'Relación', sortable: true },
     { key: 'ecosistema', label: 'Ecosistema', sortable: true },
     { key: 'licencias', label: 'Licencias', sortable: true },
   ];
+  protected readonly camposFiltro = [
+    { campo: 'relacion', etiqueta: 'Relación', icono: Network },
+    { campo: 'ecosistema', etiqueta: 'Ecosistema', icono: Layers3 },
+    { campo: 'licenciasRegistradas', etiqueta: 'Licencia', icono: ScrollText },
+  ] as const;
+  protected seleccion: Partial<Record<CampoFiltroSbom, readonly string[]>> = {};
+  protected filtros: UiColumnFilter[] = [];
+  private fuenteFiltrada?: string;
   private readonly fuentes = new ReplaySubject<FuenteSbom[]>(1);
+  private detalle?: DialogRef<unknown, DetalleComponenteSbomComponent>;
   protected readonly actualizar = new Subject<void>();
   protected readonly vista$ = combineLatest([
     this.fuentes, this.ruta.queryParamMap, this.actualizar.pipe(startWith(undefined)),
   ]).pipe(switchMap(([fuentes, parametros]) => {
     const fuente = fuentes.find(f => f.origen === parametros.get('origen')) ?? fuentes[0];
+    if (fuente?.enlace !== this.fuenteFiltrada) {
+      this.seleccion = {};
+      this.filtros = [];
+      this.fuenteFiltrada = fuente?.enlace;
+    }
     if (!fuente) return of<VistaSbom>({ fuentes });
     return this.http.get<unknown>(fuente.enlace).pipe(
-      map((datos): VistaSbom => ({ fuentes, fuente, inventario: leerSbom(datos) })),
+      map((datos): VistaSbom => {
+        const inventario = leerSbom(datos);
+        return { fuentes, fuente, inventario, opciones: opcionesPara(inventario) };
+      }),
       catchError(() => of<VistaSbom>({ fuentes, fuente, error: 'No se pudo leer el SBOM almacenado para esta revisión.' })),
       startWith<VistaSbom>({ fuentes, fuente, cargando: true }),
     );
   }));
 
-  constructor(private http: HttpClient, private ruta: ActivatedRoute) {}
+  constructor(private http: HttpClient, private ruta: ActivatedRoute, private dialog: Dialog, private overlay: Overlay,
+              destroy: DestroyRef) {
+    destroy.onDestroy(() => this.detalle?.close());
+  }
 
   ngOnChanges(): void {
     const fuentes = fuentesSbom.map(fuente => {
@@ -69,5 +113,33 @@ export class SbomRevisionComponent implements OnChanges {
         enlace: '/verificador-artefactos/api/verificaciones/' + encodeURIComponent(this.id) + '/evidencias/' + archivo };
     }).filter(fuente => !!fuente.sha256);
     this.fuentes.next(fuentes);
+  }
+
+  protected abrirComponente(bom: InventarioSbom, fila: UiTableRow): void {
+    const componente = bom.componentes.find(item => item === fila);
+    if (!componente || this.detalle) return;
+    const detalle = this.dialog.open(DetalleComponenteSbomComponent, {
+      data: { inventario: bom, componente },
+      ariaLabelledBy: 'sbom-titulo-componente',
+      backdropClass: 'ui-dialog-backdrop',
+      panelClass: ['ui-dialog-window', 'ui-sheet'],
+      width: 'min(28rem, 100vw)',
+      maxWidth: '100vw',
+      height: '100dvh',
+      positionStrategy: this.overlay.position().global().right('0').top('0'),
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+    });
+    this.detalle = detalle;
+    detalle.closed.subscribe(() => this.detalle = undefined);
+  }
+
+  protected filtrar(campo: CampoFiltroSbom, valores: readonly string[] | null): void {
+    if (valores?.length) this.seleccion[campo] = valores;
+    else delete this.seleccion[campo];
+    this.filtros = Object.entries(this.seleccion).map(([key, opciones]) => ({
+      key,
+      value: opciones.map(opcion => opcion || null),
+    }));
   }
 }

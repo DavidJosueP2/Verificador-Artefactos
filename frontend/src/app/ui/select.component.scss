@@ -53,6 +53,46 @@
   font-variant-numeric: tabular-nums;
 }
 
+.select-chip {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  max-inline-size: 100%;
+  gap: 0;
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+
+.select-chip-active { background: var(--secondary); }
+
+.select-chip .select-trigger {
+  width: auto;
+  min-height: 2rem;
+  padding: 0 .625rem;
+  border: 0;
+  background: transparent;
+  font-size: .75rem;
+  font-weight: 500;
+}
+
+.select-chip-active .select-trigger { padding-inline-end: 0; }
+.select-chip .select-trigger-value { max-inline-size: 13rem; }
+
+.select-chip-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-control);
+  color: var(--muted-foreground);
+}
+
+.select-chip .select-trigger:hover:not(:disabled), .select-chip-clear:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
 .select-panel {
   display: flex;
   flex-direction: column;

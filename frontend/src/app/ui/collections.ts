@@ -46,11 +46,16 @@ export class UiPagination {
 }
 
 type Cell = string | number | null;
-export type UiTableRow = Readonly<Record<string, Cell>>;
+export type UiTableRow = Readonly<Record<string, Cell | readonly Cell[]>>;
 export interface UiColumn {
   label: string;
   key: string;
   sortable?: boolean;
+}
+
+export interface UiColumnFilter {
+  key: string;
+  value: Cell | readonly Cell[];
 }
 
 @Component({
@@ -58,10 +63,13 @@ export interface UiColumn {
   standalone: true,
   imports: [CommonModule, UiPagination],
   template: `
-    <label *ngIf="filterable" class="ui-field mb-3 max-w-xs">
-      <span class="ui-label">Filtrar {{ label.toLocaleLowerCase() }}</span>
-      <input type="search" class="ui-input" [value]="filter" (input)="applyFilter($event)">
-    </label>
+    <div class="flex flex-wrap items-end gap-x-3">
+      <label *ngIf="filterable" class="ui-field mb-3 w-full max-w-xs">
+        <span class="ui-label">Filtrar {{ label.toLocaleLowerCase() }}</span>
+        <input type="search" class="ui-input" [value]="filter" (input)="applyFilter($event)">
+      </label>
+      <ng-content select="[uiTableFilter]"></ng-content>
+    </div>
     <div class="ui-table-wrapper">
       <table class="ui-table" [attr.aria-label]="label">
         <thead><tr>
@@ -104,6 +112,7 @@ export class UiDataTable implements OnChanges {
   @Input() pageSize = 10;
   @Input() emptyText = 'No hay registros.';
   @Input() filterable = false;
+  @Input() columnFilters: readonly UiColumnFilter[] = [];
   @Input() selectable = false;
   @Input() actionColumn?: string;
   @Output() readonly selectionChange = new EventEmitter<readonly UiTableRow[]>();
@@ -134,7 +143,7 @@ export class UiDataTable implements OnChanges {
       if (before !== this.selection.size) this.selectionChange.emit([...this.selection]);
     }
     this.refreshFilter();
-    this.showPage(Math.min(this.page, this.totalPages));
+    this.showPage(changes['columnFilters'] ? 1 : Math.min(this.page, this.totalPages));
   }
 
   protected trackColumn(_: number, column: UiColumn): string { return column.key; }
@@ -188,8 +197,17 @@ export class UiDataTable implements OnChanges {
 
   private refreshFilter(): void {
     const term = this.filterable ? this.normalize(this.filter.trim()) : '';
-    this.filteredRows = term ? this.rows.filter((row) =>
-      this.columns.some((column) => this.normalize(String(row[column.key] ?? '')).includes(term))) : this.rows;
+    this.filteredRows = term || this.columnFilters.length ? this.rows.filter(row => {
+      const coincide = this.columnFilters.every(filtro => {
+        const valor = row[filtro.key];
+        const opciones = Array.isArray(filtro.value) ? filtro.value : [filtro.value];
+        return opciones.some((opcion: Cell) => {
+          if (!Array.isArray(valor)) return valor === opcion;
+          return opcion === null ? valor.length === 0 : valor.includes(opcion);
+        });
+      });
+      return coincide && (!term || this.columns.some(column => this.normalize(String(row[column.key] ?? '')).includes(term)));
+    }) : this.rows;
   }
 
   private normalize(value: string): string {
