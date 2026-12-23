@@ -11,7 +11,7 @@ public interface RepositorioConstrucciones {
     Optional<Construccion> buscar(UUID proyecto, UUID revision);
     Optional<Long> propietario(UUID id);
     Optional<ProyectoGithub> proyectoServidor(long instalacion, long repositorio);
-    void encolar(ProyectoGithub proyecto, String clave, String revision, String referencia, Integer pull);
+    void encolar(ProyectoGithub proyecto, String clave, String revision, String referencia, Integer pull, String ramaDestino);
     Optional<Construccion> reclamar();
     Optional<Construccion> autorizar(UUID id, UUID reclamo);
     boolean recibir(UUID id, UUID reclamo);

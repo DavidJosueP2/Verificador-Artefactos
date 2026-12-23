@@ -14,6 +14,9 @@ public interface GithubRemoto {
     URI instalar();
     URI administrarInstalacion(ProyectoGithub proyecto) throws IOException;
     URI interfaz();
+    default URI expediente(UUID proyecto, UUID ejecucion) {
+        return interfaz().resolve("/proyectos/" + proyecto + "/revisiones/" + ejecucion);
+    }
     String intercambio(String codigo, String verificador) throws IOException;
     JsonNode usuario(String token) throws IOException;
     List<JsonNode> repositorios(String token) throws IOException;
@@ -31,4 +34,5 @@ public interface GithubRemoto {
     long iniciarCheck(String repo, String token, String sha, UUID proyecto, UUID ejecucion) throws IOException;
     void completarCheck(String repo, String token, long check, String conclusion, String resumen,
                        UUID proyecto, UUID ejecucion) throws IOException;
+    void actualizarComentarioPr(String repo, String token, int pr, String sha, String cuerpo) throws IOException;
 }

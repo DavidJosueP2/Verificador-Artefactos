@@ -66,12 +66,6 @@
       </div>
     </section>
 
-    <section *ngSwitchCase="'historial'" aria-labelledby="titulo-historial">
-      <h2 id="titulo-historial" class="mb-1 text-lg font-semibold">Historial de revisiones</h2>
-      <p class="mb-4 text-sm text-muted-foreground">Ejecuciones recientes del proyecto.</p>
-      <ng-container *ngTemplateOutlet="tablaRevisiones; context: { $implicit: registros }"></ng-container>
-    </section>
-
     <section *ngSwitchCase="'prs'" aria-labelledby="titulo-prs">
       <h2 id="titulo-prs" class="mb-1 text-lg font-semibold">Pull requests</h2>
       <p class="mb-4 text-sm text-muted-foreground">Pull requests asociados a las revisiones recientes.</p>

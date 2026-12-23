@@ -57,9 +57,10 @@ class ConstruccionesPostgres implements RepositorioConstrucciones {
             GithubPostgres.PROYECTO, instalacion, repositorio).stream().findFirst();
     }
 
-    @Override public void encolar(ProyectoGithub p, String clave, String revision, String referencia, Integer pull) {
-        jdbc.update("INSERT INTO github_construccion(id,proyecto,clave,revision,referencia,pr,comando,salidas) VALUES(?,?,?,?,?,?,?,?) " +
-            "ON CONFLICT(proyecto,clave) DO NOTHING", UUID.randomUUID(), p.id, clave, revision, referencia, pull, p.comando, p.salidas);
+    @Override public void encolar(ProyectoGithub p, String clave, String revision, String referencia, Integer pull, String ramaDestino) {
+        jdbc.update("INSERT INTO github_construccion(id,proyecto,clave,revision,referencia,pr,comando,salidas,rama_destino) " +
+            "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(proyecto,clave) DO NOTHING", UUID.randomUUID(), p.id, clave,
+            revision, referencia, pull, p.comando, p.salidas, ramaDestino);
     }
 
     @Override public Optional<Construccion> reclamar() {
@@ -117,7 +118,9 @@ class ConstruccionesPostgres implements RepositorioConstrucciones {
     }
 
     @Override public void confirmarCheck(UUID id) {
-        jdbc.update("UPDATE github_construccion SET check_finalizado=true WHERE id=?", id);
+        jdbc.update("WITH finalizada AS (UPDATE github_construccion SET check_finalizado=true WHERE id=? AND NOT check_finalizado " +
+            "RETURNING proyecto,pr,id,revision AS sha,entrega,creada_en," +
+            "CASE WHEN estado='FALLIDA' THEN 'failure' ELSE 'neutral' END AS conclusion)" + ComentariosPrPostgres.ENCOLAR, id);
     }
 
     @Override public void posponerCheck(UUID id) {

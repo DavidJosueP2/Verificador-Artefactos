@@ -1,13 +1,21 @@
 package ec.edu.uta.verificador.github.infraestructura;
 
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
+import ec.edu.uta.verificador.github.aplicacion.PaginaHistorial;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,11 +33,26 @@ class GithubPostgres implements RepositorioGithub {
         r.getString("commit_sha"), r.getObject("check_id", Long.class), r.getString("conclusion"),
         r.getString("resumen"), r.getInt("errores"), r.getTimestamp("creada_en").toInstant(),
         r.getString("rama_fuente"), r.getString("revision_fuente"));
+    private static final String HISTORIAL = "WITH revisiones AS (" +
+        "SELECT id,'servidor' AS tipo,pr,NULL::bigint AS run_id,NULL::integer AS intento,revision AS commit," +
+        "CASE WHEN referencia LIKE 'refs/heads/%' THEN substr(referencia,12) ELSE referencia END AS rama," +
+        "rama_destino,false AS commit_de_check,creada_en,estado,entrega,NULL::text AS conclusion " +
+        "FROM github_construccion WHERE proyecto=:proyecto UNION ALL " +
+        "SELECT id,'actions',pr,run_id,intento,coalesce(revision_fuente,commit_sha),rama_fuente," +
+        "rama_destino,revision_fuente IS NULL AND commit_sha IS NOT NULL,creada_en,estado,entrega,conclusion " +
+        "FROM github_ejecucion WHERE proyecto=:proyecto), filtradas AS (SELECT * FROM revisiones WHERE true";
+    private static final RowMapper<PaginaHistorial.Revision> REVISION_HISTORICA = (r, n) -> new PaginaHistorial.Revision(
+        r.getObject("id", UUID.class), r.getString("tipo"), r.getObject("pr", Integer.class),
+        r.getObject("run_id", Long.class), r.getObject("intento", Integer.class), r.getString("commit"),
+        r.getString("rama"), r.getString("rama_destino"), r.getBoolean("commit_de_check"),
+        r.getTimestamp("creada_en").toInstant(), r.getString("estado"), r.getString("decision"), r.getString("conclusion"));
 
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate consultas;
 
     GithubPostgres(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        this.consultas = new NamedParameterJdbcTemplate(jdbc);
     }
 
     @Override
@@ -86,6 +109,40 @@ class GithubPostgres implements RepositorioGithub {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PaginaHistorial historial(UUID proyecto, int pagina, int tamano, String commit, String rama,
+                                     Instant desde, Instant antesDe) {
+        MapSqlParameterSource parametros = new MapSqlParameterSource("proyecto", proyecto);
+        StringBuilder filtradas = new StringBuilder(HISTORIAL);
+        if (!commit.isEmpty()) {
+            filtradas.append(" AND lower(commit) LIKE :commit");
+            parametros.addValue("commit", commit.toLowerCase(Locale.ROOT) + "%");
+        }
+        if (!rama.isEmpty()) {
+            filtradas.append(" AND (strpos(lower(rama),lower(:rama))>0 OR strpos(lower(rama_destino),lower(:rama))>0)");
+            parametros.addValue("rama", rama);
+        }
+        if (desde != null) {
+            filtradas.append(" AND creada_en>=:desde");
+            parametros.addValue("desde", Timestamp.from(desde));
+        }
+        if (antesDe != null) {
+            filtradas.append(" AND creada_en<:antesDe");
+            parametros.addValue("antesDe", Timestamp.from(antesDe));
+        }
+        filtradas.append(") ");
+        long total = consultas.queryForObject(filtradas + "SELECT count(*) FROM filtradas", parametros, Long.class);
+        int actual = (int) Math.min(pagina, Math.max(1, (total + tamano - 1) / tamano));
+        parametros.addValue("limite", tamano).addValue("desplazamiento", ((long) actual - 1) * tamano);
+        List<PaginaHistorial.Revision> registros = consultas.query(filtradas +
+            "SELECT f.*,v.informe->>'decision' AS decision FROM (SELECT * FROM filtradas " +
+            "ORDER BY creada_en DESC,id DESC,tipo LIMIT :limite OFFSET :desplazamiento) f " +
+            "LEFT JOIN verificacion_entrega v ON v.id=f.entrega ORDER BY f.creada_en DESC,f.id DESC,f.tipo",
+            parametros, REVISION_HISTORICA);
+        return new PaginaHistorial(actual, tamano, total, registros);
+    }
+
+    @Override
     public Optional<EjecucionGithub> ejecucion(UUID proyecto, UUID revision) {
         return jdbc.query("SELECT * FROM github_ejecucion WHERE proyecto=? AND id=?", EJECUCION, proyecto, revision)
             .stream().findFirst();
@@ -113,8 +170,9 @@ class GithubPostgres implements RepositorioGithub {
     }
 
     @Override
-    public void registrarOrigen(UUID id, String rama, String revision) {
-        jdbc.update("UPDATE github_ejecucion SET rama_fuente=?,revision_fuente=? WHERE id=?", rama, revision, id);
+    public void registrarOrigen(UUID id, String rama, String revision, Integer pr, String ramaDestino) {
+        jdbc.update("UPDATE github_ejecucion SET rama_fuente=?,revision_fuente=?,pr=coalesce(pr,?)," +
+            "rama_destino=coalesce(rama_destino,?) WHERE id=?", rama, revision, pr, ramaDestino, id);
     }
 
     @Override
@@ -136,7 +194,9 @@ class GithubPostgres implements RepositorioGithub {
 
     @Override
     public void terminar(UUID id) {
-        jdbc.update("UPDATE github_ejecucion SET estado='TERMINADA',reclamada_hasta=NULL WHERE id=?", id);
+        jdbc.update("WITH finalizada AS (UPDATE github_ejecucion SET estado='TERMINADA',reclamada_hasta=NULL WHERE id=? AND estado='PUBLICAR' " +
+            "RETURNING proyecto,pr,id,commit_sha AS sha,entrega,creada_en,coalesce(conclusion,'neutral') AS conclusion)" +
+            ComentariosPrPostgres.ENCOLAR, id);
     }
 
     @Override

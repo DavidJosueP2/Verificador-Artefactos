@@ -13,6 +13,7 @@ import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -39,17 +40,24 @@ import java.util.UUID;
 class GithubHttp implements GithubRemoto {
     private static final String API = "https://api.github.com";
     private static final String CHECK = "EEASA / Verificación de artefactos";
+    private static final String MARCA_COMENTARIO = "<!-- consta-origen:verificacion-pr -->\n";
     private static final long MAX_JSON = 5L * 1024 * 1024;
     private static final long MAX_ARCHIVO = 156L * 1024 * 1024;
-    private final CloseableHttpClient cliente = HttpClients.custom().disableRedirectHandling().disableCookieManagement()
-        .setDefaultRequestConfig(RequestConfig.custom().setConnectTimeout(6000)
-            .setConnectionRequestTimeout(6000).setSocketTimeout(25000).build()).build();
+    private final CloseableHttpClient cliente;
     private final ConfiguracionGithub config;
     private final ObjectMapper json;
 
+    @Autowired
     GithubHttp(ConfiguracionGithub config, ObjectMapper json) {
+        this(config, json, HttpClients.custom().disableRedirectHandling().disableCookieManagement()
+            .setDefaultRequestConfig(RequestConfig.custom().setConnectTimeout(6000)
+                .setConnectionRequestTimeout(6000).setSocketTimeout(25000).build()).build());
+    }
+
+    GithubHttp(ConfiguracionGithub config, ObjectMapper json, CloseableHttpClient cliente) {
         this.config = config;
         this.json = json;
+        this.cliente = cliente;
     }
 
     @Override
@@ -240,7 +248,7 @@ class GithubHttp implements GithubRemoto {
             if (id.equals(anterior.path("external_id").asText())) return anterior.path("id").asLong();
         }
         ObjectNode body = json.createObjectNode().put("name", CHECK).put("head_sha", sha)
-            .put("external_id", id).put("status", "in_progress").put("details_url", expediente(proyecto, ejecucion));
+            .put("external_id", id).put("status", "in_progress").put("details_url", expediente(proyecto, ejecucion).toString());
         body.putObject("output").put("title", "Revisión en curso").put("summary", "Preparando las evidencias de la compilación.");
         long check = enviar(api("POST", ruta(repo) + "/check-runs", token, body)).path("id").asLong();
         if (check <= 0) throw new IOException("El check no tiene un identificador válido.");
@@ -251,13 +259,37 @@ class GithubHttp implements GithubRemoto {
     public void completarCheck(String repo, String token, long check, String conclusion, String resumen,
                                UUID proyecto, UUID ejecucion) throws IOException {
         ObjectNode body = json.createObjectNode().put("status", "completed").put("conclusion", conclusion)
-            .put("details_url", expediente(proyecto, ejecucion));
+            .put("details_url", expediente(proyecto, ejecucion).toString());
         body.putObject("output").put("title", "Resultado de verificación").put("summary", resumen);
         enviar(api("PATCH", ruta(repo) + "/check-runs/" + check, token, body));
     }
 
-    private String expediente(UUID proyecto, UUID ejecucion) {
-        return config.interfaz + "/proyectos/" + proyecto + "/revisiones/" + ejecucion;
+    @Override
+    public void actualizarComentarioPr(String repo, String token, int pr, String sha, String cuerpo) throws IOException {
+        String repositorio = ruta(repo);
+        JsonNode actual = get(repositorio + "/pulls/" + pr, token);
+        if (actual.path("number").asInt() != pr) throw new IOException("GitHub devolvió otro pull request.");
+        if (!"open".equals(actual.path("state").asText()) || !sha.equals(actual.path("head").path("sha").asText())) return;
+
+        String rutaComentarios = repositorio + "/issues/" + pr + "/comments";
+        String contenido = MARCA_COMENTARIO + cuerpo;
+        ObjectNode entrada = json.createObjectNode().put("body", contenido);
+        for (JsonNode comentario : paginas(rutaComentarios, "", token)) {
+            String anterior = comentario.path("body").asText();
+            if (!anterior.startsWith(MARCA_COMENTARIO) || !autorComentario(comentario)) continue;
+            long id = comentario.path("id").asLong();
+            if (id <= 0) throw new IOException("GitHub no devolvió el identificador del comentario.");
+            if (!contenido.equals(anterior)) enviar(api("PATCH", repositorio + "/issues/comments/" + id, token, entrada));
+            return;
+        }
+        enviar(api("POST", rutaComentarios, token, entrada));
+    }
+
+    private boolean autorComentario(JsonNode comentario) {
+        JsonNode usuario = comentario.path("user");
+        if (!"Bot".equals(usuario.path("type").asText())) return false;
+        String app = comentario.path("performed_via_github_app").path("id").asText();
+        return app.isEmpty() ? (config.slug + "[bot]").equalsIgnoreCase(usuario.path("login").asText()) : config.appId.equals(app);
     }
 
     private List<JsonNode> paginas(String path, String campo, String token) throws IOException {

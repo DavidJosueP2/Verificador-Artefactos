@@ -50,7 +50,9 @@ class ConstruirEnServidorTest {
         ObjectNode evento = json.createObjectNode().put("action", "synchronize").put("number", 8);
         evento.putObject("installation").put("id", 2);
         evento.putObject("repository").put("id", 3);
-        ObjectNode head = evento.putObject("pull_request").putObject("head").put("sha", SHA).put("ref", "cambio");
+        ObjectNode pr = evento.putObject("pull_request");
+        pr.putObject("base").put("ref", "main");
+        ObjectNode head = pr.putObject("head").put("sha", SHA).put("ref", "cambio");
 
         ObjectNode origen = head.putObject("repo").put("id", 7);
         servicio.pullRequest(evento);
@@ -60,7 +62,7 @@ class ConstruirEnServidorTest {
         when(cola.proyectoServidor(2, 3)).thenReturn(Optional.of(proyecto));
         servicio.pullRequest(evento);
 
-        verify(cola).encolar(proyecto, "pr-8-" + SHA, SHA, "refs/heads/cambio", 8);
+        verify(cola).encolar(proyecto, "pr-8-" + SHA, SHA, "refs/heads/cambio", 8, "main");
     }
 
     @Test

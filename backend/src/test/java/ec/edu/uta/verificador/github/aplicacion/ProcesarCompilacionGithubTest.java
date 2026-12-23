@@ -34,12 +34,16 @@ class ProcesarCompilacionGithubTest {
     void elPrCreaCheckDelCommitYEntregaSoloElArtefactoDelIntento() throws Exception {
         EjecucionGithub job = job(EjecucionGithub.Estado.PENDIENTE, null, null);
         importarDatos(job);
-        when(github.intento(REPO, "token", job.run, job.intento)).thenReturn(run("pull_request", "feature"));
+        ObjectNode intento = run("pull_request", "feature");
+        ObjectNode pr = intento.putArray("pull_requests").addObject().put("number", 24);
+        pr.putObject("head").put("sha", SHA).putObject("repo").put("id", 20);
+        pr.putObject("base").put("ref", "main").putObject("repo").put("id", 20);
+        when(github.intento(REPO, "token", job.run, job.intento)).thenReturn(intento);
         worker.procesar(job);
         verify(github).iniciarCheck(REPO, "token", SHA, job.proyecto, job.id);
         verify(github).descargar(eq(REPO), eq("token"), eq(82L), any());
         verify(repositorio).registrarCheck(job.id, SHA, 90);
-        verify(repositorio).registrarOrigen(job.id, "feature", SHA);
+        verify(repositorio).registrarOrigen(job.id, "feature", SHA, 24, "main");
         ArgumentCaptor<ContextoConfianza> perfil = ArgumentCaptor.forClass(ContextoConfianza.class);
         verify(artefactos).importar(eq(job.id), any(), perfil.capture());
         assertEquals("", perfil.getValue().identidad);

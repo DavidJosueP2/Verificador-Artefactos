@@ -16,7 +16,7 @@ import { Actividad, Proyecto, ProyectosApi, autorizarGithub, errorProyecto, esta
 })
 export class ProyectoActividadComponent implements OnInit {
   protected readonly proyecto: Proyecto | undefined;
-  protected readonly vista: 'resumen' | 'historial' | 'prs' | 'pr';
+  protected readonly vista: 'resumen' | 'prs' | 'pr';
   protected registros?: Actividad[];
   protected prs: { numero: number; revisiones: Actividad[] }[] = [];
   protected error = '';

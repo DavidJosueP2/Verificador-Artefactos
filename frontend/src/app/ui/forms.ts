@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, Directive, ElementRef, EventEmitter, forwardRef, Input, Output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, FormControl, FormGroup, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
-import { DateAdapter, MAT_DATE_LOCALE, MatNativeDateModule } from '@angular/material/core';
+import { DateAdapter, MAT_DATE_LOCALE, MatNativeDateModule, NativeDateAdapter } from '@angular/material/core';
 import { DateRange, MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -244,9 +244,10 @@ export class UiInputOtp implements ControlValueAccessor {
   selector: 'ui-calendar',
   standalone: true,
   imports: [MatDatepickerModule, MatNativeDateModule],
-  providers: dateProviders,
+  providers: [...dateProviders, { provide: DateAdapter, useClass: NativeDateAdapter }],
   host: { class: 'ui-calendar block w-full max-w-xs rounded-surface border border-border bg-popover p-2' },
-  template: `<mat-calendar [selected]="range ? selection : value" [minDate]="min" [maxDate]="max" (selectedChange)="select($event)"></mat-calendar>`,
+  template: `<mat-calendar [selected]="range ? selection : value" [startAt]="range ? selection?.start : value"
+    [minDate]="min" [maxDate]="max" (selectedChange)="select($event)"></mat-calendar>`,
 })
 export class UiCalendar {
   @Input() value: Date | null = null;

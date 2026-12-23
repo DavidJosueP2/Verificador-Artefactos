@@ -2,6 +2,7 @@ package ec.edu.uta.verificador.github.aplicacion;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
@@ -86,10 +87,13 @@ class ProcesarCompilacionGithub {
                 || !"completed".equals(run.path("status").asText())) {
             throw new IOException("El intento consultado no coincide con el evento autorizado.");
         }
-        String commit = commitParaCheck(p, repo, token, run);
-        String rama = run.path("head_branch").asText("");
-        repositorio.registrarOrigen(t.id, rama.isEmpty() || rama.length() > 255 || rama.chars().anyMatch(Character::isISOControl)
-            ? null : rama, run.path("head_sha").asText());
+        String sha = run.path("head_sha").asText();
+        if (!sha.matches("[0-9a-f]{40}")) throw new IOException("El commit de la compilación no es válido.");
+        JsonNode pr = solicitudPull(p, repo, token, run, sha);
+        String commit = pr.path("head").path("sha").asText(sha);
+        int numero = pr.path("number").asInt();
+        repositorio.registrarOrigen(t.id, ramaRegistrable(run.path("head_branch").asText()), sha,
+            numero > 0 ? numero : null, numero > 0 ? ramaRegistrable(pr.path("base").path("ref").asText()) : null);
         if (t.check == null) {
             long check = github.iniciarCheck(repo, token, commit, t.proyecto, t.id);
             repositorio.registrarCheck(t.id, commit, check);
@@ -126,20 +130,22 @@ class ProcesarCompilacionGithub {
         }
     }
 
-    private String commitParaCheck(ProyectoGithub p, String repo, String token, JsonNode run) throws IOException {
-        String sha = run.path("head_sha").asText();
-        if (!sha.matches("[0-9a-f]{40}")) throw new IOException("El commit de la compilación no es válido.");
-        if (!"pull_request".equals(run.path("event").asText())) return sha;
+    private JsonNode solicitudPull(ProyectoGithub p, String repo, String token, JsonNode run, String sha) throws IOException {
+        if (!"pull_request".equals(run.path("event").asText())) return MissingNode.getInstance();
         // En el evento y en la API se conserva el commit del intento. El PR pudo avanzar entretanto.
         for (JsonNode pr : run.path("pull_requests")) {
             if (pr.path("base").path("repo").path("id").asLong() == p.repositorio
-                    && coincide(run, pr, sha)) return pr.path("head").path("sha").asText();
+                    && coincide(run, pr, sha)) return pr;
         }
         for (JsonNode pr : github.pulls(repo, token, sha)) {
             if (pr.path("base").path("repo").path("id").asLong() == p.repositorio
-                    && coincide(run, pr, sha)) return pr.path("head").path("sha").asText();
+                    && coincide(run, pr, sha)) return pr;
         }
-        return sha;
+        return MissingNode.getInstance();
+    }
+
+    private static String ramaRegistrable(String rama) {
+        return rama.isEmpty() || rama.length() > 255 || rama.chars().anyMatch(Character::isISOControl) ? null : rama;
     }
 
     private static boolean coincide(JsonNode run, JsonNode pr, String sha) {

@@ -16,7 +16,7 @@ export const proyectosRutas: Routes = [
     children: [
       { path: '', pathMatch: 'full', loadComponent: actividad, data: { vista: 'resumen' } },
       { path: 'configuracion', loadComponent: formulario },
-      { path: 'historial', loadComponent: actividad, data: { vista: 'historial' } },
+      { path: 'historial', loadComponent: () => import('./proyecto-historial.component').then(x => x.ProyectoHistorialComponent) },
       { path: 'pull-requests', pathMatch: 'full', loadComponent: actividad, data: { vista: 'prs' } },
       { path: 'pull-requests/:numero', loadComponent: actividad, data: { vista: 'pr' } },
       { path: 'revisiones/:revisionId/controles/:controlId', loadComponent: revision, data: { vista: 'control' } },

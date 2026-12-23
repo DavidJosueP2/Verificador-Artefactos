@@ -80,6 +80,13 @@ export type Actividad = {
   commitDeCheck?: boolean;
 };
 
+export interface PaginaHistorial {
+  pagina: number;
+  tamano: number;
+  total: number;
+  registros: (Actividad & { ramaDestino: string | null })[];
+}
+
 export interface ProyectoCargado {
   proyecto?: Proyecto;
   error?: string;
@@ -130,6 +137,12 @@ export class ProyectosApi {
     ]).pipe(map(([construcciones, ejecuciones]) => [...construcciones, ...ejecuciones]
       .map(actividad)
       .sort((a, b) => (b.fecha ? Date.parse(b.fecha) : 0) - (a.fecha ? Date.parse(a.fecha) : 0))));
+  }
+
+  paginaHistorial(id: string, pagina: number, commit: string, rama: string, desde?: string, antesDe?: string) {
+    return this.http.get<PaginaHistorial>(this.ruta(id) + '/historial', {
+      params: { pagina, commit, rama, ...(desde ? { desde } : {}), ...(antesDe ? { antesDe } : {}) },
+    });
   }
 
   revision(id: string, revision: string) {

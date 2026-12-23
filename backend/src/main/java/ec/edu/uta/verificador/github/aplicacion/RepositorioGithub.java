@@ -3,6 +3,7 @@ package ec.edu.uta.verificador.github.aplicacion;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,11 +17,13 @@ public interface RepositorioGithub {
     void desactivarRepositorio(long instalacion, long repositorio);
     void encolar(long instalacion, long repositorio, long workflow, long run, int intento);
     List<EjecucionGithub> ejecuciones(UUID proyecto);
+    PaginaHistorial historial(UUID proyecto, int pagina, int tamano, String commit, String rama,
+                              Instant desde, Instant antesDe);
     Optional<EjecucionGithub> ejecucion(UUID proyecto, UUID revision);
     Optional<Long> usuarioDeEntrega(UUID entrega);
     Optional<EjecucionGithub> reclamar();
     void registrarCheck(UUID id, String commit, long check);
-    void registrarOrigen(UUID id, String rama, String revision);
+    void registrarOrigen(UUID id, String rama, String revision, Integer pr, String ramaDestino);
     void esperarRevision(UUID id, UUID entrega);
     void esperar(UUID id);
     void prepararPublicacion(UUID id, String conclusion, String resumen);

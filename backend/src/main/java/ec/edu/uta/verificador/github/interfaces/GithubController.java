@@ -8,6 +8,7 @@ import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
 import ec.edu.uta.verificador.github.aplicacion.IconosProyectos;
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.IntegracionGithub;
+import ec.edu.uta.verificador.github.aplicacion.PaginaHistorial;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.Construccion;
@@ -32,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -191,6 +193,23 @@ class GithubController {
         return sinCache(constructor.buscar(id, revision, usuario).<Object>map(c -> c)
             .orElseGet(() -> repositorio.ejecucion(id, revision)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))));
+    }
+
+    @GetMapping("/proyectos/{id}/historial")
+    ResponseEntity<PaginaHistorial> historial(@PathVariable UUID id, HttpServletRequest req,
+            @RequestParam(defaultValue = "1") int pagina, @RequestParam(defaultValue = "10") int tamano,
+            @RequestParam(defaultValue = "") String commit, @RequestParam(defaultValue = "") String rama,
+            @RequestParam(required = false) Instant desde, @RequestParam(required = false) Instant antesDe) {
+        proyectoPropio(id, exigirIdentidadGithub(req));
+        commit = commit.trim();
+        rama = rama.trim();
+        if (pagina < 1 || tamano < 1 || tamano > 100) throw new IllegalArgumentException("La página o el tamaño no son válidos.");
+        if (!commit.matches("[0-9a-fA-F]{0,40}")) throw new IllegalArgumentException("Introduce un SHA de commit o su prefijo hexadecimal.");
+        if (rama.length() > 255) throw new IllegalArgumentException("La búsqueda de rama admite hasta 255 caracteres.");
+        if (desde != null && antesDe != null && !desde.isBefore(antesDe)) {
+            throw new IllegalArgumentException("Selecciona un rango de fechas válido.");
+        }
+        return sinCache(repositorio.historial(id, pagina, tamano, commit, rama, desde, antesDe));
     }
 
     @GetMapping("/proyectos/{id}/revisiones/{revision}/bitacora")

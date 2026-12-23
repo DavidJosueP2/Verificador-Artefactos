@@ -84,7 +84,7 @@ public class ConstruirEnServidor {
         if (rama.isEmpty() || rama.length() > 238) throw new IOException("No se pudo determinar la rama predeterminada.");
         String revision = github.revisionRama(nombre, token, rama);
         if (!Construccion.revisionValida(revision)) throw new IOException("No se obtuvo una revisión concreta.");
-        cola.encolar(proyecto, "manual-" + UUID.randomUUID(), revision, "refs/heads/" + rama, null);
+        cola.encolar(proyecto, "manual-" + UUID.randomUUID(), revision, "refs/heads/" + rama, null, null);
     }
 
     public void pullRequest(JsonNode payload) {
@@ -93,13 +93,17 @@ public class ConstruirEnServidor {
         long instalacion = payload.path("installation").path("id").asLong();
         long repo = payload.path("repository").path("id").asLong();
         int numero = payload.path("number").asInt();
-        JsonNode head = payload.path("pull_request").path("head");
+        JsonNode pr = payload.path("pull_request");
+        JsonNode head = pr.path("head");
         String sha = head.path("sha").asText();
         String rama = head.path("ref").asText();
         if (instalacion <= 0 || repo <= 0 || numero <= 0 || head.path("repo").path("id").asLong() != repo
                 || !Construccion.revisionValida(sha) || rama.isEmpty() || rama.length() > 238) return;
+        String destino = pr.path("base").path("ref").asText();
+        String ramaDestino = destino.isEmpty() || destino.length() > 255 || destino.chars().anyMatch(Character::isISOControl)
+            ? null : destino;
         cola.proyectoServidor(instalacion, repo).ifPresent(p ->
-            cola.encolar(p, "pr-" + numero + "-" + sha, sha, "refs/heads/" + rama, numero));
+            cola.encolar(p, "pr-" + numero + "-" + sha, sha, "refs/heads/" + rama, numero, ramaDestino));
     }
 
     public Optional<Construccion> reclamar() {

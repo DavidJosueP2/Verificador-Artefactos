@@ -46,6 +46,9 @@ $theme: mat.define-light-theme((color: (primary: $primary, accent: $accent)));
 
 .ui-calendar, .ui-calendar-panel {
   --mat-datepicker-calendar-container-background-color: var(--popover);
+  --mat-datepicker-calendar-body-label-text-color: var(--muted-foreground);
+  --mat-datepicker-calendar-period-button-icon-color: var(--muted-foreground);
+  --mat-datepicker-calendar-header-divider-color: var(--border);
   --mat-datepicker-calendar-container-text-color: var(--popover-foreground);
   --mat-datepicker-calendar-date-text-color: var(--popover-foreground);
   --mat-datepicker-calendar-date-selected-state-background-color: var(--primary);
