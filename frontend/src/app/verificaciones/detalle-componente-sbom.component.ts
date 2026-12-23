@@ -1,29 +1,31 @@
-import { DIALOG_DATA } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, ElementRef, Inject, ViewChild } from '@angular/core';
-import { ArrowLeft, ChevronRight, LucideAngularModule } from 'lucide-angular';
+import { ArrowLeft, ChevronRight, LucideAngularModule, Workflow } from 'lucide-angular';
 import { UiDialogPanel } from '../ui/overlays';
-import { UiBadge } from '../ui/primitives';
+import { UiBadge, UiButton } from '../ui/primitives';
 import { ComponenteSbom, DetalleDependenciaSbom, detallarDependencia, InventarioSbom } from './sbom-cyclonedx';
 
-interface DatosDetalleSbom {
+export interface DatosDetalleSbom {
   inventario: InventarioSbom;
   componente: ComponenteSbom;
 }
 
 @Component({
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, UiDialogPanel, UiBadge],
+  imports: [CommonModule, LucideAngularModule, UiDialogPanel, UiBadge, UiButton],
   templateUrl: './detalle-componente-sbom.component.html',
 })
 export class DetalleComponenteSbomComponent {
   @ViewChild('titulo', { static: true }) private titulo!: ElementRef<HTMLHeadingElement>;
   protected readonly flecha = ChevronRight;
   protected readonly flechaVolver = ArrowLeft;
+  protected readonly iconoGrafo = Workflow;
   protected detalle: DetalleDependenciaSbom;
   private readonly historial: DetalleDependenciaSbom[] = [];
 
-  constructor(@Inject(DIALOG_DATA) private readonly datos: DatosDetalleSbom, private readonly cambio: ChangeDetectorRef) {
+  constructor(@Inject(DIALOG_DATA) private readonly datos: DatosDetalleSbom, private readonly cambio: ChangeDetectorRef,
+              private readonly dialogo: DialogRef<ComponenteSbom>) {
     this.detalle = detallarDependencia(datos.inventario, datos.componente);
   }
 
@@ -39,6 +41,10 @@ export class DetalleComponenteSbomComponent {
   protected volver(): void {
     const detalle = this.historial.pop();
     if (detalle) this.mostrar(detalle);
+  }
+
+  protected centrarEnGrafo(): void {
+    this.dialogo.close(this.detalle.componente);
   }
 
   private mostrar(detalle: DetalleDependenciaSbom): void {

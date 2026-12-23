@@ -50,16 +50,39 @@
       <button uiButton variant="secondary" size="sm" type="button" (click)="actualizar.next()">Reintentar</button>
     </div>
     <ng-container *ngIf="vista.inventario as bom">
-      <ui-data-table *ngIf="bom.componentes.length; else sinComponentes" label="Componentes del SBOM"
-        [rows]="bom.componentes" [columns]="columnas" [filterable]="true" actionColumn="nombre"
-        [columnFilters]="filtros" emptyText="Ningún componente coincide con los filtros." (rowActivate)="abrirComponente(bom, $event)">
-        <div *ngIf="vista.opciones as opciones" uiTableFilter class="mb-3 flex min-w-0 flex-wrap items-center gap-2"
-          role="group" aria-label="Filtros de componentes">
-          <ui-select *ngFor="let filtro of camposFiltro" variant="chip" class="max-w-full" [label]="filtro.etiqueta" [chipIcon]="filtro.icono"
-            [options]="opciones[filtro.campo]" [clearable]="true" [multiple]="true"
-            [ngModel]="seleccion[filtro.campo] ?? null" (ngModelChange)="filtrar(filtro.campo, $event)"></ui-select>
+      <ng-container *ngIf="bom.componentes.length; else sinComponentes">
+        <div class="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div class="flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2">
+            <label class="ui-field w-full max-w-xs">
+              <span class="ui-label">Filtrar componentes del sbom</span>
+              <input type="search" class="ui-input" [(ngModel)]="busqueda">
+            </label>
+            <div *ngIf="vista.opciones as opciones" class="flex min-w-0 flex-wrap items-center gap-2 pb-1"
+              role="group" aria-label="Filtros de componentes">
+              <ui-select *ngFor="let filtro of camposFiltro" variant="chip" class="max-w-full" [label]="filtro.etiqueta" [chipIcon]="filtro.icono"
+                [options]="opciones[filtro.campo]" [clearable]="true" [multiple]="true"
+                [ngModel]="seleccion[filtro.campo] ?? null" (ngModelChange)="filtrar(filtro.campo, $event)"></ui-select>
+            </div>
+          </div>
+          <div class="inline-flex items-center gap-1 rounded-control bg-card p-1" role="group" aria-label="Vista de componentes">
+            <button uiButton type="button" size="sm" [variant]="modo === 'tabla' ? 'secondary' : 'ghost'"
+              [attr.aria-pressed]="modo === 'tabla'" (click)="modo = 'tabla'">
+              <lucide-icon [img]="iconoTabla" [size]="15" aria-hidden="true"></lucide-icon> Tabla
+            </button>
+            <button #controlGrafo uiButton type="button" size="sm" [variant]="modo === 'grafo' ? 'secondary' : 'ghost'"
+              [attr.aria-pressed]="modo === 'grafo'" (click)="modo = 'grafo'">
+              <lucide-icon [img]="iconoGrafo" [size]="15" aria-hidden="true"></lucide-icon> Grafo
+            </button>
+          </div>
         </div>
-      </ui-data-table>
+        <ui-data-table *ngIf="modo === 'tabla'; else vistaGrafo" label="Componentes del SBOM"
+          [rows]="bom.componentes" [columns]="columnas" [search]="busqueda" actionColumn="nombre"
+          [columnFilters]="filtros" emptyText="Ningún componente coincide con los filtros." (rowActivate)="abrirFila(bom, $event)"></ui-data-table>
+        <ng-template #vistaGrafo>
+          <app-sbom-grafo [inventario]="bom" [columnas]="columnas" [busqueda]="busqueda" [filtros]="filtros"
+            [enfoque]="enfoque" (abrir)="abrirComponente(bom, $event)"></app-sbom-grafo>
+        </ng-template>
+      </ng-container>
       <ng-template #sinComponentes>
         <p class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">
           El analizador registró cero componentes en esta fuente. El resultado refleja qué pudo identificar en los archivos analizados.

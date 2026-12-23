@@ -58,6 +58,25 @@ export interface UiColumnFilter {
   value: Cell | readonly Cell[];
 }
 
+export function filterTableRows<T extends UiTableRow>(
+  rows: readonly T[], columns: readonly UiColumn[], filters: readonly UiColumnFilter[], search: string,
+): readonly T[] {
+  const normalize = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const term = normalize(search.trim());
+  if (!term && !filters.length) return rows;
+  return rows.filter(row => {
+    const matches = filters.every(filter => {
+      const value = row[filter.key];
+      const options = Array.isArray(filter.value) ? filter.value : [filter.value];
+      return options.some((option: Cell) => {
+        if (!Array.isArray(value)) return value === option;
+        return option === null ? value.length === 0 : value.includes(option);
+      });
+    });
+    return matches && (!term || columns.some(column => normalize(String(row[column.key] ?? '')).includes(term)));
+  });
+}
+
 @Component({
   selector: 'ui-data-table',
   standalone: true,
@@ -112,6 +131,7 @@ export class UiDataTable implements OnChanges {
   @Input() pageSize = 10;
   @Input() emptyText = 'No hay registros.';
   @Input() filterable = false;
+  @Input() search?: string;
   @Input() columnFilters: readonly UiColumnFilter[] = [];
   @Input() selectable = false;
   @Input() actionColumn?: string;
@@ -143,7 +163,7 @@ export class UiDataTable implements OnChanges {
       if (before !== this.selection.size) this.selectionChange.emit([...this.selection]);
     }
     this.refreshFilter();
-    this.showPage(changes['columnFilters'] ? 1 : Math.min(this.page, this.totalPages));
+    this.showPage(changes['columnFilters'] || changes['search'] ? 1 : Math.min(this.page, this.totalPages));
   }
 
   protected trackColumn(_: number, column: UiColumn): string { return column.key; }
@@ -196,21 +216,6 @@ export class UiDataTable implements OnChanges {
   }
 
   private refreshFilter(): void {
-    const term = this.filterable ? this.normalize(this.filter.trim()) : '';
-    this.filteredRows = term || this.columnFilters.length ? this.rows.filter(row => {
-      const coincide = this.columnFilters.every(filtro => {
-        const valor = row[filtro.key];
-        const opciones = Array.isArray(filtro.value) ? filtro.value : [filtro.value];
-        return opciones.some((opcion: Cell) => {
-          if (!Array.isArray(valor)) return valor === opcion;
-          return opcion === null ? valor.length === 0 : valor.includes(opcion);
-        });
-      });
-      return coincide && (!term || this.columns.some(column => this.normalize(String(row[column.key] ?? '')).includes(term)));
-    }) : this.rows;
-  }
-
-  private normalize(value: string): string {
-    return value.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    this.filteredRows = filterTableRows(this.rows, this.columns, this.columnFilters, this.search ?? (this.filterable ? this.filter : ''));
   }
 }

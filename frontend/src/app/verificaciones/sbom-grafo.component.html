@@ -1,0 +1,77 @@
+<ng-container *ngIf="grafo as dibujo; else sinCoincidencias">
+  <div class="mb-3 flex flex-wrap items-end gap-3">
+    <ui-select class="w-full max-w-sm" label="Centrar en componente" [options]="opciones" [searchable]="true"
+      [ngModel]="indiceCentro" (ngModelChange)="seleccionarCentro($event)"></ui-select>
+    <ui-select class="w-32" label="Distancia" [options]="niveles"
+      [ngModel]="saltos" (ngModelChange)="cambiarSaltos($event)"></ui-select>
+    <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Controles del grafo">
+      <button uiButton variant="ghost" size="icon" type="button" aria-label="Alejar" title="Alejar"
+        [disabled]="zoom <= zoomMinimo(lienzo)" (click)="cambiarZoom(lienzo, .8)">
+        <lucide-icon [img]="iconoAlejar" [size]="16" aria-hidden="true"></lucide-icon>
+      </button>
+      <span class="min-w-12 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">{{ zoom | percent:'1.0-0' }}</span>
+      <button uiButton variant="ghost" size="icon" type="button" aria-label="Acercar" title="Acercar"
+        [disabled]="zoom >= 2.5" (click)="cambiarZoom(lienzo, 1.25)">
+        <lucide-icon [img]="iconoAcercar" [size]="16" aria-hidden="true"></lucide-icon>
+      </button>
+      <button uiButton variant="ghost" size="icon" type="button" aria-label="Centrar vista" title="Centrar vista" (click)="centrar()">
+        <lucide-icon [img]="iconoCentrar" [size]="16" aria-hidden="true"></lucide-icon>
+      </button>
+      <button uiButton variant="ghost" size="icon" type="button" aria-label="Ajustar a la pantalla" title="Ajustar a la pantalla" (click)="ajustar(lienzo)">
+        <lucide-icon [img]="iconoAjustar" [size]="16" aria-hidden="true"></lucide-icon>
+      </button>
+    </div>
+  </div>
+
+  <div #lienzo class="grafo-lienzo" role="region" aria-label="Grafo de dependencias" tabindex="0"
+    [attr.aria-describedby]="id + '-ayuda'" [class.grafo-arrastrando]="arrastre"
+    (pointerdown)="comenzarArrastre($event, lienzo)" (pointermove)="mover($event)"
+    (pointerup)="terminarArrastre($event)" (lostpointercapture)="terminarArrastre($event)"
+    (keydown)="teclado($event, lienzo)" (wheel)="rueda($event, lienzo)">
+    <div class="grafo-plano" [style.width.px]="dibujo.ancho" [style.height.px]="dibujo.alto"
+      [style.transform]="'translate(' + x + 'px, ' + y + 'px) scale(' + zoom + ')'">
+      <svg class="grafo-aristas" [attr.width]="dibujo.ancho" [attr.height]="dibujo.alto" aria-hidden="true">
+        <defs>
+          <marker [attr.id]="id + '-flecha'" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" refX="8" refY="4" orient="auto">
+            <path d="M 0 0 L 8 4 L 0 8 Z" fill="currentColor"></path>
+          </marker>
+        </defs>
+        <path *ngFor="let arista of dibujo.aristas" class="grafo-arista" [attr.d]="arista.trazado"
+          [class.grafo-arista-contexto]="fueraDelFiltro(arista.origen) || fueraDelFiltro(arista.destino)"
+          [attr.marker-end]="'url(#' + id + '-flecha)'"></path>
+      </svg>
+      <div *ngFor="let nodo of dibujo.nodos" class="grafo-posicion" [style.left.px]="nodo.x" [style.top.px]="nodo.y"
+        [style.width.px]="anchoNodo" [style.height.px]="altoNodo">
+        <button *ngIf="nodo.componente as paquete; else referencia" class="grafo-nodo" type="button" aria-haspopup="dialog"
+          [class.grafo-centro]="nodo === dibujo.centro" [class.grafo-contexto]="fueraDelFiltro(nodo)"
+          [attr.aria-label]="'Abrir ficha de ' + paquete.nombre + (paquete.version ? ' ' + paquete.version : '')"
+          [title]="paquete.nombre" (click)="abrir.emit(paquete)" (focus)="revelarNodo($event, nodo, lienzo)">
+          <span class="truncate font-semibold">{{ paquete.nombre }}</span>
+          <span class="truncate text-xs text-muted-foreground">{{ paquete.version || paquete.ecosistema || paquete.relacion }}</span>
+        </button>
+        <ng-template #referencia>
+          <div class="grafo-nodo grafo-referencia" [title]="nodo.nombre">
+            <span class="truncate font-semibold">{{ nodo.nombre }}</span>
+            <span class="text-xs text-muted-foreground">Referencia sin ficha</span>
+          </div>
+        </ng-template>
+      </div>
+    </div>
+  </div>
+
+  <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+    <span>Arrastra el fondo para moverte.</span>
+    <span *ngIf="dibujo.aristas.length; else sinRelaciones" class="inline-flex items-center gap-1.5">
+      <lucide-icon [img]="flecha" [size]="14" aria-hidden="true"></lucide-icon> Apunta a la dependencia
+    </span>
+    <ng-template #sinRelaciones><span>Este componente no tiene relaciones registradas.</span></ng-template>
+    <span *ngIf="hayFiltros">En gris, componentes fuera del filtro.</span>
+  </p>
+  <p [id]="id + '-ayuda'" class="sr-only">
+    Arrastra el fondo o usa las flechas del teclado para mover el grafo. Usa más y menos para cambiar el zoom.
+    Pulsa Tab para navegar hasta un componente y Enter para abrir su ficha.
+  </p>
+</ng-container>
+<ng-template #sinCoincidencias>
+  <p class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">Ningún componente coincide con los filtros.</p>
+</ng-template>

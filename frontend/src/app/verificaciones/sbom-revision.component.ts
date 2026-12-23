@@ -2,16 +2,17 @@ import { CommonModule } from '@angular/common';
 import { Dialog, DialogModule, DialogRef } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, Input, OnChanges } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Input, OnChanges, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Download, Layers3, LucideAngularModule, Network, ScrollText } from 'lucide-angular';
+import { Download, Layers3, LucideAngularModule, Network, ScrollText, Table2, Workflow } from 'lucide-angular';
 import { catchError, combineLatest, map, of, ReplaySubject, startWith, Subject, switchMap } from 'rxjs';
 import { UiColumn, UiColumnFilter, UiDataTable, UiTableRow } from '../ui/collections';
 import { UiButton } from '../ui/primitives';
 import { UiOption, UiSelect } from '../ui/select.component';
-import { DetalleComponenteSbomComponent } from './detalle-componente-sbom.component';
-import { archivosSbom, InventarioSbom, leerSbom, OrigenSbom, relacionesSbom } from './sbom-cyclonedx';
+import { DatosDetalleSbom, DetalleComponenteSbomComponent } from './detalle-componente-sbom.component';
+import { archivosSbom, ComponenteSbom, InventarioSbom, leerSbom, OrigenSbom, relacionesSbom } from './sbom-cyclonedx';
+import { SbomGrafoComponent } from './sbom-grafo.component';
 
 interface FuenteSbom {
   origen: OrigenSbom;
@@ -56,13 +57,19 @@ const fuentesSbom = [
 @Component({
   selector: 'app-sbom-revision',
   standalone: true,
-  imports: [CommonModule, DialogModule, FormsModule, RouterLink, LucideAngularModule, UiButton, UiDataTable, UiSelect],
+  imports: [CommonModule, DialogModule, FormsModule, RouterLink, LucideAngularModule, SbomGrafoComponent, UiButton, UiDataTable, UiSelect],
   templateUrl: './sbom-revision.component.html',
 })
 export class SbomRevisionComponent implements OnChanges {
   @Input({ required: true }) id!: string;
   @Input({ required: true }) evidencias!: Record<string, string>;
+  @ViewChild('controlGrafo') private controlGrafo?: ElementRef<HTMLButtonElement>;
   protected readonly descarga = Download;
+  protected readonly iconoTabla = Table2;
+  protected readonly iconoGrafo = Workflow;
+  protected modo: 'tabla' | 'grafo' = 'tabla';
+  protected busqueda = '';
+  protected enfoque?: { componente: ComponenteSbom };
   protected readonly columnas: readonly UiColumn[] = [
     { key: 'nombre', label: 'Componente', sortable: true },
     { key: 'version', label: 'Versión', sortable: true },
@@ -79,7 +86,7 @@ export class SbomRevisionComponent implements OnChanges {
   protected filtros: UiColumnFilter[] = [];
   private fuenteFiltrada?: string;
   private readonly fuentes = new ReplaySubject<FuenteSbom[]>(1);
-  private detalle?: DialogRef<unknown, DetalleComponenteSbomComponent>;
+  private detalle?: DialogRef<ComponenteSbom, DetalleComponenteSbomComponent>;
   protected readonly actualizar = new Subject<void>();
   protected readonly vista$ = combineLatest([
     this.fuentes, this.ruta.queryParamMap, this.actualizar.pipe(startWith(undefined)),
@@ -88,6 +95,8 @@ export class SbomRevisionComponent implements OnChanges {
     if (fuente?.enlace !== this.fuenteFiltrada) {
       this.seleccion = {};
       this.filtros = [];
+      this.busqueda = '';
+      this.enfoque = undefined;
       this.fuenteFiltrada = fuente?.enlace;
     }
     if (!fuente) return of<VistaSbom>({ fuentes });
@@ -115,10 +124,14 @@ export class SbomRevisionComponent implements OnChanges {
     this.fuentes.next(fuentes);
   }
 
-  protected abrirComponente(bom: InventarioSbom, fila: UiTableRow): void {
+  protected abrirFila(bom: InventarioSbom, fila: UiTableRow): void {
     const componente = bom.componentes.find(item => item === fila);
-    if (!componente || this.detalle) return;
-    const detalle = this.dialog.open(DetalleComponenteSbomComponent, {
+    if (componente) this.abrirComponente(bom, componente);
+  }
+
+  protected abrirComponente(bom: InventarioSbom, componente: ComponenteSbom): void {
+    if (this.detalle) return;
+    const detalle = this.dialog.open<ComponenteSbom, DatosDetalleSbom, DetalleComponenteSbomComponent>(DetalleComponenteSbomComponent, {
       data: { inventario: bom, componente },
       ariaLabelledBy: 'sbom-titulo-componente',
       backdropClass: 'ui-dialog-backdrop',
@@ -131,7 +144,13 @@ export class SbomRevisionComponent implements OnChanges {
       restoreFocus: true,
     });
     this.detalle = detalle;
-    detalle.closed.subscribe(() => this.detalle = undefined);
+    detalle.closed.subscribe(elegido => {
+      this.detalle = undefined;
+      if (!elegido) return;
+      this.enfoque = { componente: elegido };
+      if (this.modo !== 'grafo') this.controlGrafo?.nativeElement.focus({ preventScroll: true });
+      this.modo = 'grafo';
+    });
   }
 
   protected filtrar(campo: CampoFiltroSbom, valores: readonly string[] | null): void {
