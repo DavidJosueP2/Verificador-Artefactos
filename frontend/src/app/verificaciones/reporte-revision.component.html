@@ -18,19 +18,33 @@
   </ng-container>
 
   <ng-container *ngIf="r.informe as informe">
+    <section *ngIf="r.estado === 'COMPLETADA' && informe.sha256" class="mb-4 min-w-0 rounded-xl bg-card p-5"
+      aria-labelledby="titulo-artefacto">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="titulo-artefacto" class="text-base font-semibold">Artefacto evaluado</h3>
+          <p class="mt-1 break-all text-sm text-muted-foreground">{{ r.archivo }} · {{ r.bytes | number }} bytes</p>
+        </div>
+        <a uiButton variant="secondary" [href]="api + '/' + r.id + '/artefacto'">
+          <lucide-icon [img]="iconoDescarga" [size]="16" aria-hidden="true"></lucide-icon>
+          Descargar artefacto
+        </a>
+      </div>
+      <dl class="mt-3">
+        <dt class="text-xs text-muted-foreground">SHA-256</dt>
+        <dd class="mt-1 break-all font-mono text-xs">{{ informe.sha256 }}</dd>
+      </dl>
+    </section>
+
     <div *ngIf="vista === 'resultado'; else evidencias" class="grid gap-4">
       <section class="min-w-0 rounded-xl bg-card p-5" aria-label="Decisión">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 class="text-base font-semibold">{{ estados[informe.decision] }}</h3>
-            <p class="mt-1 break-all text-sm text-muted-foreground">{{ r.archivo }} · {{ informe.perfil }}</p>
+            <p class="mt-1 break-all text-sm text-muted-foreground">{{ informe.perfil }}</p>
           </div>
           <span uiBadge [variant]="informe.decision === 'SATISFACE_PERFIL' ? 'success' : 'secondary'">{{ estados[r.estado] }}</span>
         </div>
-        <dl class="mt-3">
-          <dt class="text-xs text-muted-foreground">SHA-256</dt>
-          <dd class="mt-1 break-all font-mono text-xs">{{ informe.sha256 }}</dd>
-        </dl>
       </section>
 
       <section class="overflow-hidden rounded-xl bg-card" aria-label="Controles evaluados">

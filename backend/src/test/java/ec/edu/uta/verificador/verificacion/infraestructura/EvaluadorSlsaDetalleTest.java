@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
 import ec.edu.uta.verificador.verificacion.dominio.EvaluacionControl;
 import ec.edu.uta.verificador.verificacion.dominio.Informe;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
@@ -16,6 +17,12 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
+import java.util.Base64;
+import java.util.Collections;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -85,6 +92,52 @@ class EvaluadorSlsaDetalleTest {
         assertEquals(Estado.NO_EJECUTADA, detalle(informe, "CV-B07.1").verificaciones.get(1).estado);
         assertEquals(Resultado.Estado.INDETERMINADO, detalle(informe, "CV-B14.2").estado);
         assertEquals(Estado.NO_EJECUTADA, detalle(informe, "CV-B17.1").verificaciones.get(4).estado);
+        verify(procesos, times(1)).ejecutar(anyList(), any(), any(), anyInt());
+    }
+
+    @Test
+    void unSbomAlteradoSeRefutaYUnaClaveSinAutorizarBloqueaOpa() throws Exception {
+        Ejecucion ejecucion = nueva(new PerfilVerificacion(json, "", "", "", "", ""));
+        generarDeclaracion(ejecucion, "https://slsa.dev/provenance/v1", "principal");
+        Path rutaSbom = ejecucion.carpeta.resolve("sbom.workspace.cdx.json");
+        ObjectNode bom = json.createObjectNode().put("bomFormat", "CycloneDX");
+        bom.putArray("components").addObject().put("name", "dependencia-original");
+        json.writeValue(rutaSbom.toFile(), bom);
+        Path rutaDeclaracion = ejecucion.carpeta.resolve("procedencia.json");
+        ObjectNode declaracion = (ObjectNode) json.readTree(rutaDeclaracion.toFile());
+        ((ObjectNode) declaracion.path("predicate").path("runDetails")).putArray("byproducts").addObject()
+            .put("name", "sbom.workspace.cdx.json").putObject("digest").put("sha256", DiscoEvidencias.sha256(rutaSbom));
+        byte[] bytes = json.writeValueAsBytes(declaracion);
+        Files.write(rutaDeclaracion, bytes);
+        ((ObjectNode) bom.path("components").get(0)).put("name", "dependencia-modificada");
+        json.writeValue(rutaSbom.toFile(), bom);
+
+        KeyPairGenerator generador = KeyPairGenerator.getInstance("EC");
+        generador.initialize(new ECGenParameterSpec("secp256r1"));
+        KeyPair clave = generador.generateKeyPair();
+        Signature firmante = Signature.getInstance("SHA256withECDSA");
+        firmante.initSign(clave.getPrivate());
+        firmante.update(bytes);
+        Files.write(ejecucion.carpeta.resolve("firma.constructor.sig"), Base64.getEncoder().encode(firmante.sign()));
+        String pem = "-----BEGIN PUBLIC KEY-----\n" + Base64.getEncoder().encodeToString(clave.getPublic().getEncoded())
+            + "\n-----END PUBLIC KEY-----\n";
+        Files.write(ejecucion.carpeta.resolve("clave-constructor.pem"), pem.getBytes(StandardCharsets.US_ASCII));
+        String huellaDeOtraClave = ClaveDeConstruccion.huella(generador.generateKeyPair().getPublic());
+        json.writeValue(ejecucion.carpeta.resolve("configuracion-ci.json").toFile(),
+            new ContextoConfianza("", "", "https://example.test/constructor", "https://example.test/tipo",
+                Collections.singletonMap("canal", "principal"), huellaDeOtraClave));
+        when(procesos.ejecutar(anyList(), any(), any(), anyInt())).thenAnswer(inv -> {
+            Path salida = inv.getArgument(1);
+            json.writeValue(salida.toFile(), json.createObjectNode().put("bomFormat", "CycloneDX"));
+            return 0;
+        });
+
+        Informe informe = ejecucion.evaluar();
+        assertEquals(Informe.Decision.NO_SATISFACE_PERFIL, informe.decision);
+        assertEquals(Estado.REFUTADA, detalle(informe, "LOCAL-02").verificaciones.get(5).estado);
+        assertEquals(Estado.REFUTADA, detalle(informe, "CV-B14.2").verificaciones.get(1).estado);
+        assertEquals(Resultado.Estado.INDETERMINADO, detalle(informe, "CV-B15.3").estado);
+        assertFalse(informe.evidencias.containsKey("evaluacion-opa.json"));
         verify(procesos, times(1)).ejecutar(anyList(), any(), any(), anyInt());
     }
 

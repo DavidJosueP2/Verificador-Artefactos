@@ -13,16 +13,31 @@ public final class ContextoConfianza {
     public final String constructor;
     public final String tipo;
     public final Map<String, String> parametros;
+    public final String huellaClave;
+    public final boolean springAngular;
+
+    public ContextoConfianza(String identidad, String emisor, String constructor, String tipo, Map<String, String> parametros) {
+        this(identidad, emisor, constructor, tipo, parametros, null);
+    }
+
+    public ContextoConfianza(String identidad, String emisor, String constructor, String tipo,
+                             Map<String, String> parametros, String huellaClave) {
+        this(identidad, emisor, constructor, tipo, parametros, huellaClave, false);
+    }
 
     @JsonCreator
     public ContextoConfianza(@JsonProperty("identidad") String identidad, @JsonProperty("emisor") String emisor,
                              @JsonProperty("constructor") String constructor, @JsonProperty("tipo") String tipo,
-                             @JsonProperty("parametros") Map<String, String> parametros) {
+                             @JsonProperty("parametros") Map<String, String> parametros,
+                             @JsonProperty("huellaClave") String huellaClave,
+                             @JsonProperty("springAngular") boolean springAngular) {
         this.identidad = identidad;
         this.emisor = emisor;
         this.constructor = constructor;
         this.tipo = tipo;
         this.parametros = Collections.unmodifiableMap(new LinkedHashMap<>(parametros));
+        this.huellaClave = huellaClave;
+        this.springAngular = springAngular;
     }
 
     public static ContextoConfianza preliminar() {

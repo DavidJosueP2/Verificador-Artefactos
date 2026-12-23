@@ -10,7 +10,10 @@ import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
 import ec.edu.uta.verificador.verificacion.dominio.Estado;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
@@ -18,25 +21,40 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class ConstruirEnServidor {
+    private static final Logger LOG = LoggerFactory.getLogger(ConstruirEnServidor.class);
+    public static final String BUILDER_ID = "urn:eeasa:constructor-local";
+    public static final String BUILD_TYPE = "urn:eeasa:constructor-contenedor:v1";
     private final RepositorioConstrucciones cola;
     private final RepositorioGithub proyectos;
     private final GithubRemoto github;
     private final RevisarEntrega revisiones;
     private final ObjectMapper json;
+    private final FirmaDeConstruccion firmante;
 
+    @Autowired
     public ConstruirEnServidor(RepositorioConstrucciones cola, RepositorioGithub proyectos, GithubRemoto github,
-                               RevisarEntrega revisiones, ObjectMapper json) {
+                               RevisarEntrega revisiones, ObjectMapper json, FirmaDeConstruccion firmante) {
         this.cola = cola;
         this.proyectos = proyectos;
         this.github = github;
         this.revisiones = revisiones;
         this.json = json;
+        this.firmante = firmante;
+    }
+
+    public ConstruirEnServidor(RepositorioConstrucciones cola, RepositorioGithub proyectos, GithubRemoto github,
+                               RevisarEntrega revisiones, ObjectMapper json) {
+        this(cola, proyectos, github, revisiones, json, null);
     }
 
     public Optional<Long> propietario(UUID id) {
@@ -87,6 +105,12 @@ public class ConstruirEnServidor {
         return cola.reclamar();
     }
 
+    public boolean springAngular(Construccion construccion) {
+        return firmante != null && proyectos.proyecto(construccion.proyecto)
+            .map(proyecto -> firmante.confianza(construccion, proyecto).springAngular)
+            .orElse(false);
+    }
+
     public Path fuente(UUID id, UUID reclamo) throws IOException {
         Construccion c = cola.autorizar(id, reclamo).orElseThrow(FileNotFoundException::new);
         ProyectoGithub p = proyectos.proyecto(c.proyecto).orElseThrow(FileNotFoundException::new);
@@ -104,6 +128,10 @@ public class ConstruirEnServidor {
     }
 
     public void resultado(UUID id, UUID reclamo, InputStream zip, String huella, String bitacora) throws IOException {
+        resultado(id, reclamo, zip, huella, bitacora, null);
+    }
+
+    public void resultado(UUID id, UUID reclamo, InputStream zip, String huella, String bitacora, byte[] sbom) throws IOException {
         Construccion c = cola.autorizar(id, reclamo).orElseThrow(FileNotFoundException::new);
         if (zip != null && (huella == null || !huella.matches("[0-9a-f]{64}"))) {
             throw new IllegalArgumentException("Huella de entrega inválida.");
@@ -116,8 +144,23 @@ public class ConstruirEnServidor {
         }
         try {
             ProyectoGithub p = proyectos.proyecto(c.proyecto).orElseThrow(FileNotFoundException::new);
-            byte[] procedencia = json.writeValueAsBytes(procedencia(c, p, huella));
-            revisiones.recibirGithub(id, "entrega.zip", zip, new ByteArrayInputStream(procedencia), null, ContextoConfianza.preliminar());
+            byte[] procedencia = json.writeValueAsBytes(procedencia(c, p, huella, sbom));
+            ContextoConfianza confianza = firmante == null ? ContextoConfianza.preliminar() : firmante.confianza(c, p);
+            Map<String, InputStream> evidencias = new LinkedHashMap<>();
+            if (sbom != null) evidencias.put(FirmaDeConstruccion.SBOM_WORKSPACE, new ByteArrayInputStream(sbom));
+            if (confianza.huellaClave != null) {
+                try {
+                    firmante.firmar(procedencia).forEach((nombre, datos) -> evidencias.put(nombre, new ByteArrayInputStream(datos)));
+                } catch (IOException error) {
+                    LOG.warn("No se pudo firmar la procedencia interna de la construcción {}", id, error);
+                    log = limitar((log == null ? "" : log) + "\nCosign no produjo la firma interna de la procedencia.", 26000);
+                }
+            }
+            if (evidencias.isEmpty()) {
+                revisiones.recibirGithub(id, "entrega.zip", zip, new ByteArrayInputStream(procedencia), null, confianza);
+            } else {
+                revisiones.recibirGithub(id, "entrega.zip", zip, new ByteArrayInputStream(procedencia), null, confianza, evidencias);
+            }
             cola.guardarEntrega(id, id, log);
         } catch (IOException | RuntimeException e) {
             cola.fallar(id, "La entrega no se pudo registrar para verificación.", log);
@@ -125,21 +168,36 @@ public class ConstruirEnServidor {
         }
     }
 
-    private ObjectNode procedencia(Construccion c, ProyectoGithub p, String huella) {
+    private ObjectNode procedencia(Construccion c, ProyectoGithub p, String huella, byte[] sbom) {
         ObjectNode statement = json.createObjectNode().put("_type", "https://in-toto.io/Statement/v1")
             .put("predicateType", "https://slsa.dev/provenance/v1");
         statement.putArray("subject").addObject().put("name", "entrega.zip").putObject("digest").put("sha256", huella);
         ObjectNode predicado = statement.putObject("predicate");
         ObjectNode definicion = predicado.putObject("buildDefinition")
-            .put("buildType", "urn:eeasa:constructor-contenedor:v1");
+            .put("buildType", BUILD_TYPE);
         definicion.putObject("externalParameters").put("repository", p.nombreRepositorio)
             .put("revision", c.revision).put("ref", c.referencia).put("command", c.comando).put("outputs", c.salidas);
         definicion.putArray("resolvedDependencies").addObject().put("uri", "git+https://github.com/" + p.nombreRepositorio)
             .putObject("digest").put("gitCommit", c.revision);
         ObjectNode ejecucion = predicado.putObject("runDetails");
-        ejecucion.putObject("builder").put("id", "urn:eeasa:constructor-local");
+        ejecucion.putObject("builder").put("id", BUILDER_ID);
         ejecucion.putObject("metadata").put("invocationId", "urn:uuid:" + c.id);
+        if (sbom != null) {
+            ejecucion.putArray("byproducts").addObject().put("name", FirmaDeConstruccion.SBOM_WORKSPACE)
+                .putObject("digest").put("sha256", sha256(sbom));
+        }
         return statement;
+    }
+
+    private static String sha256(byte[] datos) {
+        try {
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : MessageDigest.getInstance("SHA-256").digest(datos)) {
+                hex.append(Character.forDigit((b & 0xff) >>> 4, 16)).append(Character.forDigit(b & 0xf, 16));
+            }
+            return hex.toString();
+        }
+        catch (NoSuchAlgorithmException error) { throw new IllegalStateException(error); }
     }
 
     @Scheduled(fixedDelay = 5000)

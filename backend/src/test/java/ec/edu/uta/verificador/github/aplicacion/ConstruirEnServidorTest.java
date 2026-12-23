@@ -1,6 +1,7 @@
 package ec.edu.uta.verificador.github.aplicacion;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import ec.edu.uta.verificador.github.dominio.Construccion;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
@@ -8,8 +9,11 @@ import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
 import ec.edu.uta.verificador.verificacion.aplicacion.EvaluadorEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.RepositorioRevisiones;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
+import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import ec.edu.uta.verificador.verificacion.dominio.Estado;
+import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -17,6 +21,8 @@ import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,10 +36,12 @@ class ConstruirEnServidorTest {
     private final RepositorioConstrucciones cola = mock(RepositorioConstrucciones.class);
     private final RepositorioGithub proyectos = mock(RepositorioGithub.class);
     private final ArchivosRevision archivos = mock(ArchivosRevision.class);
+    private final RepositorioRevisiones informes = mock(RepositorioRevisiones.class);
+    private final GithubRemoto github = mock(GithubRemoto.class);
     private final RevisarEntrega revisiones = new RevisarEntrega(
-        mock(RepositorioRevisiones.class), archivos, mock(EvaluadorEntrega.class));
+        informes, archivos, mock(EvaluadorEntrega.class));
     private final ConstruirEnServidor servicio = new ConstruirEnServidor(
-        cola, proyectos, mock(GithubRemoto.class), revisiones, json);
+        cola, proyectos, github, revisiones, json);
     private final ProyectoGithub proyecto = new ProyectoGithub(UUID.randomUUID(), 1, 2, 3, "eeasa/portal",
         "Portal", 0, "eeasa-entrega-{intento}", true, "npm run build", "dist/portal");
 
@@ -87,5 +95,35 @@ class ConstruirEnServidorTest {
 
         assertThrows(FileNotFoundException.class, () -> servicio.listar(proyecto.id, 17));
         verifyNoInteractions(cola);
+    }
+
+    @Test
+    void publicaEnElCheckLaDecisionYLosDiezControlesDelExpediente() throws Exception {
+        UUID id = UUID.randomUUID();
+        Construccion c = new Construccion(id, proyecto.id, SHA, "refs/heads/equipo/cambio", 8,
+            proyecto.comando, proyecto.salidas, Construccion.Estado.COMPLETADA, null, Instant.EPOCH,
+            id, null, null, 23L);
+        when(cola.notificar()).thenReturn(Collections.singletonList(c));
+        when(proyectos.proyecto(proyecto.id)).thenReturn(Optional.of(proyecto));
+        when(github.habilitado()).thenReturn(true);
+        when(github.tokenInstalacion(proyecto)).thenReturn("token-de-prueba");
+        when(github.repositorioInstalado(proyecto, "token-de-prueba"))
+            .thenReturn(json.createObjectNode().put("id", proyecto.repositorio).put("full_name", proyecto.nombreRepositorio));
+        ObjectNode informe = json.createObjectNode().put("decision", "SATISFACE_PERFIL");
+        ArrayNode controles = informe.putArray("controles");
+        for (Resultado.Control control : Resultado.Control.values()) {
+            controles.addObject().put("id", control.id).put("estado", "ACREDITADO");
+        }
+        when(informes.consultar(id)).thenReturn(Optional.of(new VistaRevision(
+            id, "entrega.zip", 1, Estado.COMPLETADA,
+            Instant.EPOCH, Instant.EPOCH, informe, null)));
+
+        servicio.actualizar();
+
+        ArgumentCaptor<String> resumen = ArgumentCaptor.forClass(String.class);
+        verify(github).completarCheck(eq(proyecto.nombreRepositorio), eq("token-de-prueba"),
+            eq(23L), eq("success"), resumen.capture(), eq(proyecto.id), eq(id));
+        assertEquals(10, Arrays.stream(resumen.getValue().split("\n")).filter(fila -> fila.endsWith("ACREDITADO |")).count());
+        verify(cola).confirmarCheck(id);
     }
 }

@@ -29,6 +29,8 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.GeneralSecurityException;
+import java.security.PublicKey;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -42,6 +44,7 @@ import java.util.stream.Stream;
 import static ec.edu.uta.verificador.verificacion.dominio.Resultado.Control.*;
 import static ec.edu.uta.verificador.verificacion.dominio.Resultado.Estado.*;
 import static ec.edu.uta.verificador.verificacion.infraestructura.DiscoEvidencias.*;
+import static ec.edu.uta.verificador.github.aplicacion.FirmaDeConstruccion.*;
 
 @Component
 class EvaluadorSlsa implements EvaluadorEntrega {
@@ -94,11 +97,15 @@ class EvaluadorSlsa implements EvaluadorEntrega {
                 carpeta.resolve(ARCHIVO_INVENTARIO), json);
             registro.evaluaciones.add(contenedor);
             resultados.add(new Resultado(ENVASE, contenedor.estado, contenedor.detalle));
-            resultados.add(catalogar(id, producto, expansion, carpeta, temporal, contenedor.estado == ACREDITADO,
-                registro.medir(INVENTARIO, 4)));
             Path entrada = carpeta.resolve(PROCEDENCIA);
             JsonNode declaracion = leerDeclaracion(entrada, resultados, registro.medir(TIPO, 3));
             JsonNode predicado = declaracion.path("predicate");
+            boolean conWorkspace = confianza.firmaInterna() || Files.isRegularFile(carpeta.resolve(SBOM_WORKSPACE));
+            int pasosInventario = confianza.springAngular ? 8 : conWorkspace ? 6 : 4;
+            String versionInventario = confianza.springAngular ? "1.2.0" : conWorkspace ? "1.1.0" : "1.0.0";
+            resultados.add(1, catalogar(id, producto, expansion, carpeta, temporal, contenedor.estado == ACREDITADO,
+                conWorkspace, confianza.springAngular, predicado.path("runDetails").path("byproducts"),
+                registro.medir(INVENTARIO, pasosInventario, versionInventario)));
             JsonNode definicion = predicado.path("buildDefinition");
             JsonNode builder = predicado.path("runDetails").path("builder");
             boolean tipoValido = BUILD_V1.equals(declaracion.path("predicateType").asText());
@@ -109,15 +116,18 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             resultados.add(cotejarSalida(declaracion.path("subject"), entrega.nombre, huella, estructuraValida,
                 registro.medir(HUELLA, 3)));
 
-            Resultado firma = autenticar(entrada, carpeta.resolve(ARCHIVO_FIRMA), temporal, confianza, registro.medir(FIRMA, 3));
+            Resultado firma = confianza.firmaInterna()
+                ? autenticarClaveInterna(entrada, carpeta, confianza, registro.medir(FIRMA, 3, "2.0.0"))
+                : autenticar(entrada, carpeta.resolve(ARCHIVO_FIRMA), temporal, confianza, registro.medir(FIRMA, 3));
             resultados.add(firma);
             evaluarPolitica(carpeta, temporal, definicion, builder.path("id").asText(),
                 firma.estado == ACREDITADO && estructuraValida, resultados, confianza, registro);
-            for (String evidencia : Arrays.asList(ARCHIVO_INVENTARIO, SBOM, PROCEDENCIA, ARCHIVO_FIRMA, PERFIL, REGLAS, POLITICA)) {
+            for (String evidencia : Arrays.asList(ARCHIVO_INVENTARIO, SBOM, SBOM_WORKSPACE, PROCEDENCIA,
+                    ARCHIVO_FIRMA, FIRMA_INTERNA, CLAVE_PUBLICA, PERFIL, REGLAS, POLITICA)) {
                 Path ruta = carpeta.resolve(evidencia);
                 if (Files.isRegularFile(ruta)) evidencias.put(evidencia, DiscoEvidencias.sha256(ruta));
             }
-            return new Informe(PerfilVerificacion.VERSION, huella, resultados, evidencias, registro.evaluaciones);
+            return new Informe(confianza.version(), huella, resultados, evidencias, registro.evaluaciones);
         } catch (EvaluacionInterrumpida error) {
             registro.evaluaciones.addAll(error.evaluaciones());
             throw new EvaluacionInterrumpida(error, registro.evaluaciones);
@@ -135,7 +145,7 @@ class EvaluadorSlsa implements EvaluadorEntrega {
     }
 
     private Resultado catalogar(UUID id, Path producto, Path expansion, Path carpeta, Path temporal,
-                               boolean admitido, Medicion medida) {
+                               boolean admitido, boolean conWorkspace, boolean springAngular, JsonNode subproductos, Medicion medida) {
         medida.paso(1, admitido ? Estado.ACREDITADA : Estado.NO_APLICA,
             admitido ? "LOCAL-01 acreditó el contenedor." : "LOCAL-01 no admitió el contenedor.", null, ARCHIVO_INVENTARIO);
         if (!admitido) return medida.terminar(NO_APLICA, "El contenedor no se admitió para catalogación.");
@@ -151,7 +161,8 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             }
             medida.paso(2, Estado.ACREDITADA, "Syft terminó con código 0.", null, null);
             fase = 3;
-            if (!"CycloneDX".equals(leerJson(salida).path("bomFormat").asText())) {
+            JsonNode bom = leerJson(salida);
+            if (!"CycloneDX".equals(bom.path("bomFormat").asText())) {
                 medida.paso(3, Estado.ERROR, "La salida no declara bomFormat = CycloneDX.", "FORMATO_SBOM", null);
                 return medida.terminar(ERROR, "Syft no produjo un SBOM CycloneDX legible.");
             }
@@ -159,6 +170,8 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             fase = 4;
             Files.move(salida, carpeta.resolve(SBOM), StandardCopyOption.REPLACE_EXISTING);
             medida.paso(4, Estado.ACREDITADA, "Se publicó el fichero sbom.cdx.json.", null, SBOM);
+            if (conWorkspace) return cotejarSbomWorkspace(carpeta.resolve(SBOM_WORKSPACE), subproductos,
+                bom.path("components"), springAngular, medida);
             return medida.terminar(ACREDITADO,
                 "Syft produjo un inventario CycloneDX para el material escaneado. La cobertura de dependencias no se presume exhaustiva.");
         } catch (IOException e) {
@@ -167,6 +180,68 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             medida.paso(fase, Estado.ERROR, errores[fase - 2], "SYFT_PASO_" + fase, null);
             return medida.terminar(ERROR, "No fue posible ejecutar Syft o conservar el SBOM.");
         }
+    }
+
+    private Resultado cotejarSbomWorkspace(Path ruta, JsonNode subproductos, JsonNode producto,
+                                            boolean springAngular, Medicion medida) {
+        if (!Files.isRegularFile(ruta)) {
+            medida.paso(5, Estado.INDETERMINADA, "No se recibió el SBOM del workspace.", "SIN_SBOM_WORKSPACE", null);
+            return medida.terminar(INDETERMINADO, "El perfil de construcción requiere el SBOM de los manifiestos del repositorio.");
+        }
+        try {
+            limitarProfundidad(ruta);
+            JsonNode workspace = leerJson(ruta);
+            JsonNode componentes = workspace.path("components");
+            boolean valido = "CycloneDX".equals(workspace.path("bomFormat").asText())
+                && componentes.isArray() && componentes.size() > 0;
+            medida.comprobar(5, valido, valido ? "Componentes en el workspace: " + componentes.size() + "."
+                : "Falta el formato CycloneDX o una lista de componentes.", "SBOM_WORKSPACE_INVALIDO", SBOM_WORKSPACE);
+            if (!valido) return medida.terminar(REFUTADO, "El SBOM del workspace no satisface el formato esperado.");
+            String huella = DiscoEvidencias.sha256(ruta);
+            int coincidencias = 0;
+            int referencias = 0;
+            for (JsonNode item : subproductos) {
+                if (!SBOM_WORKSPACE.equals(item.path("name").asText())) continue;
+                referencias++;
+                if (huella.equals(item.path("digest").path("sha256").asText())) coincidencias++;
+            }
+            boolean vinculado = coincidencias == 1 && referencias == 1;
+            medida.comprobar(6, vinculado, vinculado ? "La procedencia contiene el SHA-256 exacto del SBOM del workspace."
+                : "La declaración debe contener una única referencia con el SHA-256 exacto.",
+                "HUELLA_SBOM_WORKSPACE", PROCEDENCIA);
+            if (!vinculado) return medida.terminar(REFUTADO, "El SBOM del workspace no coincide con la declaración.");
+            if (springAngular) {
+                boolean spring = contienePurl(producto, "pkg:maven/org.springframework.boot/spring-boot@");
+                boolean angular = contienePurl(componentes, "pkg:npm/%40angular/core@");
+                medida.paso(7, spring ? Estado.ACREDITADA : Estado.INDETERMINADA,
+                    spring ? "Syft identificó Spring Boot en el producto construido."
+                        : "El SBOM de la entrega no identificó la dependencia de Spring Boot.",
+                    spring ? null : "SIN_SPRING_BOOT", SBOM);
+                medida.paso(8, angular ? Estado.ACREDITADA : Estado.INDETERMINADA,
+                    angular ? "Syft identificó @angular/core en los manifiestos del repositorio."
+                        : "El SBOM del workspace no identificó @angular/core.",
+                    angular ? null : "SIN_ANGULAR", SBOM_WORKSPACE);
+                if (!spring || !angular) {
+                    return medida.terminar(INDETERMINADO, "Se requiere evidencia de Spring Boot en la entrega y de Angular en el lockfile npm.");
+                }
+            }
+            return medida.terminar(ACREDITADO, "Syft catalogó " + producto.size() + " componentes en la entrega y "
+                + componentes.size() + (springAngular ? " en los manifiestos del repositorio." : " en el workspace npm."));
+        } catch (JsonProcessingException error) {
+            medida.comprobar(5, false, "Se rechazó el JSON del workspace.", "JSON_SBOM_WORKSPACE_INVALIDO", SBOM_WORKSPACE);
+            return medida.terminar(REFUTADO, "El SBOM del workspace no se pudo interpretar como JSON inequívoco.");
+        } catch (IOException error) {
+            LOG.warn("No se pudo leer el SBOM del workspace", error);
+            medida.paso(5, Estado.ERROR, "No se pudo leer o cotejar la evidencia.", "LECTURA_SBOM_WORKSPACE", null);
+            return medida.terminar(ERROR, "No fue posible comprobar el SBOM del workspace.");
+        }
+    }
+
+    private static boolean contienePurl(JsonNode componentes, String purl) {
+        for (JsonNode componente : componentes) {
+            if (componente.path("purl").asText().startsWith(purl)) return true;
+        }
+        return false;
     }
 
     private JsonNode leerJson(Path ruta) throws IOException {
@@ -299,6 +374,35 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             "El sujeto falta, es ambiguo o su SHA-256 difiere del archivo.");
     }
 
+    private Resultado autenticarClaveInterna(Path entrada, Path carpeta, PerfilVerificacion perfil, Medicion medida) {
+        Path firma = carpeta.resolve(FIRMA_INTERNA);
+        Path publica = carpeta.resolve(CLAVE_PUBLICA);
+        boolean recibida = Files.isRegularFile(entrada) && Files.isRegularFile(firma) && Files.isRegularFile(publica);
+        medida.paso(1, recibida ? Estado.ACREDITADA : Estado.INDETERMINADA,
+            recibida ? "Se conservaron la declaración, la firma de Cosign y la clave pública."
+                : "Falta la declaración, la firma de Cosign o la clave pública.",
+            recibida ? null : "FIRMA_INTERNA_INCOMPLETA", recibida ? FIRMA_INTERNA : null);
+        if (!recibida) return medida.terminar(INDETERMINADO, "El constructor todavía no aportó todos los archivos de firma.");
+        int paso = 2;
+        try {
+            PublicKey clave = ClaveDeConstruccion.publica(ClaveDeConstruccion.leer(publica));
+            boolean autorizada = perfil.huellaClave.equals(ClaveDeConstruccion.huella(clave));
+            medida.comprobar(2, autorizada, autorizada ? "La huella SPKI coincide con el pin del operador."
+                : "La huella SPKI difiere del pin del operador.", "CLAVE_NO_AUTORIZADA", CLAVE_PUBLICA);
+            if (!autorizada) return medida.terminar(REFUTADO, "La clave pública no corresponde a la autorizada en el perfil.");
+            paso = 3;
+            boolean valida = ClaveDeConstruccion.verifica(clave, Files.readAllBytes(entrada), ClaveDeConstruccion.leer(firma));
+            medida.comprobar(3, valida, valida ? "ECDSA-SHA256 validó los bytes originales de la declaración."
+                : "La firma no autentica la declaración original.", "FIRMA_INTERNA_INVALIDA", FIRMA_INTERNA);
+            return medida.juicio(valida, "La clave autorizada del constructor autenticó los bytes de la declaración.",
+                "La firma de procedencia es inválida para la clave autorizada.");
+        } catch (IOException | GeneralSecurityException error) {
+            LOG.warn("No se pudo procesar la evidencia de firma interna", error);
+            medida.paso(paso, Estado.ERROR, "No se pudo leer o procesar la evidencia de firma.", "FIRMA_INTERNA_LECTURA", null);
+            return medida.terminar(ERROR, "La evidencia de firma interna no se pudo evaluar.");
+        }
+    }
+
     private Resultado autenticar(Path entrada, Path bundle, Path temporal, PerfilVerificacion perfil, Medicion medida) {
         boolean declaracion = Files.isRegularFile(entrada);
         boolean firma = Files.isRegularFile(bundle);
@@ -340,7 +444,9 @@ class EvaluadorSlsa implements EvaluadorEntrega {
                                  RegistroEvaluaciones registro) {
         Resultado.Control[] controles = { PAREJA, INVOCACION, PARAMETROS };
         String[] claves = { "pareja", "invocacion", "imprevistos" };
-        Medicion[] medidas = { registro.medir(PAREJA, 4), registro.medir(INVOCACION, 6), registro.medir(PARAMETROS, 4) };
+        String version = perfil.firmaInterna() ? "1.1.0" : "1.0.0";
+        Medicion[] medidas = { registro.medir(PAREJA, 4, version), registro.medir(INVOCACION, 6, version),
+            registro.medir(PARAMETROS, 4, version) };
         for (Medicion medida : medidas) {
             medida.paso(1, autenticada ? Estado.ACREDITADA : Estado.INDETERMINADA,
                 autenticada ? "Existe una procedencia Build v1 estructuralmente admitida y autenticada."

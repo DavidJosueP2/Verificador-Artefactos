@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -14,10 +16,17 @@ class ProcesosVerificacion {
     private static final long MAX_ERROR = 1024L * 1024;
 
     int ejecutar(List<String> comando, Path salida, Path error, int segundos) throws IOException {
+        return ejecutar(comando, salida, error, segundos, Collections.emptyMap());
+    }
+
+    int ejecutar(List<String> comando, Path salida, Path error, int segundos, Map<String, String> entorno) throws IOException {
         ProcessBuilder builder = new ProcessBuilder(comando)
             .redirectOutput(salida.toFile())
             .redirectError(error.toFile());
         builder.environment().put("SYFT_CHECK_FOR_APP_UPDATE", "false");
+        builder.environment().remove("VERIFICADOR_CONSTRUCTOR_FIRMA_PASSWORD");
+        builder.environment().remove("COSIGN_PASSWORD");
+        builder.environment().putAll(entorno);
         Process proceso = builder.start();
         long vence = System.nanoTime() + TimeUnit.SECONDS.toNanos(segundos);
         try {

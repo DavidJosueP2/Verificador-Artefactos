@@ -11,11 +11,21 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.UUID;
+import java.util.Map;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Collections;
+
+import static ec.edu.uta.verificador.github.aplicacion.FirmaDeConstruccion.*;
 
 @Component
 class DiscoEvidencias implements ArchivosRevision {
@@ -29,6 +39,7 @@ class DiscoEvidencias implements ArchivosRevision {
     private static final String CONTEXTO = "configuracion-ci.json";
     private static final long LIMITE_EVIDENCIA = 2L * 1024 * 1024;
     private static final long LIMITE_ARTEFACTO = 150L * 1024 * 1024;
+    private static final List<String> ANEXOS = Arrays.asList(SBOM_WORKSPACE, FIRMA_INTERNA, CLAVE_PUBLICA);
 
     private final Path raiz;
     private final ObjectMapper json;
@@ -41,12 +52,22 @@ class DiscoEvidencias implements ArchivosRevision {
     @Override
     public long recibir(Entrega entrega, InputStream archivo, InputStream procedencia, InputStream firma,
                         ContextoConfianza confianza) throws IOException {
+        return recibir(entrega, archivo, procedencia, firma, confianza, Collections.emptyMap());
+    }
+
+    @Override
+    public long recibir(Entrega entrega, InputStream archivo, InputStream procedencia, InputStream firma,
+                        ContextoConfianza confianza, Map<String, InputStream> anexos) throws IOException {
+        if (!ANEXOS.containsAll(anexos.keySet())) throw new IllegalArgumentException("Evidencia anexa no admitida.");
         Files.createDirectories(raiz);
         Files.createDirectory(carpeta(entrega.id));
         try {
             long bytes = copiar(archivo, producto(entrega), LIMITE_ARTEFACTO);
             if (procedencia != null) copiar(procedencia, evidencia(entrega.id, PROCEDENCIA), LIMITE_EVIDENCIA);
             if (firma != null) copiar(firma, evidencia(entrega.id, ARCHIVO_FIRMA), LIMITE_EVIDENCIA);
+            for (Map.Entry<String, InputStream> anexo : anexos.entrySet()) {
+                copiar(anexo.getValue(), evidencia(entrega.id, anexo.getKey()), LIMITE_EVIDENCIA);
+            }
             if (confianza != null) json.writeValue(evidencia(entrega.id, CONTEXTO).toFile(), confianza);
             return bytes;
         } catch (IOException | RuntimeException error) {
@@ -65,7 +86,38 @@ class DiscoEvidencias implements ArchivosRevision {
         Files.deleteIfExists(evidencia(entrega.id, PROCEDENCIA));
         Files.deleteIfExists(evidencia(entrega.id, ARCHIVO_FIRMA));
         Files.deleteIfExists(evidencia(entrega.id, CONTEXTO));
+        for (String anexo : ANEXOS) Files.deleteIfExists(evidencia(entrega.id, anexo));
         Files.deleteIfExists(carpeta(entrega.id));
+    }
+
+    @Override
+    public InputStream abrirProductoVerificado(Entrega entrega, long bytes, String sha256) throws IOException {
+        Path original = producto(entrega);
+        if (!Files.isDirectory(original.getParent(), LinkOption.NOFOLLOW_LINKS)
+                || !Files.isRegularFile(original, LinkOption.NOFOLLOW_LINKS)) {
+            throw new NoSuchFileException(original.getFileName().toString());
+        }
+        if (bytes <= 0 || bytes > LIMITE_ARTEFACTO || Files.size(original) != bytes) {
+            throw new IOException("El tamaño no corresponde al informe.");
+        }
+        Path copia = Files.createTempFile("eeasa-descarga-", ".tmp");
+        MessageDigest digest = digest();
+        try {
+            // Se envía esta misma copia después del cotejo. No se vuelve a abrir el original.
+            try (InputStream entrada = new DigestInputStream(Files.newInputStream(original, LinkOption.NOFOLLOW_LINKS), digest)) {
+                if (copiar(entrada, copia, bytes) != bytes || !hex(digest.digest()).equals(sha256)) {
+                    throw new IOException("El producto no corresponde a la huella del informe.");
+                }
+            }
+            return Files.newInputStream(copia, StandardOpenOption.READ, StandardOpenOption.DELETE_ON_CLOSE);
+        } catch (IOException | RuntimeException error) {
+            try {
+                Files.deleteIfExists(copia);
+            } catch (IOException limpieza) {
+                error.addSuppressed(limpieza);
+            }
+            throw error;
+        }
     }
 
     ContextoConfianza contexto(UUID id) throws IOException {

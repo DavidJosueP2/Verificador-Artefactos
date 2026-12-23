@@ -20,6 +20,8 @@
         <code *ngIf="r.commit" [title]="r.commit">{{ r.commit | slice:0:8 }}</code>
         <span *ngIf="r.rama" class="break-all">{{ r.rama }}</span>
         <span *ngIf="r.fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+        <a *ngIf="fuenteZip as fuente" [href]="fuente" target="_blank" rel="noopener noreferrer"
+          class="underline underline-offset-4">Descargar código fuente en GitHub</a>
       </div>
     </header>
 

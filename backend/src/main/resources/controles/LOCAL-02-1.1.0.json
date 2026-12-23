@@ -1,0 +1,126 @@
+{
+  "version": "1.1.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "LOCAL-02",
+  "nombre": "Generación del SBOM",
+  "dimension": "Composición",
+  "descripcion": "Genera el inventario CycloneDX de la entrega y coteja el SBOM del workspace npm.",
+  "objetivo": "Distinguir los componentes descubiertos en la entrega de las dependencias declaradas en el lockfile del workspace.",
+  "justificacion": "Una lista de componentes documenta qué dependencias pudo descubrir el escáner en el material recibido.",
+  "riesgo": "Falta de visibilidad sobre las dependencias presentes en la entrega.",
+  "objeto": "Material admitido de la entrega, SBOM del workspace y la referencia en la declaración de procedencia.",
+  "aplicabilidad": "Se ejecuta después de que LOCAL-01 acredite el contenedor.",
+  "precondiciones": "Material admitido, Syft disponible y un workspace npm con package-lock.json.",
+  "momento": "Después del inventario de archivos, antes de los controles de procedencia.",
+  "dependencias": "LOCAL-01 condiciona el acceso al material para el escaneo.",
+  "limitaciones": "Los inventarios describen insumos diferentes. El lockfile puede incluir dependencias de desarrollo u opcionales. La autenticidad de la declaración se juzga en CV-B14.2.",
+  "metodo": "Prueba automatizada de generación y publicación de un SBOM.",
+  "herramientas": "Syft, lector JSON y almacenamiento de evidencias.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Material admitido",
+      "formato": "Archivo o directorio temporal",
+      "fuente": "Salida de LOCAL-01",
+      "requisito": "WAR/JAR se entregan como archivo. ZIP se entrega como directorio expandido."
+    },
+    {
+      "id": "E2",
+      "nombre": "SBOM del workspace",
+      "formato": "CycloneDX JSON",
+      "fuente": "Syft sobre package-lock.json de la revisión fuente antes de compilar",
+      "requisito": "Contiene al menos un componente y su huella figura una sola vez en la declaración."
+    }
+  ],
+  "parametros": [
+    "Salida solicitada cyclonedx-json.",
+    "Plazo de 150 segundos para el adaptador Syft."
+  ],
+  "salidas": "Veredicto y dos inventarios CycloneDX. La procedencia conserva el SHA-256 del SBOM del workspace.",
+  "relacionados": [
+    {
+      "id": "LOCAL-01",
+      "relacion": "Admisión del contenedor y material para catalogación."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "Syft, formatos de SBOM",
+      "url": "https://oss.anchore.com/docs/guides/sbom/formats/",
+      "uso": "Describe el formato CycloneDX JSON producido por el adaptador."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "inventario.json",
+    "sbom.cdx.json",
+    "sbom.workspace.cdx.json",
+    "procedencia.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "Se publica el SBOM de la entrega y el SBOM del workspace tiene componentes y coincide por SHA-256 con la declaración."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "El SBOM del workspace es inválido o su referencia en la declaración no coincide."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta el SBOM del workspace exigido."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El contenedor no fue admitido por LOCAL-01."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Syft no se ejecuta correctamente, su salida es inválida o el inventario no puede conservarse."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "LOCAL-02.01",
+      "nombre": "Admisión del material",
+      "esperado": "LOCAL-01 acredita el contenedor.",
+      "remediacion": "Corrige primero el hallazgo de LOCAL-01."
+    },
+    {
+      "id": "LOCAL-02.02",
+      "nombre": "Ejecución de Syft",
+      "esperado": "Syft termina con código 0.",
+      "remediacion": "Comprueba la instalación de Syft y el acceso al material de entrada."
+    },
+    {
+      "id": "LOCAL-02.03",
+      "nombre": "Formato de la salida",
+      "esperado": "El resultado es JSON y bomFormat es CycloneDX.",
+      "remediacion": "Revisa la versión de Syft y el formato de salida solicitado."
+    },
+    {
+      "id": "LOCAL-02.04",
+      "nombre": "Publicación del SBOM",
+      "esperado": "Se conserva sbom.cdx.json.",
+      "remediacion": "Revisa permisos y espacio del directorio de evidencias."
+    },
+    {
+      "id": "LOCAL-02.05",
+      "nombre": "Componentes del workspace",
+      "esperado": "El SBOM declara CycloneDX y contiene componentes.",
+      "remediacion": "Revisa el package-lock.json y el escaneo en el constructor."
+    },
+    {
+      "id": "LOCAL-02.06",
+      "nombre": "Vínculo con procedencia",
+      "esperado": "La declaración contiene una referencia al SBOM con su SHA-256 exacto.",
+      "remediacion": "Regenera la pareja de evidencias en la misma construcción."
+    }
+  ]
+}

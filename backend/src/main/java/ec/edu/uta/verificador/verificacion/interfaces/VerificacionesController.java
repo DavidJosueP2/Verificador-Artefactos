@@ -12,24 +12,29 @@ import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import ec.edu.uta.verificador.verificacion.dominio.Estado;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.StreamUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
@@ -179,7 +184,8 @@ class VerificacionesController {
     @GetMapping("/{id}/evidencias/{nombre:.+}")
     ResponseEntity<Resource> evidencia(@PathVariable UUID id, @PathVariable String nombre, HttpServletRequest solicitud) {
         exigirAcceso(id, solicitud);
-        if (!Arrays.asList("sbom.cdx.json", "inventario.json", "evaluacion-opa.json", "procedencia.json",
+        if (!Arrays.asList("sbom.cdx.json", "sbom.workspace.cdx.json", "firma.constructor.sig", "clave-constructor.pem",
+                "inventario.json", "evaluacion-opa.json", "procedencia.json",
                            "firma.sigstore.json", "perfil.json", "verificacion.rego").contains(nombre)) {
             return ResponseEntity.notFound().build();
         }
@@ -193,17 +199,49 @@ class VerificacionesController {
             .body(new FileSystemResource(ruta));
     }
 
+    @GetMapping("/{id}/artefacto")
+    void artefacto(@PathVariable UUID id, HttpServletRequest solicitud, HttpServletResponse respuesta) throws IOException {
+        exigirAcceso(id, solicitud, true);
+        VistaRevision revision = servicio.consultar(id).orElseThrow(VerificacionesController::noDisponible);
+        String huella = json.valueToTree(revision.informe).path("sha256").asText();
+        if (revision.estado != Estado.COMPLETADA || !huella.matches("[a-f0-9]{64}")) throw noDisponible();
+        Entrega entrega = new Entrega(id, revision.archivo);
+
+        InputStream producto;
+        try {
+            producto = archivos.abrirProductoVerificado(entrega, revision.bytes, huella);
+        } catch (NoSuchFileException error) {
+            throw noDisponible();
+        } catch (IOException | IllegalArgumentException error) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No se pudo comprobar el artefacto contra el informe.");
+        }
+        try (InputStream datos = producto) {
+            respuesta.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
+            respuesta.setContentLengthLong(revision.bytes);
+            respuesta.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(entrega.nombre).build().toString());
+            respuesta.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
+            respuesta.setHeader("X-Content-Type-Options", "nosniff");
+            StreamUtils.copy(datos, respuesta.getOutputStream());
+        }
+    }
+
     private void exigirAcceso(UUID id, HttpServletRequest solicitud) {
+        exigirAcceso(id, solicitud, false);
+    }
+
+    private void exigirAcceso(UUID id, HttpServletRequest solicitud, boolean exigirPropietario) {
         Cuenta usuario = SesionCuenta.actual(solicitud).orElse(null);
+        if (exigirPropietario && usuario == null) throw noDisponible();
         java.util.Optional<Long> propietario = servicio.propietario(id);
         if (propietario.isPresent()) {
-            if (usuario == null || usuario.id != propietario.get()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            if (usuario == null || usuario.id != propietario.get()) throw noDisponible();
             return;
         }
         java.util.Optional<Long> propietarioGithub = constructor.propietario(id);
         if (!propietarioGithub.isPresent()) propietarioGithub = github.usuarioDeEntrega(id);
-        if (propietarioGithub.isPresent() ? usuario == null || !propietarioGithub.get().equals(usuario.github) : cuentas.habilitado()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (propietarioGithub.isPresent() ? usuario == null || !propietarioGithub.get().equals(usuario.github)
+                : exigirPropietario || cuentas.habilitado()) {
+            throw noDisponible();
         }
     }
 }

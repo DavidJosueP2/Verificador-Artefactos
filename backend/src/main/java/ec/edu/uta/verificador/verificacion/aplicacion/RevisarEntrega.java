@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,21 +32,27 @@ public final class RevisarEntrega {
 
     public Entrega recibir(String nombre, InputStream archivo, InputStream procedencia, InputStream firma, Long cuenta)
             throws IOException {
-        return registrar(new Entrega(UUID.randomUUID(), nombre), archivo, procedencia, firma, null, cuenta);
+        return registrar(new Entrega(UUID.randomUUID(), nombre), archivo, procedencia, firma, null, cuenta, Collections.emptyMap());
     }
 
     public Entrega recibirGithub(UUID id, String nombre, InputStream archivo, InputStream procedencia, InputStream firma,
                                  ContextoConfianza confianza) throws IOException {
+        return recibirGithub(id, nombre, archivo, procedencia, firma, confianza, Collections.emptyMap());
+    }
+
+    public Entrega recibirGithub(UUID id, String nombre, InputStream archivo, InputStream procedencia, InputStream firma,
+                                 ContextoConfianza confianza, Map<String, InputStream> anexos) throws IOException {
         Entrega entrega = new Entrega(id, nombre);
         if (repositorio.consultar(id).isPresent()) return entrega;
         // Un reintento puede encontrar archivos de una recepción cuya fila no se llegó a insertar.
         archivos.descartar(entrega);
-        return registrar(entrega, archivo, procedencia, firma, confianza, null);
+        return registrar(entrega, archivo, procedencia, firma, confianza, null, anexos);
     }
 
     private Entrega registrar(Entrega entrega, InputStream archivo, InputStream procedencia, InputStream firma,
-                              ContextoConfianza confianza, Long cuenta) throws IOException {
-        long bytes = archivos.recibir(entrega, archivo, procedencia, firma, confianza);
+                              ContextoConfianza confianza, Long cuenta, Map<String, InputStream> anexos) throws IOException {
+        long bytes = anexos.isEmpty() ? archivos.recibir(entrega, archivo, procedencia, firma, confianza)
+            : archivos.recibir(entrega, archivo, procedencia, firma, confianza, anexos);
         try {
             repositorio.registrar(entrega, bytes, cuenta);
         } catch (RuntimeException error) {

@@ -3,7 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ChevronRight, LucideAngularModule } from 'lucide-angular';
+import { ChevronRight, Download, LucideAngularModule } from 'lucide-angular';
 import { exhaustMap, Subscription, takeWhile, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
 
@@ -19,6 +19,7 @@ export interface Catalogo {
 interface Revision {
   id: string;
   archivo: string;
+  bytes: number;
   estado: 'EN_COLA' | 'EN_EJECUCION' | 'COMPLETADA' | 'FALLIDA';
   error?: string;
   controlesDetallados?: string[];
@@ -44,6 +45,7 @@ export class ReporteRevisionComponent implements OnChanges {
   @Input() vista: 'resultado' | 'evidencias' = 'resultado';
   @Input() rutaRevision: string[] = [];
   protected readonly flechaIngreso = ChevronRight;
+  protected readonly iconoDescarga = Download;
   protected get fichas(): string[] { return this.catalogo?.fichas ?? ['LOCAL-01']; }
 
   protected readonly api = verificacionesApi;
@@ -55,12 +57,15 @@ export class ReporteRevisionComponent implements OnChanges {
   };
   protected readonly nombresArchivo: Record<string, string> = {
     'inventario.json': 'Inventario de archivos',
-    'sbom.cdx.json': 'SBOM CycloneDX',
+    'sbom.cdx.json': 'SBOM de la entrega',
+    'sbom.workspace.cdx.json': 'SBOM de los manifiestos del repositorio',
     'procedencia.json': 'Declaración de procedencia',
     'firma.sigstore.json': 'Bundle Sigstore',
     'perfil.json': 'Perfil aplicado',
     'verificacion.rego': 'Política Rego',
     'evaluacion-opa.json': 'Evaluación de OPA',
+    'firma.constructor.sig': 'Firma de procedencia del constructor',
+    'clave-constructor.pem': 'Clave pública del constructor',
   };
   protected revision?: Revision;
   protected catalogo?: Catalogo;

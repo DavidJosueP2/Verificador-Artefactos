@@ -26,7 +26,7 @@ docker compose ps
 | CV-B07.1 | Estructuras exigidas de Statement y objetos principales de Build v1 | Procedencia |
 | CV-B07.2 | Identidad explícita del constructor mediante URI | `runDetails.builder.id` |
 | CV-B04.1 | Correspondencia por nombre único y SHA-256 del objeto recibido | Sujeto declarado y bytes del archivo |
-| CV-B14.2 | Firma keyless de los bytes originales de la declaración y restricciones de identidad y emisor | Cosign y bundle Sigstore |
+| CV-B14.2 | Autenticación de los bytes originales de la declaración | Cosign con clave interna y pin SHA-256, o bundle Sigstore según el perfil |
 | CV-B15.3 | Pareja autorizada de firmante autenticado y constructor | OPA y perfil local |
 | CV-B17.1 | Tipo de construcción y parámetros esperados coincidentes | OPA con comparación exacta |
 | CV-B17.2 | Detección de claves externas imprevistas | OPA |
@@ -51,7 +51,9 @@ El resumen muestra la rama y el commit registrados para la última revisión. Pa
 
 La interfaz, el worker y PostgreSQL se quedan en tu equipo. GitHub necesita una URL HTTPS accesible para entregar los webhooks. Abre un túnel **solamente al puerto 8081**, que publica una única ruta para webhooks. El puerto 4200 queda para la interfaz y el 8080 para la API local.
 
-Si ejecutas Spring Boot y Angular directamente, carga las variables de la GitHub App en la terminal del backend antes de arrancarlo. Para `GITHUB_PRIVATE_KEY_FILE` usa la ruta absoluta de la llave en Windows. Con el backend activo en `127.0.0.1:8080`, ejecuta `python scripts/webhook_local.py` desde la raíz y apunta el túnel a `http://127.0.0.1:8081`. El puerto 8081 debe quedar disponible para ese receptor local.
+Para iniciar Spring Boot directamente en Windows, ejecuta `.\gradlew.bat bootRun` desde `backend/`. Esta tarea lee el `.env` de la raíz y admite la ruta de llave usada en Compose o una ruta absoluta de Windows. Para iniciar Angular, ejecuta `npm start` desde `frontend/` y abre `http://localhost:4200`, el mismo origen que figura en el callback de GitHub.
+
+Con el backend activo en `127.0.0.1:8080`, ejecuta `python scripts/webhook_local.py` desde la raíz y apunta Cloudflare a `http://127.0.0.1:8081`. Si cambia la URL HTTPS de Cloudflare, actualiza el endpoint de webhook de la GitHub App. El callback para iniciar sesión sigue en Angular.
 
 ### Registrar la integración una vez
 
@@ -103,7 +105,7 @@ Referencias. [Prueba de webhooks en local](https://docs.github.com/en/webhooks/t
 
 En **Proyectos** selecciona **Servidor propio** y registra el comando y las rutas de salida. El botón **Compilar ahora** usa el último commit de la rama predeterminada. Los eventos de apertura, reapertura y actualización de un PR del **mismo repositorio** usan el commit de ese PR y publican un check. Para este modo añade a la GitHub App **Contents: Read** y la suscripción **Pull request**. El modo GitHub Actions sigue disponible para proyectos que ya publican artefactos.
 
-El backend descarga el ZIP de fuentes por SHA mediante la instalación de GitHub. Un worker del servidor lo recibe y ejecuta el comando en un contenedor efímero. Después empaqueta solo las rutas configuradas, genera el expediente y lo pasa al verificador. El usuario no carga un WAR. El backend mantiene la referencia al commit y genera un Statement del constructor local. La firma de ese Statement requiere una identidad de firma independiente. El resultado de procedencia permanece indeterminado mientras falte esa evidencia.
+El backend descarga el ZIP de fuentes por SHA mediante la instalación de GitHub. Un worker del servidor lo recibe y ejecuta el comando en un contenedor efímero. Después empaqueta solo las rutas configuradas y las envía al verificador. El backend genera un Statement Build v1 con el commit y la huella de la entrega. Para un workspace npm con `package-lock.json` en la raíz, el worker ejecuta Syft sobre el lockfile del commit antes de compilar y envía `sbom.workspace.cdx.json`. El Statement vincula el SBOM como subproducto con su SHA-256. El escaneo de la entrega produce por separado `sbom.cdx.json`. La lista del workspace puede contener dependencias de desarrollo y opcionales.
 
 Desde la raíz del monorepo:
 
@@ -116,7 +118,25 @@ python scripts/constructor.py
 
 Define el mismo `VERIFICADOR_CONSTRUCTOR_TOKEN`, de al menos 32 caracteres aleatorios, en `.env` para Docker Compose y como variable de entorno del proceso Python. El worker usa Python 3.9 o posterior y el cliente Docker del **servidor de compilación**. El backend web no monta el socket Docker. En un servidor permanente se puede ejecutar el worker como servicio del sistema con un usuario de operación dedicado. El relay público expone el webhook de GitHub. La API del constructor queda en el puerto privado/local del backend.
 
-La imagen contiene Java 17, Gradle 8.3, Node 18.20.8 y npm 10.8.2. El contenedor no recibe credenciales, tiene límites de tiempo y recursos, usa una raíz de solo lectura y un workspace separado. La red está desactivada por defecto. Para compilaciones offline con dependencias, prepara una caché de confianza con carpetas `gradle`, `npm` y/o `.m2` y pásala con `--cache RUTA`. El constructor la monta en solo lectura y copia lo necesario al espacio del trabajo. Por ejemplo, `cd backend && bash gradlew --offline bootWar` necesita que el wrapper y las dependencias ya estén en la caché Gradle. Un operador puede seleccionar una red de egreso dedicada `--red eeasa-egreso-NOMBRE` con acceso explícito a los registries autorizados. En un servicio multiusuario en producción, ejecuta el worker en una máquina o VM de compilación dedicada y aplica cuotas de almacenamiento y reglas de salida de red.
+### Perfil de firma interna del constructor
+
+En el servidor de verificación, el operador genera el par cifrado con `cosign generate-key-pair --output-key-prefix RUTA_PROTEGIDA` o instala el par aprovisionado por EEASA. Guarda la clave privada fuera del repositorio y del espacio de trabajo de compilación. La contraseña se proporciona desde el almacén de secretos del proceso. El pin es el SHA-256 en hexadecimal del DER de la clave pública PEM (`SubjectPublicKeyInfo`). Los ejecutables se pueden configurar con `VERIFICADOR_HERRAMIENTAS_COSIGN`, `VERIFICADOR_HERRAMIENTAS_OPA` y `VERIFICADOR_HERRAMIENTAS_SYFT`. En el worker, `--syft RUTA` también selecciona el ejecutable.
+
+| Variable del entorno del backend | Valor |
+|---|---|
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_PRIVADA` | Ruta absoluta al archivo cifrado de Cosign |
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_PUBLICA` | Ruta absoluta al PEM de la clave pública |
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_PASSWORD` | Contraseña entregada al proceso por el almacén de secretos |
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_HUELLA` | Huella pública SHA-256 autorizada por el operador |
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_REPOSITORIO` | ID numérico del repositorio GitHub autorizado |
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_REFERENCIA` | Referencia Git exacta autorizada, con el prefijo `refs/heads/` |
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_COMANDO` | Comando de compilación aprobado para ese repositorio |
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_SALIDAS` | Rutas de salida exactas, separadas por un salto de línea o por `\n` literal |
+| `VERIFICADOR_CONSTRUCTOR_FIRMA_AUTORIZACIONES` | Ruta absoluta de un JSON de autorizaciones por repositorio para la misma clave institucional |
+
+El perfil firma construcciones que coinciden con esa autorización. Cosign usa la clave cifrada local y genera una firma separada sin publicar en Rekor. El verificador comprueba la huella autorizada de la clave y verifica ECDSA-SHA256 sobre los bytes exactos de la procedencia. Con estructura admitida y firma válida, OPA compara el constructor, el tipo y los parámetros esperados, y publica `evaluacion-opa.json`. El expediente conserva la firma, la clave pública, el perfil y ambos SBOM. Este perfil depende de la custodia interna de la clave y requiere el SBOM npm como evidencia. El piloto de FORIS emplea una clave local de prueba. El perfil de GitHub Actions puede seguir usando autenticación keyless.
+
+La imagen contiene Java 17, Gradle 8.3, Maven 3.9.11, Node 18.20.8 y npm 10.8.2. El contenedor no recibe credenciales, tiene límites de tiempo y recursos, usa una raíz de solo lectura y un workspace separado. La red está desactivada por defecto. Para compilaciones offline con dependencias, prepara una caché de confianza con carpetas `gradle`, `npm` y/o `.m2` y pásala con `--cache RUTA`. El constructor la monta en solo lectura y copia lo necesario al espacio del trabajo. Por ejemplo, `cd backend && bash gradlew --offline bootWar` necesita que el wrapper y las dependencias ya estén en la caché Gradle. Un operador puede seleccionar una red de egreso dedicada `--red eeasa-egreso-NOMBRE` con acceso explícito a los registries autorizados. En un servicio multiusuario en producción, ejecuta el worker en una máquina o VM de compilación dedicada y aplica cuotas de almacenamiento y reglas de salida de red.
 
 Para una entrega conjunta puedes usar un comando como el siguiente si preparaste las dos cachés. Configura las rutas según los nombres generados por el proyecto.
 
@@ -163,6 +183,28 @@ apps/api/dist
 apps/web/dist
 ```
 
+### Proyecto Spring Boot y Angular de EEASA
+
+Instala la GitHub App en el repositorio aprobado, vincúlalo como **Servidor propio** y registra el comando que ya compila ambos módulos y sus rutas de salida. Por ejemplo, si el repositorio usa Maven y npm con cachés preparadas, el comando puede ser `(cd backend && mvn -o package) && (cd frontend && npm ci --offline --no-audit --no-fund && npm run build)`. Para Gradle, usa la tarea que ya genera el entregable, como `bash gradlew --offline bootWar`.
+
+En el servidor, guarda el archivo indicado por `VERIFICADOR_CONSTRUCTOR_FIRMA_AUTORIZACIONES` fuera del repositorio que se construye. Este ejemplo usa rutas ilustrativas, que deben coincidir con la configuración del proyecto y con sus archivos reales.
+
+```json
+[
+  {
+    "repositorio": 123456789,
+    "perfil": "spring-angular",
+    "referencias": ["refs/heads/main", "refs/heads/equipo/*"],
+    "comando": "(cd backend && mvn -o package) && (cd frontend && npm ci --offline --no-audit --no-fund && npm run build)",
+    "salidas": ["backend/target/aplicacion.war", "frontend/dist"]
+  }
+]
+```
+
+La lista acepta una autorización por ID de repositorio. Las referencias pueden ser exactas o terminar en `/*` bajo un prefijo explícito. Si un repositorio figura en el archivo, su regla sustituye la autorización anterior de ese repositorio. El formato anterior por variables sigue disponible para otros repositorios, como FORIS. El servicio lee el archivo al iniciar. Conserva la clave cifrada, su clave pública y la contraseña según la configuración del perfil interno.
+
+El worker elige `--imagen-java` y, si se define, `--cache-java` para trabajos Spring Boot y Angular autorizados. El SBOM de los manifiestos se genera antes de compilar con los lockfiles de npm y Gradle y los POM del commit. El verificador genera aparte el SBOM de las salidas y exige evidencia de Spring Boot en el JAR o WAR y de Angular en el lockfile. Si falta alguna, `LOCAL-02` queda indeterminado. La firma protege la huella de la entrega y la del SBOM de los manifiestos. OPA evalúa la procedencia autenticada y el check enlaza al expediente con los diez controles.
+
 ## API local
 
 Desde **Resultado** en el expediente se puede abrir la ficha de cualquiera de los diez controles ejecutados por el perfil. Las evaluaciones nuevas conservan la versión del control, los estados de cada paso y los datos de ejecución. Las antiguas conservan sus resúmenes y evidencias publicadas. LOCAL-01 permite consultar el inventario por páginas. Abrir una ficha consulta la evaluación guardada.
@@ -171,10 +213,13 @@ Desde **Resultado** en el expediente se puede abrir la ficha de cualquiera de lo
 |---|---|
 | POST | `/verificaciones` multipart con `archivo` obligatorio y `procedencia` y `firma` opcionales |
 | GET | `/verificaciones/{id}` estado, informe y huellas |
+| GET | `/verificaciones/{id}/artefacto` descarga del archivo evaluado en una revisión completada |
 | GET | `/verificaciones/{id}/evidencias/{nombre}` descarga de evidencias del informe |
 | GET | `/verificaciones/{id}/controles/{control}` especificación y resultado histórico |
 | GET | `/verificaciones/{id}/controles/LOCAL-01/inventario` inventario paginado con `pagina`, `tamano` de 1 a 100 y `buscar` |
 | GET | `/verificaciones/catalogo` catálogo y referencias |
+
+En **Resultado** y **Evidencias**, el botón **Descargar artefacto** entrega el WAR, JAR o ZIP conservado por el verificador. La API exige la sesión de la cuenta propietaria y comprueba el tamaño y el SHA-256 de la copia antes de servirla. La página también enlaza al ZIP de fuentes de GitHub por el commit exacto cuando se conoce el commit de construcción.
 
 ```powershell
 python scripts/revisar_entrega.py entrega.zip --informe informe.json --evidencias expediente
@@ -203,6 +248,7 @@ PostgreSQL conserva la cola y los informes. El worker toma un registro con una t
 | Spring Boot | 2.7.12 |
 | Java | JDK 17 para compilar. El proyecto mantiene bytecode Java 8 para el WAR. El contenedor ejecuta Temurin 17.0.17+10 |
 | Gradle | 8.3 |
+| Maven en el constructor | 3.9.11 |
 | PostgreSQL | 16.13 |
 | PostgreSQL JDBC | 42.7.8 |
 | Apache HttpClient para la integración con GitHub | 4.5.14 |
@@ -212,7 +258,7 @@ PostgreSQL conserva la cola y los informes. El worker toma un registro con una t
 | Node.js y npm | 18.20.8 y 10.8.2 |
 | TypeScript y Tailwind CSS | 4.9.5 y 3.4.19 |
 | Syft | 1.38.2, salida CycloneDX JSON |
-| Cosign | 2.6.1, bundle Sigstore |
+| Cosign | 2.6.1, firma interna de archivos y perfil keyless con bundle Sigstore |
 | OPA | 1.11.0, Rego v1 |
 | Nginx del frontend | 1.28.0 |
 | Cloudflared disponible para la prueba local | 2025.8.1 |

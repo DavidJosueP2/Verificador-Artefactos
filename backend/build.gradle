@@ -44,6 +44,48 @@ tasks.named('bootWar') {
     archiveFileName = 'verificador-artefactos.war'
 }
 
+tasks.named('bootRun') {
+    doFirst {
+        // bootRun uses local settings. Packaged and container deployments keep their own environment.
+        File dotenv = rootProject.file('../.env')
+        Map<String, String> ajustes = [:]
+        if (dotenv.isFile()) {
+            dotenv.eachLine('UTF-8') { linea ->
+                def variable = linea =~ /^((?:GITHUB_|VERIFICADOR_|SPRING_DATASOURCE_|POSTGRES_)[A-Z0-9_]+)=(.*)$/
+                if (variable.matches()) {
+                    ajustes[variable[0][1]] = variable[0][2]
+                }
+            }
+        }
+        ajustes.each { nombre, valor ->
+            if (!environment.containsKey(nombre)) environment(nombre, valor)
+        }
+
+        String puerto = environment['POSTGRES_PORT']
+        if (!environment.containsKey('SPRING_DATASOURCE_URL') && puerto ==~ /[0-9]{1,5}/) {
+            environment('SPRING_DATASOURCE_URL', "jdbc:postgresql://localhost:${puerto}/verificador".toString())
+        }
+        if (!environment.containsKey('SPRING_DATASOURCE_PASSWORD') && environment['POSTGRES_PASSWORD']) {
+            environment('SPRING_DATASOURCE_PASSWORD', environment['POSTGRES_PASSWORD'])
+        }
+
+        String rutaLlave = environment['GITHUB_PRIVATE_KEY_FILE'] ?: ''
+        String montajeGithub = '/app/github-config/'
+        if (rutaLlave.startsWith(montajeGithub)) {
+            File directorioGithub = rootProject.file('../.github').canonicalFile
+            File llaveLocal = new File(directorioGithub, rutaLlave.substring(montajeGithub.length())).canonicalFile
+            if (llaveLocal.toPath().startsWith(directorioGithub.toPath())) {
+                environment('GITHUB_PRIVATE_KEY_FILE', llaveLocal.absolutePath)
+            }
+        }
+
+        File syftLocal = rootProject.file('data/herramientas-piloto/syft.exe')
+        if (!environment.containsKey('VERIFICADOR_HERRAMIENTAS_SYFT') && syftLocal.isFile()) {
+            environment('VERIFICADOR_HERRAMIENTAS_SYFT', syftLocal.absolutePath)
+        }
+    }
+}
+
 tasks.named('war') {
     enabled = false
 }

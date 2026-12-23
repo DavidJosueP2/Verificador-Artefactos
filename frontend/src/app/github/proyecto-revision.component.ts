@@ -25,6 +25,15 @@ export class ProyectoRevisionComponent implements OnInit {
 
   protected get control(): string { return this.ruta.snapshot.paramMap.get('controlId') ?? ''; }
 
+  protected get fuenteZip(): string | null {
+    const repo = this.proyecto?.nombreRepositorio ?? '';
+    const commit = this.registro?.commit ?? '';
+    if (this.registro?.commitDeCheck || !/^[0-9a-f]{40}$/i.test(commit) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+      return null;
+    }
+    return 'https://github.com/' + repo + '/archive/' + commit + '.zip';
+  }
+
   ngOnInit(): void {
     const proyectoId = this.proyecto?.id;
     if (!proyectoId) return;

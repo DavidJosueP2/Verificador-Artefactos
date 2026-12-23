@@ -1,6 +1,7 @@
 package ec.edu.uta.verificador.github.interfaces;
 
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
+import ec.edu.uta.verificador.github.aplicacion.FirmaDeConstruccion;
 import ec.edu.uta.verificador.github.dominio.Construccion;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
@@ -44,6 +45,7 @@ class ConstructorController {
         trabajo.put("reclamo", c.reclamo);
         trabajo.put("comando", c.comando);
         trabajo.put("salidas", c.salidas);
+        if (servicio.springAngular(c)) trabajo.put("perfil", "spring-angular");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trabajo);
     }
 
@@ -64,8 +66,13 @@ class ConstructorController {
     ResponseEntity<Void> resultado(@PathVariable UUID id, @RequestHeader("X-Reclamo") UUID reclamo,
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestPart(value = "entrega", required = false) MultipartFile entrega,
+            @RequestPart(value = "sbomWorkspace", required = false) MultipartFile sbomWorkspace,
             @RequestParam(value = "bitacora", required = false) String bitacora) throws IOException {
         autorizar(token);
+        if (sbomWorkspace != null && (entrega == null || sbomWorkspace.isEmpty()
+                || sbomWorkspace.getSize() > FirmaDeConstruccion.LIMITE_SBOM)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tamaño o contexto inválido para el SBOM del workspace.");
+        }
         String huella = null;
         if (entrega != null) {
             try (InputStream in = entrega.getInputStream()) {
@@ -79,7 +86,7 @@ class ConstructorController {
             }
         }
         try (InputStream in = entrega == null ? null : entrega.getInputStream()) {
-            servicio.resultado(id, reclamo, in, huella, bitacora);
+            servicio.resultado(id, reclamo, in, huella, bitacora, sbomWorkspace == null ? null : sbomWorkspace.getBytes());
         }
         return ResponseEntity.noContent().build();
     }

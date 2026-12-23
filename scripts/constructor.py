@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -17,6 +18,9 @@ MAX_FUENTE = 156 * 1024 * 1024
 MAX_EXPANSION = 400 * 1024 * 1024
 MAX_ENTREGA = 150 * 1024 * 1024
 MAX_LOG = 24000
+MAX_SBOM = 2 * 1024 * 1024
+MAX_MANIFIESTOS = 16 * 1024 * 1024
+IMAGEN_JAVA = "eeasa-constructor:java17-node18"
 MAX_TIEMPO = 12 * 60
 
 
@@ -166,6 +170,7 @@ def ejecutar(espacio, comando, imagen, cache=None, red="none"):
             "--tmpfs", "/tmp:rw,nosuid,nodev,size=512m", "--workdir", "/trabajo"]
     base += montaje(espacio, "/trabajo")
     base += ["--env", "HOME=/trabajo/.eeasa-runtime", "--env", "GRADLE_USER_HOME=/trabajo/.eeasa-runtime/gradle",
+             "--env", "MAVEN_OPTS=-Duser.home=/trabajo/.eeasa-runtime -Dmaven.repo.local=/trabajo/.eeasa-runtime/.m2/repository",
              "--env", "npm_config_cache=/trabajo/.eeasa-runtime/npm", "--env", "CI=true"]
     if cache:
         base += montaje(cache, "/semilla-eeasa", True)
@@ -203,6 +208,63 @@ def ejecutar(espacio, comando, imagen, cache=None, red="none"):
     return codigo, detalle
 
 
+def manifiestos_spring_angular(espacio):
+    ignorar = {".git", ".eeasa-runtime", ".gradle", ".angular", "node_modules", "target", "build", "dist"}
+    for directorio, carpetas, nombres in os.walk(espacio):
+        carpetas[:] = sorted(set(carpetas) - ignorar)
+        carpeta = Path(directorio)
+        for nombre in sorted(nombres):
+            if (nombre in {"pom.xml", "gradle.lockfile"} or
+                    (nombre in {"package.json", "package-lock.json", "npm-shrinkwrap.json"}
+                     and ("package-lock.json" in nombres or "npm-shrinkwrap.json" in nombres))):
+                yield carpeta / nombre
+
+
+def sbom_workspace(espacio, base, syft, spring_angular=False):
+    manifiesto = espacio / "package.json"
+    lock = espacio / "package-lock.json"
+    catalogadores = "javascript-lock-cataloger"
+    if spring_angular:
+        fuentes = manifiestos_spring_angular(espacio)
+        catalogadores += ",java-pom-cataloger,java-gradle-lockfile-cataloger"
+    else:
+        if not manifiesto.is_file() or not lock.is_file():
+            return None
+        if manifiesto.stat().st_size > MAX_SBOM or lock.stat().st_size > MAX_SBOM:
+            raise ValueError("Los manifiestos superan el límite del escaneo.")
+        if not json.loads(manifiesto.read_text(encoding="utf-8-sig")).get("workspaces"):
+            return None
+        fuentes = (manifiesto, lock)
+    insumos = base / "manifiestos-workspace"
+    insumos.mkdir()
+    total = 0
+    for cantidad, origen in enumerate(fuentes, 1):
+        bytes_ = origen.stat().st_size
+        total += bytes_
+        if cantidad > 500 or bytes_ > MAX_SBOM or total > MAX_MANIFIESTOS:
+            raise ValueError("Los manifiestos superan el límite del escaneo.")
+        destino = insumos / origen.relative_to(espacio)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(origen, destino)
+    salida = base / "sbom.workspace.cdx.json"
+    entorno = os.environ.copy()
+    entorno.pop("VERIFICADOR_CONSTRUCTOR_TOKEN", None)
+    entorno["SYFT_CHECK_FOR_APP_UPDATE"] = "false"
+    entorno["SYFT_JAVA_USE_NETWORK"] = "false"
+    entorno["SYFT_JAVA_USE_MAVEN_LOCAL_REPOSITORY"] = "false"
+    subprocess.run([syft, "scan", "dir:" + str(insumos.resolve()),
+                    "--override-default-catalogers", catalogadores,
+                    "-o", "cyclonedx-json=" + str(salida.resolve())],
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   timeout=90, check=True, env=entorno, cwd=base.resolve())
+    if salida.stat().st_size > MAX_SBOM:
+        raise ValueError("El SBOM supera el límite de evidencia.")
+    bom = json.loads(salida.read_bytes())
+    if bom.get("bomFormat") != "CycloneDX" or not bom.get("components"):
+        raise ValueError("Syft no produjo componentes de los manifiestos del repositorio.")
+    return salida
+
+
 class Servicio:
     def __init__(self, url, secreto):
         if len(secreto) < 32:
@@ -229,27 +291,35 @@ class Servicio:
         with self.peticion(f"/{id_}/fuente", reclamo=job["reclamo"]) as remoto, destino.open("wb") as local:
             copiar(remoto, local, MAX_FUENTE)
 
-    def publicar(self, job, bitacora, entrega=None):
+    def publicar(self, job, bitacora, entrega=None, sbom=None):
         id_ = str(uuid.UUID(job["id"]))
         frontera = "eeasa-" + uuid.uuid4().hex
         prefijo = (f"--{frontera}\r\nContent-Disposition: form-data; name=\"bitacora\"\r\n"
                    "Content-Type: text/plain; charset=UTF-8\r\n\r\n").encode() + bitacora[-MAX_LOG:].encode("utf-8") + b"\r\n"
-        tam = 0
+        partes = []
         if entrega is not None:
-            prefijo += (f"--{frontera}\r\nContent-Disposition: form-data; name=\"entrega\"; filename=\"entrega.zip\"\r\n"
-                        "Content-Type: application/zip\r\n\r\n").encode()
-            tam = entrega.stat().st_size
-        cierre = (f"\r\n--{frontera}--\r\n").encode()
+            partes.append(("entrega", entrega, "application/zip"))
+        if sbom is not None:
+            partes.append(("sbomWorkspace", sbom, "application/json"))
+        archivos = [
+            ((f"--{frontera}\r\nContent-Disposition: form-data; name=\"{nombre}\"; filename=\"{ruta.name}\"\r\n"
+              f"Content-Type: {tipo}\r\n\r\n").encode(), ruta)
+            for nombre, ruta, tipo in partes
+        ]
+        cierre = (f"--{frontera}--\r\n").encode()
+        longitud = len(prefijo) + len(cierre) + sum(len(h) + ruta.stat().st_size + 2 for h, ruta in archivos)
 
         def datos():
             yield prefijo
-            if entrega is not None:
-                with entrega.open("rb") as archivo:
+            for encabezado, ruta in archivos:
+                yield encabezado
+                with ruta.open("rb") as archivo:
                     yield from iter(lambda: archivo.read(65536), b"")
+                yield b"\r\n"
             yield cierre
 
         with self.peticion(f"/{id_}/resultado", "POST", job["reclamo"], datos(),
-                           f"multipart/form-data; boundary={frontera}", len(prefijo) + tam + len(cierre)):
+                           f"multipart/form-data; boundary={frontera}", longitud):
             pass
 
 
@@ -261,10 +331,19 @@ def procesar(servicio, job, args):
         fuente = base / "fuente.zip"
         entrega = base / "entrega.zip"
         bitacora = ""
+        sbom = None
+        nota_sbom = ""
+        spring_angular = job.get("perfil") == "spring-angular"
+        imagen = args.imagen_java if spring_angular else args.imagen
+        cache = (args.cache_java or args.cache) if spring_angular else args.cache
         try:
             servicio.fuente(job, fuente)
             descomprimir(fuente, espacio)
-            codigo, bitacora = ejecutar(espacio, job["comando"], args.imagen, args.cache, args.red)
+            try:
+                sbom = sbom_workspace(espacio, base, args.syft, spring_angular)
+            except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
+                nota_sbom = "\nNo se pudieron catalogar los manifiestos del repositorio con Syft."
+            codigo, bitacora = ejecutar(espacio, job["comando"], imagen, cache, args.red)
             if codigo != 0:
                 servicio.publicar(job, bitacora + f"\nCódigo de salida {codigo}.")
                 return
@@ -274,17 +353,23 @@ def procesar(servicio, job, args):
             detalle = str(error) if isinstance(error, ValueError) else type(error).__name__
             servicio.publicar(job, bitacora + "\nNo se pudo producir la entrega. " + detalle)
             return
-        servicio.publicar(job, bitacora, entrega)
+        servicio.publicar(job, bitacora + nota_sbom, entrega, sbom)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--api", default="http://127.0.0.1:8080/verificador-artefactos/api/constructor")
-    parser.add_argument("--imagen", default="eeasa-constructor:java17-node18")
+    parser.add_argument("--imagen", default=IMAGEN_JAVA)
+    parser.add_argument("--imagen-java", default=IMAGEN_JAVA, help="Imagen para el perfil Spring Boot y Angular")
     parser.add_argument("--cache", type=Path)
+    parser.add_argument("--cache-java", type=Path, help="Caché de solo lectura para el perfil Spring Boot y Angular")
     parser.add_argument("--trabajo", type=Path, help="Directorio del servidor para los archivos temporales de compilación")
     parser.add_argument("--red", default="none")
+    parser.add_argument("--syft", default=os.environ.get("VERIFICADOR_HERRAMIENTAS_SYFT", "syft"))
     args = parser.parse_args()
+    syft_local = shutil.which(args.syft)
+    if syft_local:
+        args.syft = str(Path(syft_local).resolve())
     if args.trabajo is not None:
         args.trabajo.mkdir(parents=True, exist_ok=True)
     servicio = Servicio(args.api, os.environ.get("VERIFICADOR_CONSTRUCTOR_TOKEN", ""))

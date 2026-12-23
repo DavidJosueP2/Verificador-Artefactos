@@ -24,18 +24,24 @@ final class RegistroEvaluaciones {
     }
 
     Medicion medir(Resultado.Control control, int cantidad) {
-        return new Medicion(control, cantidad);
+        return medir(control, cantidad, "1.0.0");
+    }
+
+    Medicion medir(Resultado.Control control, int cantidad, String version) {
+        return new Medicion(control, cantidad, version);
     }
 
     final class Medicion {
         private final Resultado.Control control;
         private final VerificacionControl[] pasos;
+        private final String version;
         private final Instant fecha = Instant.now();
         private final long inicio = System.nanoTime();
 
-        private Medicion(Resultado.Control control, int cantidad) {
+        private Medicion(Resultado.Control control, int cantidad, String version) {
             this.control = control;
             this.pasos = new VerificacionControl[cantidad];
+            this.version = version;
         }
 
         void comprobar(int numero, boolean satisfecha, String observado, String codigo, String evidencia) {
@@ -52,7 +58,7 @@ final class RegistroEvaluaciones {
                 if (pasos[i] == null) paso(i + 1, NO_EJECUTADA, null, null, null);
                 verificaciones.add(pasos[i]);
             }
-            evaluaciones.add(new EvaluacionControl(control.id, "1.0.0", estado, detalle, fecha,
+            evaluaciones.add(new EvaluacionControl(control.id, version, estado, detalle, fecha,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio), entrega.tipo.name(), huella, null, verificaciones));
             return new Resultado(control, estado, detalle);
         }
