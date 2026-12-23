@@ -32,7 +32,7 @@
       </div>
     </ng-template>
 
-    <div *ngIf="vista === 'resultado'; else evidencias" class="grid gap-6">
+    <div *ngIf="vista === 'resultado'" class="grid gap-6">
       <section class="min-w-0 divide-y divide-border rounded-xl bg-card" aria-labelledby="veredicto-revision">
         <div class="flex items-start gap-3 p-5" *ngIf="decisiones[informe.decision] as decision">
           <span uiBadge class="!p-2" [variant]="decision.variante" aria-hidden="true">
@@ -85,7 +85,9 @@
       </section>
     </div>
 
-    <ng-template #evidencias>
+    <app-sbom-revision *ngIf="vista === 'sbom'" [id]="r.id" [evidencias]="informe.evidencias"></app-sbom-revision>
+
+    <ng-container *ngIf="vista === 'evidencias'">
       <h3 class="mb-3 text-base font-semibold">Archivos de evidencia</h3>
       <ng-container *ngIf="informe.evidencias | keyvalue as archivos">
         <ul *ngIf="archivos.length; else sinEvidencias" class="divide-y divide-border overflow-hidden rounded-xl bg-card">
@@ -95,8 +97,15 @@
               <p class="mt-1 break-all text-xs text-muted-foreground">{{ archivo.key }}</p>
               <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ archivo.value }}</p>
             </div>
-            <a uiButton variant="secondary" size="sm" [href]="enlace(r.id, archivo.key)" download
-              [attr.aria-label]="'Descargar ' + archivo.key">Descargar</a>
+            <div class="flex flex-wrap gap-2">
+              <ng-container *ngIf="rutaRevision.length">
+                <a *ngIf="origenesSbom[archivo.key] as origen" uiButton variant="ghost" size="sm"
+                  [routerLink]="rutaRevision.concat('sbom')" [queryParams]="{ origen: origen }"
+                  [attr.aria-label]="'Consultar ' + nombresArchivo[archivo.key]">Consultar inventario</a>
+              </ng-container>
+              <a uiButton variant="secondary" size="sm" [href]="enlace(r.id, archivo.key)" download
+                [attr.aria-label]="'Descargar ' + archivo.key">Descargar</a>
+            </div>
           </li>
         </ul>
         <ng-template #sinEvidencias><p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">La revisión quedó sin archivos de evidencia.</p></ng-template>
@@ -105,6 +114,6 @@
         aria-label="Artefacto evaluado">
         <ng-container *ngTemplateOutlet="artefacto"></ng-container>
       </section>
-    </ng-template>
+    </ng-container>
   </ng-container>
 </ng-container>

@@ -36,18 +36,20 @@
         <nav class="mb-5 flex flex-wrap gap-1 border-b border-border pb-2 text-sm" aria-label="Expediente de la revisión">
           <a [routerLink]="rutaRevision" routerLinkActive="bg-secondary font-semibold text-foreground"
             [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page"
-            class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Resultado</a>
+            class="rounded-control px-2 py-2 text-muted-foreground hover:bg-accent sm:px-3">Resultado</a>
           <a [routerLink]="rutaRevision.concat('evidencias')" routerLinkActive="bg-secondary font-semibold text-foreground"
-            ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Evidencias</a>
+            ariaCurrentWhenActive="page" class="rounded-control px-2 py-2 text-muted-foreground hover:bg-accent sm:px-3">Evidencias</a>
+          <a *ngIf="r.entrega" [routerLink]="rutaRevision.concat('sbom')" routerLinkActive="bg-secondary font-semibold text-foreground"
+            ariaCurrentWhenActive="page" class="rounded-control px-2 py-2 text-muted-foreground hover:bg-accent sm:px-3">SBOM</a>
           <a [routerLink]="rutaRevision.concat('bitacora')" routerLinkActive="bg-secondary font-semibold text-foreground"
-            ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Bitácora</a>
+            ariaCurrentWhenActive="page" class="rounded-control px-2 py-2 text-muted-foreground hover:bg-accent sm:px-3">Bitácora</a>
         </nav>
 
         <app-bitacora-revision *ngIf="vista === 'bitacora'; else informe" [proyecto]="p" [registro]="r"></app-bitacora-revision>
 
         <ng-template #informe>
           <app-reporte-revision *ngIf="r.entrega; else sinEntrega" [id]="r.entrega"
-            [vista]="vista === 'evidencias' ? 'evidencias' : 'resultado'" [rutaRevision]="rutaRevision"></app-reporte-revision>
+            [vista]="vista === 'evidencias' || vista === 'sbom' ? vista : 'resultado'" [rutaRevision]="rutaRevision"></app-reporte-revision>
           <ng-template #sinEntrega>
             <section class="rounded-xl bg-card p-5" aria-label="Disponibilidad de la entrega">
               <p class="text-sm" role="status">

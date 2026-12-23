@@ -1,0 +1,66 @@
+<section *ngIf="vista$ | async as vista" aria-labelledby="titulo-sbom" class="min-w-0">
+  <h3 id="titulo-sbom" class="mb-3 text-base font-semibold">Inventario de componentes (SBOM)</h3>
+
+  <ng-container *ngIf="vista.fuente as fuente; else sinSbom">
+    <nav *ngIf="vista.fuentes.length > 1" class="mb-4 flex flex-wrap gap-1" aria-label="Origen del SBOM">
+      <a *ngFor="let item of vista.fuentes" [routerLink]="[]" [queryParams]="{ origen: item.origen }"
+        [attr.aria-current]="item.origen === fuente.origen ? 'page' : null"
+        [class.bg-secondary]="item.origen === fuente.origen" [class.font-semibold]="item.origen === fuente.origen"
+        class="rounded-control px-3 py-2 text-sm hover:bg-accent">{{ item.nombre }}</a>
+    </nav>
+
+    <div class="mb-4 min-w-0 rounded-xl bg-card p-4 sm:p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h4 class="text-sm font-semibold">SBOM de {{ fuente.origen === 'entrega' ? 'la entrega' : 'los manifiestos del repositorio' }}</h4>
+          <p class="mt-1 max-w-prose text-sm text-muted-foreground">{{ fuente.descripcion }}</p>
+        </div>
+        <a uiButton variant="secondary" size="sm" [href]="fuente.enlace" download>
+          <lucide-icon [img]="descarga" [size]="16" aria-hidden="true"></lucide-icon> Descargar JSON
+        </a>
+      </div>
+      <dl *ngIf="vista.inventario as bom" class="mt-4 flex flex-wrap gap-x-7 gap-y-3 border-t border-border pt-4 text-sm">
+        <div>
+          <dt class="text-xs text-muted-foreground">Componentes</dt>
+          <dd class="mt-1 font-semibold tabular-nums">{{ bom.componentes.length | number }}</dd>
+        </div>
+        <div *ngIf="bom.relaciones">
+          <dt class="text-xs text-muted-foreground">Relaciones de dependencia registradas</dt>
+          <dd class="mt-1 tabular-nums">{{ bom.relaciones | number }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">Formato</dt>
+          <dd class="mt-1">CycloneDX {{ bom.version }}</dd>
+        </div>
+        <div *ngIf="bom.herramientas.length">
+          <dt class="text-xs text-muted-foreground">Herramienta</dt>
+          <dd class="mt-1">{{ bom.herramientas.join(', ') }}</dd>
+        </div>
+        <div *ngIf="bom.fecha">
+          <dt class="text-xs text-muted-foreground">Generado</dt>
+          <dd class="mt-1"><time [attr.datetime]="bom.fecha">{{ bom.fecha | date:'dd/MM/yyyy HH:mm' }}</time></dd>
+        </div>
+      </dl>
+      <p class="mt-3 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ fuente.sha256 }}</p>
+    </div>
+
+    <p *ngIf="vista.cargando" role="status" class="text-sm text-muted-foreground">Cargando inventario…</p>
+    <div *ngIf="vista.error" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4" role="alert">
+      <p class="text-sm text-destructive">{{ vista.error }}</p>
+      <button uiButton variant="secondary" size="sm" type="button" (click)="actualizar.next()">Reintentar</button>
+    </div>
+    <ng-container *ngIf="vista.inventario as bom">
+      <ui-data-table *ngIf="bom.componentes.length; else sinComponentes" label="Componentes del SBOM"
+        [rows]="bom.componentes" [columns]="columnas" [filterable]="true" emptyText="Ningún componente coincide con la búsqueda.">
+      </ui-data-table>
+      <ng-template #sinComponentes>
+        <p class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">
+          El analizador registró cero componentes en esta fuente. El resultado refleja qué pudo identificar en los archivos analizados.
+        </p>
+      </ng-template>
+    </ng-container>
+  </ng-container>
+  <ng-template #sinSbom>
+    <p class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">Esta revisión no tiene un SBOM publicado.</p>
+  </ng-template>
+</section>

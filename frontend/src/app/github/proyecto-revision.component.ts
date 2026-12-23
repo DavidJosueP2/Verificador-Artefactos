@@ -19,7 +19,7 @@ import { Actividad, ProyectosApi, errorProyecto, estadoActividad, origenActivida
 })
 export class ProyectoRevisionComponent implements OnInit {
   protected readonly proyecto = proyectoActivo(this.ruta.snapshot).proyecto;
-  protected readonly vista: 'resultado' | 'evidencias' | 'control' | 'bitacora' = this.ruta.snapshot.data['vista'];
+  protected readonly vista: 'resultado' | 'evidencias' | 'control' | 'bitacora' | 'sbom' = this.ruta.snapshot.data['vista'];
   protected readonly estado = estadoActividad;
   protected readonly origen = origenActividad;
   protected readonly pullRequest = GitPullRequest;

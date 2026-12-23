@@ -80,7 +80,12 @@ export interface UiColumn {
           <tr *ngFor="let row of visibleRows" [class.bg-muted]="selection.has(row)">
             <td *ngIf="selectable"><input type="checkbox" class="ui-checkbox" [checked]="selection.has(row)"
               [attr.aria-label]="'Seleccionar ' + rowLabel(row)" (change)="toggleRow(row)"></td>
-            <td *ngFor="let column of columns">{{ row[column.key] ?? '—' }}</td>
+            <td *ngFor="let column of columns">
+              <button *ngIf="column.key === actionColumn; else value" type="button" aria-haspopup="dialog"
+                class="rounded text-start font-semibold underline-offset-4 hover:underline focus-visible:underline"
+                (click)="rowActivate.emit(row)">{{ row[column.key] ?? '—' }}</button>
+              <ng-template #value>{{ row[column.key] ?? '—' }}</ng-template>
+            </td>
           </tr>
           <tr *ngIf="!visibleRows.length"><td [attr.colspan]="columnSpan" class="text-muted-foreground">{{ emptyText }}</td></tr>
         </tbody>
@@ -100,7 +105,9 @@ export class UiDataTable implements OnChanges {
   @Input() emptyText = 'No hay registros.';
   @Input() filterable = false;
   @Input() selectable = false;
+  @Input() actionColumn?: string;
   @Output() readonly selectionChange = new EventEmitter<readonly UiTableRow[]>();
+  @Output() readonly rowActivate = new EventEmitter<UiTableRow>();
   protected visibleRows: readonly UiTableRow[] = [];
   protected filter = '';
   protected readonly selection = new Set<UiTableRow>();

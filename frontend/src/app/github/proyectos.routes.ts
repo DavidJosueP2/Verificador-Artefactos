@@ -21,6 +21,7 @@ export const proyectosRutas: Routes = [
       { path: 'pull-requests/:numero', loadComponent: actividad, data: { vista: 'pr' } },
       { path: 'revisiones/:revisionId/controles/:controlId', loadComponent: revision, data: { vista: 'control' } },
       { path: 'revisiones/:revisionId/evidencias', loadComponent: revision, data: { vista: 'evidencias' } },
+      { path: 'revisiones/:revisionId/sbom', loadComponent: revision, data: { vista: 'sbom' } },
       { path: 'revisiones/:revisionId/bitacora', loadComponent: revision, data: { vista: 'bitacora' } },
       { path: 'revisiones/:revisionId', loadComponent: revision, data: { vista: 'resultado' } },
     ],

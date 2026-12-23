@@ -7,6 +7,8 @@ import { ChevronRight, CircleAlert, CircleCheck, CircleX, Download, LucideAngula
 import { exhaustMap, Subscription, takeWhile, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
 import { DecisionRevision, decisionesRevision, variantesControl } from './estado-revision';
+import { archivosSbom, OrigenSbom } from './sbom-cyclonedx';
+import { SbomRevisionComponent } from './sbom-revision.component';
 
 type EstadoControl = 'ACREDITADO' | 'REFUTADO' | 'INDETERMINADO' | 'NO_APLICA' | 'ERROR';
 
@@ -38,12 +40,12 @@ export const verificacionesApi = '/verificador-artefactos/api/verificaciones';
 @Component({
   selector: 'app-reporte-revision',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton],
+  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton, SbomRevisionComponent],
   templateUrl: './reporte-revision.component.html',
 })
 export class ReporteRevisionComponent implements OnChanges {
   @Input({ required: true }) id!: string;
-  @Input() vista: 'resultado' | 'evidencias' = 'resultado';
+  @Input() vista: 'resultado' | 'evidencias' | 'sbom' = 'resultado';
   @Input() rutaRevision: string[] = [];
   protected readonly flechaIngreso = ChevronRight;
   protected readonly iconoDescarga = Download;
@@ -74,6 +76,10 @@ export class ReporteRevisionComponent implements OnChanges {
     'evaluacion-opa.json': 'Evaluación de OPA',
     'firma.constructor.sig': 'Firma de procedencia del constructor',
     'clave-constructor.pem': 'Clave pública del constructor',
+  };
+  protected readonly origenesSbom: Partial<Record<string, OrigenSbom>> = {
+    [archivosSbom.entrega]: 'entrega',
+    [archivosSbom.repositorio]: 'repositorio',
   };
   protected revision?: Revision;
   protected catalogo?: Catalogo;
