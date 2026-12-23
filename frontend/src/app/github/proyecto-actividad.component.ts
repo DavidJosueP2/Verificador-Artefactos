@@ -5,12 +5,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChevronRight, GitBranch, GitCommitHorizontal, LucideAngularModule } from 'lucide-angular';
 import { catchError, EMPTY, exhaustMap, finalize, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { VolverComponent } from '../ui/volver.component';
 import { IconoProyectoComponent } from './icono-proyecto.component';
-import { Actividad, Proyecto, ProyectosApi, autorizarGithub, errorProyecto, estadosActividad, origenActividad, proyectoActivo } from './proyectos.api';
+import { Actividad, Proyecto, ProyectosApi, autorizarGithub, errorProyecto, estadoActividad, origenActividad, proyectoActivo } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton, IconoProyectoComponent],
+  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton, IconoProyectoComponent, VolverComponent],
   templateUrl: './proyecto-actividad.component.html',
 })
 export class ProyectoActividadComponent implements OnInit {
@@ -21,7 +22,7 @@ export class ProyectoActividadComponent implements OnInit {
   protected error = '';
   protected lanzando = false;
   protected autorizacion: string | null = null;
-  protected readonly estados = estadosActividad;
+  protected readonly estado = estadoActividad;
   protected readonly origen = origenActividad;
   protected readonly flechaIngreso = ChevronRight;
   protected readonly iconoRama = GitBranch;

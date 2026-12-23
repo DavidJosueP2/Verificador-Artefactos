@@ -7,17 +7,29 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 class ConstruccionesPostgres implements RepositorioConstrucciones {
-    private static final RowMapper<Construccion> FILA = (r, i) -> new Construccion(r.getObject("id", UUID.class),
+    private static final RowMapper<Construccion> FILA = (r, i) -> fila(r, null, r.getString("bitacora") != null);
+    private static final RowMapper<Construccion> ACTIVIDAD = (r, i) ->
+        fila(r, r.getString("decision"), r.getBoolean("bitacora_disponible"));
+    private static final String CAMPOS_ACTIVIDAD = "SELECT c.id,c.proyecto,c.revision,c.referencia,c.pr,c.comando,c.salidas," +
+        "c.estado,c.reclamo,c.creada_en,c.entrega,c.mensaje,c.check_id," +
+        "coalesce(length(c.bitacora)>0,false) AS bitacora_disponible,v.informe->>'decision' AS decision,";
+    private static final String ENTREGA = " FROM github_construccion c LEFT JOIN verificacion_entrega v ON v.id=c.entrega";
+
+    private static Construccion fila(ResultSet r, String decision, boolean bitacoraDisponible) throws SQLException {
+        return new Construccion(r.getObject("id", UUID.class),
         r.getObject("proyecto", UUID.class), r.getString("revision"), r.getString("referencia"), r.getObject("pr", Integer.class),
         r.getString("comando"), r.getString("salidas"), Construccion.Estado.valueOf(r.getString("estado")),
         r.getObject("reclamo", UUID.class), r.getTimestamp("creada_en").toInstant(), r.getObject("entrega", UUID.class),
-        r.getString("bitacora"), r.getString("mensaje"), r.getObject("check_id", Long.class));
+            r.getString("bitacora"), r.getString("mensaje"), r.getObject("check_id", Long.class), decision, bitacoraDisponible);
+    }
 
     private final JdbcTemplate jdbc;
 
@@ -26,11 +38,12 @@ class ConstruccionesPostgres implements RepositorioConstrucciones {
     }
 
     @Override public List<Construccion> listar(UUID proyecto) {
-        return jdbc.query("SELECT * FROM github_construccion WHERE proyecto=? ORDER BY creada_en DESC LIMIT 20", FILA, proyecto);
+        return jdbc.query(CAMPOS_ACTIVIDAD + "NULL::text AS bitacora" + ENTREGA +
+            " WHERE c.proyecto=? ORDER BY c.creada_en DESC LIMIT 20", ACTIVIDAD, proyecto);
     }
 
     @Override public Optional<Construccion> buscar(UUID proyecto, UUID revision) {
-        return jdbc.query("SELECT * FROM github_construccion WHERE proyecto=? AND id=?", FILA, proyecto, revision)
+        return jdbc.query(CAMPOS_ACTIVIDAD + "c.bitacora" + ENTREGA + " WHERE c.proyecto=? AND c.id=?", ACTIVIDAD, proyecto, revision)
             .stream().findFirst();
     }
 

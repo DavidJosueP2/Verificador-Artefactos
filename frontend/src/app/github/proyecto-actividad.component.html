@@ -31,7 +31,7 @@
           <ng-container *ngIf="registros?.[0] as ultima; else sinActividad">
             <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
               {{ origen(ultima) }}
-              <span uiBadge variant="secondary">{{ estados[ultima.estado] || ultima.estado }}</span>
+              <span *ngIf="estado(ultima) as resultado" uiBadge [variant]="resultado.variante">{{ resultado.etiqueta }}</span>
             </p>
             <dl class="mt-4 grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
               <div class="min-w-0">
@@ -93,7 +93,7 @@
     </section>
 
     <section *ngSwitchCase="'pr'" aria-labelledby="titulo-pr">
-      <a class="mb-3 inline-block text-sm text-muted-foreground hover:underline" [routerLink]="['/proyectos', p.id, 'pull-requests']">Volver a pull requests</a>
+      <app-volver class="mb-3" [destino]="['/proyectos', p.id, 'pull-requests']">Volver a pull requests</app-volver>
       <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 id="titulo-pr" class="text-lg font-semibold">Pull request #{{ numero }}</h2>
         <a *ngIf="revisionesPr.length" uiButton variant="secondary" size="sm"
@@ -119,7 +119,7 @@
                   <span *ngIf="r.intento">Intento {{ r.intento }}</span>
                 </p>
               </div>
-              <span uiBadge [variant]="r.estado === 'FALLIDA' ? 'outline' : 'secondary'">{{ estados[r.estado] || r.estado }}</span>
+              <span *ngIf="estado(r) as resultado" uiBadge [variant]="resultado.variante">{{ resultado.etiqueta }}</span>
             </div>
             <lucide-icon [img]="flechaIngreso" [size]="18" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
           </a>

@@ -3,20 +3,23 @@ import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { catchError, distinctUntilChanged, EMPTY, exhaustMap, map, switchMap, takeWhile, timer } from 'rxjs';
-import { UiBadge } from '../ui/primitives';
+import { UiBadge, UiButton } from '../ui/primitives';
+import { VolverComponent } from '../ui/volver.component';
 import { ReporteRevisionComponent } from '../verificaciones/reporte-revision.component';
 import { DetalleControlComponent } from '../verificaciones/detalle-control.component';
-import { Actividad, ProyectosApi, errorProyecto, estadosActividad, origenActividad, proyectoActivo } from './proyectos.api';
+import { BitacoraRevisionComponent } from './bitacora-revision.component';
+import { Actividad, ProyectosApi, errorProyecto, estadoActividad, origenActividad, proyectoActivo } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, UiBadge, ReporteRevisionComponent, DetalleControlComponent],
+  imports: [CommonModule, RouterLink, RouterLinkActive, UiBadge, UiButton, VolverComponent,
+    ReporteRevisionComponent, DetalleControlComponent, BitacoraRevisionComponent],
   templateUrl: './proyecto-revision.component.html',
 })
 export class ProyectoRevisionComponent implements OnInit {
   protected readonly proyecto = proyectoActivo(this.ruta.snapshot).proyecto;
-  protected readonly vista: 'resultado' | 'evidencias' | 'control' = this.ruta.snapshot.data['vista'];
-  protected readonly estados = estadosActividad;
+  protected readonly vista: 'resultado' | 'evidencias' | 'control' | 'bitacora' = this.ruta.snapshot.data['vista'];
+  protected readonly estado = estadoActividad;
   protected readonly origen = origenActividad;
   protected registro?: Actividad;
   protected error = '';
@@ -24,6 +27,10 @@ export class ProyectoRevisionComponent implements OnInit {
   constructor(private api: ProyectosApi, private ruta: ActivatedRoute, private destroy: DestroyRef) {}
 
   protected get control(): string { return this.ruta.snapshot.paramMap.get('controlId') ?? ''; }
+
+  protected get rutaRevision(): string[] {
+    return ['/proyectos', this.proyecto?.id ?? '', 'revisiones', this.registro?.id ?? ''];
+  }
 
   protected get fuenteZip(): string | null {
     const repo = this.proyecto?.nombreRepositorio ?? '';

@@ -14,6 +14,8 @@ import ec.edu.uta.verificador.github.dominio.Construccion;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import ec.edu.uta.verificador.github.interfaces.SesionGithub.Usuario;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -182,6 +184,23 @@ class GithubController {
         return sinCache(constructor.buscar(id, revision, usuario).<Object>map(c -> c)
             .orElseGet(() -> repositorio.ejecucion(id, revision)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))));
+    }
+
+    @GetMapping("/proyectos/{id}/revisiones/{revision}/bitacora")
+    ResponseEntity<String> bitacora(@PathVariable UUID id, @PathVariable UUID revision,
+                                   @RequestParam(defaultValue = "false") boolean descargar, HttpServletRequest req) throws IOException {
+        Construccion trabajo = constructor.buscar(id, revision, exigirIdentidadGithub(req))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        String texto = trabajo.bitacora == null ? "" : trabajo.bitacora;
+        if (trabajo.mensaje != null && !trabajo.mensaje.trim().isEmpty()) {
+            texto = "Resultado del constructor: " + trabajo.mensaje + "\n" + (texto.isEmpty() ? "" : "\n" + texto);
+        }
+        if (texto.trim().isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        ResponseEntity.BodyBuilder respuesta = ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8)).header("X-Content-Type-Options", "nosniff");
+        if (descargar) respuesta.header(HttpHeaders.CONTENT_DISPOSITION,
+            ContentDisposition.attachment().filename("compilacion-" + revision + ".log").build().toString());
+        return respuesta.body(texto);
     }
 
     @PostMapping("/proyectos")

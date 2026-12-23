@@ -11,13 +11,14 @@ import threading
 import time
 import uuid
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 MAX_FUENTE = 156 * 1024 * 1024
 MAX_EXPANSION = 400 * 1024 * 1024
 MAX_ENTREGA = 150 * 1024 * 1024
-MAX_LOG = 24000
+MAX_LOG = 256 * 1024
 MAX_SBOM = 2 * 1024 * 1024
 MAX_MANIFIESTOS = 16 * 1024 * 1024
 IMAGEN_JAVA = "eeasa-constructor:java17-node18"
@@ -181,14 +182,17 @@ def ejecutar(espacio, comando, imagen, cache=None, red="none"):
         'done; exec bash -euo pipefail -c "$1"'
     )
     salida = bytearray()
+    truncada = False
     proceso = subprocess.Popen(base + [imagen, "bash", "-euo", "pipefail", "-c", preparar, "compilar", comando],
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
     def leer():
+        nonlocal truncada
         for bloque in iter(lambda: proceso.stdout.read(4096), b""):
             salida.extend(bloque)
             if len(salida) > MAX_LOG:
                 del salida[:-MAX_LOG]
+                truncada = True
 
     colector = threading.Thread(target=leer, daemon=True)
     colector.start()
@@ -203,6 +207,8 @@ def ejecutar(espacio, comando, imagen, cache=None, red="none"):
         colector.join(timeout=5)
         proceso.stdout.close()
     detalle = salida.decode("utf-8", "replace")
+    if truncada:
+        detalle = "[Se omitió el comienzo de la salida de compilación por el límite de captura.]\n" + detalle
     if codigo == 124:
         detalle += "\nLa compilación superó el plazo del constructor."
     return codigo, detalle
@@ -295,7 +301,7 @@ class Servicio:
         id_ = str(uuid.UUID(job["id"]))
         frontera = "eeasa-" + uuid.uuid4().hex
         prefijo = (f"--{frontera}\r\nContent-Disposition: form-data; name=\"bitacora\"\r\n"
-                   "Content-Type: text/plain; charset=UTF-8\r\n\r\n").encode() + bitacora[-MAX_LOG:].encode("utf-8") + b"\r\n"
+                   "Content-Type: text/plain; charset=UTF-8\r\n\r\n").encode() + bitacora.encode("utf-8") + b"\r\n"
         partes = []
         if entrega is not None:
             partes.append(("entrega", entrega, "application/zip"))
@@ -330,30 +336,42 @@ def procesar(servicio, job, args):
         espacio.mkdir()
         fuente = base / "fuente.zip"
         entrega = base / "entrega.zip"
-        bitacora = ""
+        bitacora = []
         sbom = None
-        nota_sbom = ""
         spring_angular = job.get("perfil") == "spring-angular"
         imagen = args.imagen_java if spring_angular else args.imagen
         cache = (args.cache_java or args.cache) if spring_angular else args.cache
         try:
+            bitacora.append(evento("Descarga del código fuente de la revisión."))
             servicio.fuente(job, fuente)
             descomprimir(fuente, espacio)
+            bitacora.append(evento("Lectura de los manifiestos para el SBOM."))
             try:
                 sbom = sbom_workspace(espacio, base, args.syft, spring_angular)
             except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
-                nota_sbom = "\nNo se pudieron catalogar los manifiestos del repositorio con Syft."
-            codigo, bitacora = ejecutar(espacio, job["comando"], imagen, cache, args.red)
+                bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
+            bitacora.append(evento("Inicio del comando de compilación."))
+            codigo, salida = ejecutar(espacio, job["comando"], imagen, cache, args.red)
+            if salida:
+                bitacora.append(salida.rstrip())
+            bitacora.append(evento(f"Código de salida de la compilación: {codigo}."))
             if codigo != 0:
-                servicio.publicar(job, bitacora + f"\nCódigo de salida {codigo}.")
+                servicio.publicar(job, "\n".join(bitacora))
                 return
+            bitacora.append(evento("Empaquetado de las salidas configuradas."))
             empaquetar(espacio, job["salidas"], entrega)
         except (OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
             # Registrar el tipo de fallo sin copiar URLs firmadas ni rutas privadas del host.
             detalle = str(error) if isinstance(error, ValueError) else type(error).__name__
-            servicio.publicar(job, bitacora + "\nNo se pudo producir la entrega. " + detalle)
+            bitacora.append(evento("No se pudo producir la entrega. " + detalle))
+            servicio.publicar(job, "\n".join(bitacora))
             return
-        servicio.publicar(job, bitacora + nota_sbom, entrega, sbom)
+        bitacora.append(evento("Entrega preparada para el verificador."))
+        servicio.publicar(job, "\n".join(bitacora), entrega, sbom)
+
+
+def evento(mensaje):
+    return f"[{datetime.now(timezone.utc).isoformat(timespec='seconds')}] {mensaje}"
 
 
 def main():

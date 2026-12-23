@@ -31,6 +31,7 @@ import java.util.UUID;
 
 @Service
 public class ConstruirEnServidor {
+    private static final int LIMITE_BITACORA = 270 * 1024;
     private static final Logger LOG = LoggerFactory.getLogger(ConstruirEnServidor.class);
     public static final String BUILDER_ID = "urn:eeasa:constructor-local";
     public static final String BUILD_TYPE = "urn:eeasa:constructor-contenedor:v1";
@@ -137,7 +138,7 @@ public class ConstruirEnServidor {
             throw new IllegalArgumentException("Huella de entrega inválida.");
         }
         if (!cola.recibir(id, reclamo)) throw new FileNotFoundException();
-        String log = limitar(bitacora, 26000);
+        String log = limitar(bitacora, LIMITE_BITACORA);
         if (zip == null) {
             cola.fallar(id, "El comando falló o no produjo las salidas configuradas.", log);
             return;
@@ -153,7 +154,7 @@ public class ConstruirEnServidor {
                     firmante.firmar(procedencia).forEach((nombre, datos) -> evidencias.put(nombre, new ByteArrayInputStream(datos)));
                 } catch (IOException error) {
                     LOG.warn("No se pudo firmar la procedencia interna de la construcción {}", id, error);
-                    log = limitar((log == null ? "" : log) + "\nCosign no produjo la firma interna de la procedencia.", 26000);
+                    log = limitar((log == null ? "" : log) + "\nCosign no produjo la firma interna de la procedencia.", LIMITE_BITACORA);
                 }
             }
             if (evidencias.isEmpty()) {

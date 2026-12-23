@@ -7,6 +7,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { UiBadge, UiButton, UiInput } from '../ui/primitives';
+import { VolverComponent } from '../ui/volver.component';
+import { variantesControl } from './estado-revision';
 
 interface Paso {
   id: string;
@@ -87,7 +89,7 @@ const etiquetas: Record<string, string> = {
 @Component({
   selector: 'app-detalle-control',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, UiBadge, UiButton, UiInput],
+  imports: [CommonModule, FormsModule, RouterLink, UiBadge, UiButton, UiInput, VolverComponent],
   templateUrl: './detalle-control.component.html',
 })
 export class DetalleControlComponent implements OnChanges {
@@ -99,6 +101,7 @@ export class DetalleControlComponent implements OnChanges {
     { id: 'evidencias', nombre: 'Evidencias' }, { id: 'trazabilidad', nombre: 'Trazabilidad' },
   ];
   protected readonly etiquetas = etiquetas;
+  protected readonly variantes = variantesControl;
   protected seccion = 'resultados';
   protected detalle?: Detalle;
   protected totales: { estado: string; cantidad: number }[] = [];

@@ -18,13 +18,22 @@ public final class Construccion {
     @JsonIgnore public final UUID reclamo;
     public final Instant creadaEn;
     public final UUID entrega;
-    public final String bitacora;
+    @JsonIgnore public final String bitacora;
+    public final boolean bitacoraDisponible;
+    public final String decision;
     public final String mensaje;
     public final Long check;
 
     public Construccion(UUID id, UUID proyecto, String revision, String referencia, Integer pr, String comando,
                         String salidas, Estado estado, UUID reclamo, Instant creadaEn, UUID entrega,
                         String bitacora, String mensaje, Long check) {
+        this(id, proyecto, revision, referencia, pr, comando, salidas, estado, reclamo, creadaEn, entrega,
+            bitacora, mensaje, check, null, bitacora != null && !bitacora.trim().isEmpty());
+    }
+
+    public Construccion(UUID id, UUID proyecto, String revision, String referencia, Integer pr, String comando,
+                        String salidas, Estado estado, UUID reclamo, Instant creadaEn, UUID entrega,
+                        String bitacora, String mensaje, Long check, String decision, boolean bitacoraDisponible) {
         this.id = id;
         this.proyecto = proyecto;
         this.revision = revision;
@@ -37,6 +46,8 @@ public final class Construccion {
         this.creadaEn = creadaEn;
         this.entrega = entrega;
         this.bitacora = bitacora;
+        this.bitacoraDisponible = bitacoraDisponible;
+        this.decision = decision;
         this.mensaje = mensaje;
         this.check = check;
     }

@@ -32,8 +32,10 @@ export class UiButton {
   host: { class: 'ui-badge', '[attr.data-variant]': 'variant' },
 })
 export class UiBadge {
-  @Input() variant: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' = 'default';
+  @Input() variant: BadgeVariant = 'default';
 }
+
+export type BadgeVariant = 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning' | 'info';
 
 @Directive({
   selector: 'input[uiInput], textarea[uiTextarea], select[uiNativeSelect]',

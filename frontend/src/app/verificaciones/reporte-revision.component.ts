@@ -3,9 +3,10 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ChevronRight, Download, LucideAngularModule } from 'lucide-angular';
+import { ChevronRight, CircleAlert, CircleCheck, CircleX, Download, LucideAngularModule } from 'lucide-angular';
 import { exhaustMap, Subscription, takeWhile, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { DecisionRevision, decisionesRevision, variantesControl } from './estado-revision';
 
 type EstadoControl = 'ACREDITADO' | 'REFUTADO' | 'INDETERMINADO' | 'NO_APLICA' | 'ERROR';
 
@@ -26,7 +27,7 @@ interface Revision {
   informe?: {
     perfil: string;
     sha256: string;
-    decision: 'SATISFACE_PERFIL' | 'NO_SATISFACE_PERFIL' | 'NO_DETERMINADA';
+    decision: DecisionRevision;
     controles: Array<{ id: string; disposiciones: string[]; estado: EstadoControl; detalle: string }>;
     evidencias: Record<string, string>;
   };
@@ -46,14 +47,21 @@ export class ReporteRevisionComponent implements OnChanges {
   @Input() rutaRevision: string[] = [];
   protected readonly flechaIngreso = ChevronRight;
   protected readonly iconoDescarga = Download;
+  protected readonly decisiones = decisionesRevision;
+  protected readonly variantes = variantesControl;
+  protected readonly iconosDecision = {
+    SATISFACE_PERFIL: CircleCheck, NO_SATISFACE_PERFIL: CircleX, NO_DETERMINADA: CircleAlert,
+  };
+  protected get acreditados(): number {
+    return this.revision?.informe?.controles.filter(control => control.estado === 'ACREDITADO').length ?? 0;
+  }
   protected get fichas(): string[] { return this.catalogo?.fichas ?? ['LOCAL-01']; }
 
   protected readonly api = verificacionesApi;
   protected readonly estados = {
-    EN_COLA: 'En cola', EN_EJECUCION: 'Verificando', COMPLETADA: 'Completada', FALLIDA: 'Fallida',
+    EN_COLA: 'En cola', EN_EJECUCION: 'Verificando', COMPLETADA: 'Sin veredicto', FALLIDA: 'Ejecución fallida',
     ACREDITADO: 'Acreditado', REFUTADO: 'Refutado', INDETERMINADO: 'Indeterminado',
-    NO_APLICA: 'No aplica', ERROR: 'Error', SATISFACE_PERFIL: 'Satisface el perfil',
-    NO_SATISFACE_PERFIL: 'No satisface el perfil', NO_DETERMINADA: 'Decisión indeterminada',
+    NO_APLICA: 'No aplica', ERROR: 'Error técnico',
   };
   protected readonly nombresArchivo: Record<string, string> = {
     'inventario.json': 'Inventario de archivos',

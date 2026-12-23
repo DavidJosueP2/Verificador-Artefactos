@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
+import { DecisionRevision, decisionesRevision, EstadoVisual } from '../verificaciones/estado-revision';
 
 export const githubApi = '/verificador-artefactos/api/github';
 
@@ -55,7 +56,8 @@ interface ConstruccionServidor {
   pr: number | null;
   estado: string;
   entrega?: string;
-  bitacora?: string;
+  bitacoraDisponible?: boolean;
+  decision?: DecisionRevision;
   mensaje?: string;
   creadaEn: string;
 }
@@ -71,7 +73,8 @@ export type Actividad = {
   intento?: number;
   fecha?: string;
   rama?: string;
-  bitacora?: string;
+  bitacoraDisponible?: boolean;
+  decision?: DecisionRevision;
   aviso?: string;
   conclusion?: string;
   commitDeCheck?: boolean;
@@ -134,6 +137,14 @@ export class ProyectosApi {
     ).pipe(map(actividad));
   }
 
+  rutaBitacora(id: string, revision: string) {
+    return this.ruta(id) + '/revisiones/' + encodeURIComponent(revision) + '/bitacora';
+  }
+
+  bitacora(id: string, revision: string) {
+    return this.http.get(this.rutaBitacora(id, revision), { responseType: 'text' });
+  }
+
   private ruta(id: string) { return githubApi + '/proyectos/' + encodeURIComponent(id); }
 }
 
@@ -150,7 +161,8 @@ function actividad(registro: ConstruccionServidor | EjecucionGithub): Actividad 
   return {
     id: registro.id, tipo: 'servidor', commit: registro.revision, estado: registro.estado,
     entrega: registro.entrega, pr: registro.pr ?? undefined, fecha: registro.creadaEn,
-    rama: registro.referencia.replace(/^refs\/heads\//, ''), bitacora: registro.bitacora, aviso: registro.mensaje,
+    rama: registro.referencia.replace(/^refs\/heads\//, ''), bitacoraDisponible: registro.bitacoraDisponible,
+    decision: registro.decision, aviso: registro.mensaje,
   };
 }
 
@@ -184,13 +196,34 @@ export const cargarProyecto: ResolveFn<ProyectoCargado> = route => inject(Proyec
     sinSesion: error.status === 401,
   })));
 
-export const estadosActividad: Record<string, string> = {
-  PENDIENTE: 'Pendiente', ESPERA_REVISION: 'Verificando', PUBLICAR: 'Publicando',
-  TERMINADA: 'Publicada', FALLIDA: 'Fallida', neutral: 'Preliminar', failure: 'Refutado',
-  success: 'Satisface el perfil', cancelled: 'Cancelada', action_required: 'Requiere atención',
-  EN_COLA: 'En cola', COMPILANDO: 'Compilando', RECIBIENDO: 'Recibiendo entrega',
-  VERIFICANDO: 'Verificando', COMPLETADA: 'Completada',
+const estadosActividad: Record<string, EstadoVisual> = {
+  PENDIENTE: { etiqueta: 'En cola', variante: 'secondary' },
+  EN_COLA: { etiqueta: 'En cola', variante: 'secondary' },
+  COMPILANDO: { etiqueta: 'Compilando', variante: 'info' },
+  RECIBIENDO: { etiqueta: 'Recibiendo entrega', variante: 'info' },
+  ESPERA_REVISION: { etiqueta: 'Verificando', variante: 'info' },
+  VERIFICANDO: { etiqueta: 'Verificando', variante: 'info' },
+  PUBLICAR: { etiqueta: 'Publicando', variante: 'info' },
+  FALLIDA: { etiqueta: 'Ejecución fallida', variante: 'destructive' },
 };
+
+const conclusiones: Record<string, EstadoVisual> = {
+  success: decisionesRevision.SATISFACE_PERFIL,
+  failure: decisionesRevision.NO_SATISFACE_PERFIL,
+  neutral: decisionesRevision.NO_DETERMINADA,
+  cancelled: { etiqueta: 'Cancelada', variante: 'secondary' },
+  action_required: { etiqueta: 'Requiere atención', variante: 'warning' },
+};
+
+const sinDecision: EstadoVisual = { etiqueta: 'Sin veredicto', variante: 'secondary' };
+
+export function estadoActividad(registro: Actividad): EstadoVisual {
+  if (registro.decision && decisionesRevision[registro.decision]) return decisionesRevision[registro.decision];
+  if (registro.conclusion && (registro.estado === 'TERMINADA' || registro.estado === 'PUBLICAR')) {
+    return conclusiones[registro.conclusion] || sinDecision;
+  }
+  return estadosActividad[registro.estado] || sinDecision;
+}
 
 export function origenActividad(registro: Actividad): string {
   if (registro.pr) return 'Pull request #' + registro.pr;

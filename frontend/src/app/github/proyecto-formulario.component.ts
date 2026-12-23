@@ -5,12 +5,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, of, Subscription, switchMap } from 'rxjs';
 import { UiButton, UiInput } from '../ui/primitives';
+import { VolverComponent } from '../ui/volver.component';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { ConexionGithub, Proyecto, ProyectosApi, RepositorioGithub, autorizarGithub, avisoConexion, errorProyecto, proyectoActivo } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiInput, UiSelect],
+  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiInput, UiSelect, VolverComponent],
   templateUrl: './proyecto-formulario.component.html',
 })
 export class ProyectoFormularioComponent implements OnInit {

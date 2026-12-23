@@ -18,38 +18,40 @@
   </ng-container>
 
   <ng-container *ngIf="r.informe as informe">
-    <section *ngIf="r.estado === 'COMPLETADA' && informe.sha256" class="mb-4 min-w-0 rounded-xl bg-card p-5"
-      aria-labelledby="titulo-artefacto">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0">
-          <h3 id="titulo-artefacto" class="text-base font-semibold">Artefacto evaluado</h3>
+    <ng-template #artefacto>
+      <div *ngIf="r.estado === 'COMPLETADA' && informe.sha256" class="flex flex-wrap items-center justify-between gap-3 p-5">
+        <div class="min-w-0 flex-1 basis-60">
+          <p class="text-sm font-semibold">Artefacto evaluado</p>
           <p class="mt-1 break-all text-sm text-muted-foreground">{{ r.archivo }} · {{ r.bytes | number }} bytes</p>
+          <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ informe.sha256 }}</p>
         </div>
         <a uiButton variant="secondary" [href]="api + '/' + r.id + '/artefacto'">
           <lucide-icon [img]="iconoDescarga" [size]="16" aria-hidden="true"></lucide-icon>
           Descargar artefacto
         </a>
       </div>
-      <dl class="mt-3">
-        <dt class="text-xs text-muted-foreground">SHA-256</dt>
-        <dd class="mt-1 break-all font-mono text-xs">{{ informe.sha256 }}</dd>
-      </dl>
-    </section>
+    </ng-template>
 
-    <div *ngIf="vista === 'resultado'; else evidencias" class="grid gap-4">
-      <section class="min-w-0 rounded-xl bg-card p-5" aria-label="Decisión">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h3 class="text-base font-semibold">{{ estados[informe.decision] }}</h3>
+    <div *ngIf="vista === 'resultado'; else evidencias" class="grid gap-6">
+      <section class="min-w-0 divide-y divide-border rounded-xl bg-card" aria-labelledby="veredicto-revision">
+        <div class="flex items-start gap-3 p-5" *ngIf="decisiones[informe.decision] as decision">
+          <span uiBadge class="!p-2" [variant]="decision.variante" aria-hidden="true">
+            <lucide-icon [img]="iconosDecision[informe.decision]" [size]="19"></lucide-icon>
+          </span>
+          <div class="min-w-0">
+            <h3 id="veredicto-revision" class="text-lg font-semibold">{{ decision.etiqueta }}</h3>
             <p class="mt-1 break-all text-sm text-muted-foreground">{{ informe.perfil }}</p>
           </div>
-          <span uiBadge [variant]="informe.decision === 'SATISFACE_PERFIL' ? 'success' : 'secondary'">{{ estados[r.estado] }}</span>
         </div>
+        <ng-container *ngTemplateOutlet="artefacto"></ng-container>
       </section>
 
-      <section class="overflow-hidden rounded-xl bg-card" aria-label="Controles evaluados">
-        <h3 class="px-5 pt-4 text-sm font-semibold">Controles evaluados</h3>
-        <ul class="divide-y divide-border">
+      <section aria-labelledby="controles-evaluados">
+        <header class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="controles-evaluados" class="text-base font-semibold">Controles evaluados</h3>
+          <span class="text-sm tabular-nums text-muted-foreground">{{ acreditados }} de {{ informe.controles.length }} acreditados</span>
+        </header>
+        <ul class="divide-y divide-border overflow-hidden rounded-xl bg-card">
           <li *ngFor="let control of informe.controles">
             <a *ngIf="rutaRevision.length && fichas.includes(control.id); else resumenControl"
               [routerLink]="rutaRevision.concat('controles', control.id)"
@@ -59,7 +61,7 @@
                   <p class="break-words text-sm font-semibold">{{ control.id }} · {{ nombre(control.id) }}</p>
                   <p class="mt-1 break-words text-sm text-muted-foreground">{{ control.detalle }}</p>
                 </div>
-                <span uiBadge class="shrink-0" [variant]="control.estado === 'ACREDITADO' ? 'success' : 'secondary'">{{ estados[control.estado] }}</span>
+                <span uiBadge class="shrink-0" [variant]="variantes[control.estado]">{{ estados[control.estado] }}</span>
               </div>
               <lucide-icon [img]="flechaIngreso" [size]="18" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
             </a>
@@ -75,7 +77,7 @@
                 </ng-container>
               </div>
             </div>
-            <span class="justify-self-start" uiBadge [variant]="control.estado === 'ACREDITADO' ? 'success' : 'secondary'">{{ estados[control.estado] }}</span>
+            <span class="justify-self-start" uiBadge [variant]="variantes[control.estado]">{{ estados[control.estado] }}</span>
             </div>
             </ng-template>
           </li>
@@ -84,6 +86,7 @@
     </div>
 
     <ng-template #evidencias>
+      <h3 class="mb-3 text-base font-semibold">Archivos de evidencia</h3>
       <ng-container *ngIf="informe.evidencias | keyvalue as archivos">
         <ul *ngIf="archivos.length; else sinEvidencias" class="divide-y divide-border overflow-hidden rounded-xl bg-card">
           <li *ngFor="let archivo of archivos" class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
@@ -98,6 +101,10 @@
         </ul>
         <ng-template #sinEvidencias><p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">La revisión quedó sin archivos de evidencia.</p></ng-template>
       </ng-container>
+      <section *ngIf="r.estado === 'COMPLETADA' && informe.sha256" class="mt-4 min-w-0 rounded-xl bg-card"
+        aria-label="Artefacto evaluado">
+        <ng-container *ngTemplateOutlet="artefacto"></ng-container>
+      </section>
     </ng-template>
   </ng-container>
 </ng-container>

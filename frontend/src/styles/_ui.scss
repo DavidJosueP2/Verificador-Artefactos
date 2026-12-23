@@ -35,6 +35,8 @@
   .ui-badge[data-variant='outline'] { @apply border border-border bg-transparent text-foreground; }
   .ui-badge[data-variant='destructive'] { @apply bg-destructive-surface text-destructive; }
   .ui-badge[data-variant='success'] { @apply bg-success-surface text-success; }
+  .ui-badge[data-variant='warning'] { @apply bg-warning-surface text-warning; }
+  .ui-badge[data-variant='info'] { @apply bg-info-surface text-info; }
   .ui-avatar { @apply relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-xs font-semibold text-accent-foreground; }
   .ui-avatar img { @apply absolute inset-0 size-full object-cover; }
   .ui-breadcrumb, .ui-navigation-menu, .ui-menubar { @apply flex flex-wrap items-center gap-2 text-sm; }
