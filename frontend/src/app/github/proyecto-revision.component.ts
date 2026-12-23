@@ -25,15 +25,12 @@ export class ProyectoRevisionComponent implements OnInit {
   protected readonly pullRequest = GitPullRequest;
   protected readonly externo = ExternalLink;
   protected registro?: Actividad;
+  protected rutaRevision: string[] = [];
   protected error = '';
 
   constructor(private api: ProyectosApi, private ruta: ActivatedRoute, private destroy: DestroyRef) {}
 
   protected get control(): string { return this.ruta.snapshot.paramMap.get('controlId') ?? ''; }
-
-  protected get rutaRevision(): string[] {
-    return ['/proyectos', this.proyecto?.id ?? '', 'revisiones', this.registro?.id ?? ''];
-  }
 
   protected get enlacePr(): string | null {
     const repo = this.proyecto?.nombreRepositorio;
@@ -50,6 +47,7 @@ export class ProyectoRevisionComponent implements OnInit {
       distinctUntilChanged(),
       switchMap(id => {
         this.registro = undefined;
+        this.rutaRevision = ['/proyectos', proyectoId, 'revisiones', id];
         this.error = '';
         return timer(0, 3500).pipe(
           exhaustMap(() => this.api.revision(proyectoId, id)),

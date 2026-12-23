@@ -3,9 +3,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { Eye, EyeOff, LucideAngularModule } from 'lucide-angular';
+import { Eye, EyeOff, Github, Layers3, LucideAngularModule, PackageCheck } from 'lucide-angular';
 import { UiButton, UiInput } from '../ui/primitives';
 import { SesionService } from './sesion.service';
 import { autorizarGithub, avisoConexion } from '../github/proyectos.api';
@@ -13,8 +13,9 @@ import { destinoAcceso } from './sesion.guard';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, UiButton, UiInput],
+  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, UiButton, UiInput],
   templateUrl: './acceso.component.html',
+  styleUrls: ['./acceso.component.scss'],
 })
 export class AccesoComponent implements OnInit {
   protected registro = false;
@@ -26,6 +27,9 @@ export class AccesoComponent implements OnInit {
   protected error = '';
   protected readonly iconoVerClave = Eye;
   protected readonly iconoOcultarClave = EyeOff;
+  protected readonly iconoGithub = Github;
+  protected readonly iconoMarca = Layers3;
+  protected readonly iconoArtefacto = PackageCheck;
 
   protected readonly volver: string;
 

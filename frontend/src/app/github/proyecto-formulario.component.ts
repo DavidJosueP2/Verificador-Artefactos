@@ -3,6 +3,7 @@ import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { LucideAngularModule, Plus } from 'lucide-angular';
 import { finalize, of, Subscription, switchMap } from 'rxjs';
 import { UiButton, UiInput } from '../ui/primitives';
 import { VolverComponent } from '../ui/volver.component';
@@ -11,10 +12,11 @@ import { ConexionGithub, Proyecto, ProyectosApi, RepositorioGithub, autorizarGit
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiInput, UiSelect, VolverComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, UiButton, UiInput, UiSelect, VolverComponent],
   templateUrl: './proyecto-formulario.component.html',
 })
 export class ProyectoFormularioComponent implements OnInit {
+  protected readonly agregar = Plus;
   protected conexion?: ConexionGithub;
   protected proyecto?: Proyecto;
   protected get instalacion(): string | null {

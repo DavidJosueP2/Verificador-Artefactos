@@ -1,53 +1,81 @@
-<section class="mx-auto w-full max-w-md px-4 py-10 sm:py-16" aria-labelledby="titulo-acceso">
-  <div class="rounded-2xl bg-card p-6 sm:p-8">
-    <h1 id="titulo-acceso" class="font-serif text-3xl font-medium tracking-tight">
-      {{ registro ? 'Crear cuenta' : 'Iniciar sesión' }}
-    </h1>
+<section class="acceso" aria-labelledby="titulo-acceso">
+  <div class="acceso-contenido">
+    <a routerLink="/" class="inline-flex w-fit items-center gap-2 rounded-control text-xl leading-tight tracking-tight">
+      <lucide-icon [img]="iconoMarca" [size]="18" aria-hidden="true"></lucide-icon>
+      <span class="whitespace-nowrap"><span class="font-sans font-extrabold">Consta</span>&ngsp;<span class="font-serif font-normal italic">Origen</span></span>
+    </a>
 
-    <form class="mt-6 grid gap-4" (ngSubmit)="ingresar(formulario)" #formulario="ngForm">
-      <label *ngIf="registro" class="grid gap-2 text-sm font-semibold">
-        Nombre
-        <input uiInput type="text" name="nombre" [(ngModel)]="nombre" autocomplete="name" maxlength="100" required>
-      </label>
-
-      <label class="grid gap-2 text-sm font-semibold">
-        Correo electrónico
-        <input uiInput type="email" name="correo" [(ngModel)]="correo"
-          [attr.autocomplete]="registro ? 'email' : 'username'" maxlength="254" required email>
-      </label>
-
-      <div class="grid gap-2">
-        <label for="clave-acceso" class="text-sm font-semibold">Contraseña</label>
-        <div class="relative">
-          <input uiInput id="clave-acceso" class="pr-11" [type]="mostrarClave ? 'text' : 'password'"
-            name="clave" [(ngModel)]="clave" [attr.autocomplete]="registro ? 'new-password' : 'current-password'"
-            [minlength]="registro ? 12 : 1" maxlength="128"
-            [attr.aria-describedby]="registro ? 'ayuda-clave' : null" required>
-          <button uiButton variant="ghost" size="icon" type="button" class="absolute inset-y-0 end-0 rounded-control"
-            [attr.aria-label]="mostrarClave ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-            (click)="mostrarClave = !mostrarClave">
-            <lucide-icon [img]="mostrarClave ? iconoOcultarClave : iconoVerClave" [size]="16" aria-hidden="true"></lucide-icon>
+    <div class="acceso-formulario">
+      <header class="mb-6">
+        <h1 id="titulo-acceso" class="acceso-titulo font-serif font-medium" aria-live="polite">
+          {{ registro ? 'Crear cuenta' : 'Iniciar sesión' }}
+        </h1>
+        <p class="mt-2 text-sm text-muted-foreground">
+          {{ registro ? '¿Ya tienes cuenta?' : '¿Primera vez aquí?' }}
+          <button type="button" (click)="cambiarModo()" [disabled]="enviando"
+            class="rounded py-1 font-semibold text-foreground underline underline-offset-4 hover:text-muted-foreground disabled:opacity-50">
+            {{ registro ? 'Inicia sesión' : 'Crea una cuenta' }}
           </button>
+        </p>
+      </header>
+
+      <ng-container *ngIf="sesion.estado()?.githubDisponible">
+        <a uiButton variant="outline" size="lg" class="w-full" [href]="autorizar">
+          <lucide-icon [img]="iconoGithub" aria-hidden="true"></lucide-icon>
+          Continuar con GitHub
+        </a>
+        <div class="acceso-divisor my-5 text-xs">o con correo electrónico</div>
+      </ng-container>
+
+      <form class="grid gap-4" (ngSubmit)="ingresar(formulario)" #formulario="ngForm">
+        <label *ngIf="registro" class="grid gap-2 text-sm font-semibold">
+          Nombre
+          <input uiInput class="h-11" type="text" name="nombre" [(ngModel)]="nombre" autocomplete="name" maxlength="100" required>
+        </label>
+
+        <label class="grid gap-2 text-sm font-semibold">
+          Correo electrónico
+          <input uiInput class="h-11" type="email" name="correo" [(ngModel)]="correo"
+            [attr.autocomplete]="registro ? 'email' : 'username'" maxlength="254" required email>
+        </label>
+
+        <div class="grid gap-2">
+          <label for="clave-acceso" class="text-sm font-semibold">Contraseña</label>
+          <div class="relative">
+            <input uiInput id="clave-acceso" class="h-11 pr-12" [type]="mostrarClave ? 'text' : 'password'"
+              name="clave" [(ngModel)]="clave" [attr.autocomplete]="registro ? 'new-password' : 'current-password'"
+              [minlength]="registro ? 12 : 1" maxlength="128"
+              [attr.aria-describedby]="registro ? 'ayuda-clave' : null" required>
+            <button uiButton variant="ghost" size="icon" type="button" class="absolute end-0.5 top-0.5 rounded-control"
+              [attr.aria-label]="mostrarClave ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              (click)="mostrarClave = !mostrarClave">
+              <lucide-icon [img]="mostrarClave ? iconoOcultarClave : iconoVerClave" [size]="16" aria-hidden="true"></lucide-icon>
+            </button>
+          </div>
+          <p *ngIf="registro" id="ayuda-clave" class="text-xs text-muted-foreground">Usa al menos 12 caracteres.</p>
         </div>
-        <p *ngIf="registro" id="ayuda-clave" class="text-xs text-muted-foreground">Usa al menos 12 caracteres.</p>
-      </div>
 
-      <p *ngIf="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
-      <button uiButton type="submit" class="mt-1 w-full" [disabled]="formulario.invalid || enviando">
-        {{ enviando ? 'Procesando…' : registro ? 'Crear cuenta' : 'Iniciar sesión' }}
-      </button>
-    </form>
-
-    <div *ngIf="sesion.estado()?.githubDisponible" class="mt-4">
-      <a uiButton variant="secondary" class="w-full" [href]="autorizar">Continuar con GitHub</a>
+        <p *ngIf="error" class="rounded-control bg-destructive-surface px-3 py-2.5 text-sm text-destructive" role="alert">{{ error }}</p>
+        <button uiButton size="lg" type="submit" class="mt-1 w-full" [disabled]="formulario.invalid || enviando">
+          {{ enviando ? 'Procesando…' : registro ? 'Crear cuenta' : 'Iniciar sesión' }}
+        </button>
+      </form>
     </div>
-
-    <p class="mt-5 text-sm text-muted-foreground">
-      {{ registro ? '¿Ya tienes cuenta?' : '¿Primera vez aquí?' }}
-      <button type="button" (click)="cambiarModo()" [disabled]="enviando"
-        class="rounded font-semibold text-foreground underline underline-offset-4">
-        {{ registro ? 'Inicia sesión' : 'Crea una cuenta' }}
-      </button>
-    </p>
   </div>
+
+  <aside class="acceso-imagen" aria-labelledby="titulo-verificador">
+    <!-- Fotografía de Taylor Vick en Unsplash: https://unsplash.com/photos/cable-network-M5tzZtFCOfs -->
+    <img src="assets/acceso-artefactos.webp" alt="" width="1450" height="814" fetchpriority="high">
+    <div class="acceso-vidrio">
+      <span class="acceso-simbolo" aria-hidden="true">
+        <lucide-icon [img]="iconoArtefacto" [size]="26"></lucide-icon>
+      </span>
+      <h2 id="titulo-verificador" class="font-serif text-2xl font-medium tracking-tight sm:text-3xl">
+        Verificación de artefactos
+      </h2>
+      <p class="acceso-descripcion text-sm">
+        Consulta el inventario, la procedencia y los resultados asociados a tus compilaciones.
+      </p>
+    </div>
+  </aside>
 </section>

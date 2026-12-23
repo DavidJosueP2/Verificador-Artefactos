@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, Input, OnChanges } from '@angular/core';
+import { Component, DestroyRef, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -124,7 +124,9 @@ export class DetalleControlComponent implements OnChanges {
     });
   }
 
-  ngOnChanges(): void { this.consultar(); }
+  ngOnChanges(cambios: SimpleChanges): void {
+    if (cambios['entrega'] || cambios['control']) this.consultar();
+  }
 
   protected get estado(): string {
     return this.detalle?.evaluacion?.estado ?? this.detalle?.resultado?.estado ?? '';

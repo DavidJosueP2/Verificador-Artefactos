@@ -1,8 +1,8 @@
-<header class="bg-card">
+<header *ngIf="!enAcceso" class="bg-card">
   <nav class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8" aria-label="Principal">
-    <a routerLink="/" class="inline-flex min-w-0 items-center gap-2 rounded font-serif text-lg font-semibold text-foreground">
+    <a routerLink="/" class="inline-flex min-w-0 items-center gap-1.5 rounded text-base leading-tight tracking-tight text-foreground sm:gap-2 sm:text-xl">
       <lucide-icon name="layers-3" class="size-4 shrink-0" aria-hidden="true"></lucide-icon>
-      Verificador
+      <span class="whitespace-nowrap"><span class="font-sans font-extrabold">Consta</span>&ngsp;<span class="font-serif font-normal italic">Origen</span></span>
     </a>
     <div class="flex shrink-0 items-center gap-2 sm:gap-4">
       <a *ngIf="sesion.estado()?.usuario; else iniciarSesion" routerLink="/proyectos"

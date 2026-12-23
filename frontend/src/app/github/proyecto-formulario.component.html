@@ -1,4 +1,4 @@
-<section [class]="proyecto ? '' : 'mx-auto max-w-4xl px-4 py-7 sm:px-8 sm:py-10'" aria-labelledby="titulo-configuracion">
+<section [class]="proyecto ? '' : 'mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-10'" aria-labelledby="titulo-configuracion">
   <app-volver *ngIf="!proyecto" class="mb-3" destino="/proyectos">Volver a proyectos</app-volver>
   <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
     <div>
@@ -90,6 +90,7 @@
     </ng-template>
     <div class="flex flex-wrap items-center gap-2 sm:col-span-2">
       <button uiButton type="submit" [disabled]="!puedeGuardar">
+        <lucide-icon *ngIf="!proyecto" [img]="agregar" aria-hidden="true"></lucide-icon>
         {{ guardando ? 'Procesando…' : proyecto && !proyecto.activo ? 'Guardar y reactivar' : 'Guardar proyecto' }}
       </button>
       <a uiButton variant="ghost" [routerLink]="volver">Cancelar</a>

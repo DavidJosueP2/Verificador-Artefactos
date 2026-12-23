@@ -4,7 +4,10 @@
       <h1 id="titulo-proyectos" class="font-serif text-3xl font-medium tracking-tight">Proyectos</h1>
       <p class="mt-1 text-sm text-muted-foreground">Repositorios vinculados al verificador.</p>
     </div>
-    <a uiButton routerLink="/proyectos/nuevo">Agregar proyecto</a>
+    <a uiButton routerLink="/proyectos/nuevo">
+      <lucide-icon [img]="agregar" aria-hidden="true"></lucide-icon>
+      Agregar proyecto
+    </a>
   </header>
 
   <p *ngIf="aviso" class="mb-4 text-sm text-muted-foreground" role="status">{{ aviso }}</p>

@@ -1,0 +1,115 @@
+.acceso {
+  display: grid;
+  min-height: 100svh;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  gap: clamp(1rem, 2vw, 1.5rem);
+  background: var(--background);
+}
+
+.acceso-imagen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 22rem;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 1.25rem;
+  padding: clamp(1.25rem, 5vw, 3rem);
+  background: #202825;
+}
+
+.acceso-imagen img {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+.acceso-vidrio {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.875rem;
+  width: min(100%, 17rem);
+  aspect-ratio: 1;
+  border: 1px solid rgb(247 252 248 / 0.28);
+  border-radius: var(--radius-surface);
+  padding: clamp(1.125rem, 3vw, 2rem);
+  background: rgb(16 25 21 / 0.69);
+  color: #f7fcf8;
+  text-align: center;
+  backdrop-filter: blur(15px) saturate(125%);
+}
+
+.acceso-simbolo {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-control);
+  background: rgb(212 247 224 / 0.13);
+  color: #d4f7e0;
+}
+
+.acceso-descripcion {
+  max-width: 29ch;
+  color: #dce9df;
+}
+
+.acceso-contenido {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  min-width: 0;
+  gap: clamp(2rem, 5vw, 4rem);
+  padding: clamp(0.5rem, 3vw, 1.75rem) clamp(0.5rem, 3vw, 1.75rem) 2rem;
+}
+
+.acceso-formulario {
+  width: min(100%, 23rem);
+  margin-inline: auto;
+}
+
+.acceso-titulo {
+  font-size: clamp(2rem, 4vw, 2.875rem);
+  line-height: 1.07;
+  letter-spacing: -0.03em;
+}
+
+.acceso-divisor {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.acceso-divisor::before,
+.acceso-divisor::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: "";
+}
+
+@media (min-width: 48rem) {
+  .acceso {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  }
+
+  .acceso-formulario {
+    align-self: center;
+    margin-block-end: 2.25rem;
+  }
+
+  .acceso-imagen {
+    min-height: 0;
+  }
+
+  .acceso-vidrio {
+    width: min(100%, 21rem);
+  }
+}

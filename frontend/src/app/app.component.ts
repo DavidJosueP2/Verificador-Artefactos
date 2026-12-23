@@ -27,6 +27,12 @@ export class AppComponent implements OnInit {
   constructor(protected sesion: SesionService, protected tema: TemaService,
               private router: Router, private destroy: DestroyRef) {}
 
+  protected get enAcceso(): boolean {
+    return this.router.isActive('/acceso', {
+      paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored',
+    });
+  }
+
   ngOnInit(): void {
     this.sesion.actualizar().subscribe({ error: () => this.errorSesion = 'No se pudo consultar la sesión.' });
     this.router.events.pipe(
