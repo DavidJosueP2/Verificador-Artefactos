@@ -166,6 +166,13 @@ class GithubController {
         return sinCache(proyectoPropio(id, exigirIdentidadGithub(req)));
     }
 
+    @GetMapping("/proyectos/{id}/instalacion")
+    ResponseEntity<Void> administrarInstalacion(@PathVariable UUID id, HttpServletRequest req) throws IOException {
+        ProyectoGithub proyecto = proyectoPropio(id, exigirIdentidadGithub(req));
+        exigirConfiguracion();
+        return redirigir(github.administrarInstalacion(proyecto));
+    }
+
     @GetMapping("/proyectos/{id}/icono")
     ResponseEntity<byte[]> icono(@PathVariable UUID id, HttpServletRequest req) {
         ProyectoGithub proyecto = proyectoPropio(id, exigirIdentidadGithub(req));

@@ -12,6 +12,7 @@ public interface GithubRemoto {
     boolean habilitado();
     URI autorizar(String estado, String desafio);
     URI instalar();
+    URI administrarInstalacion(ProyectoGithub proyecto) throws IOException;
     URI interfaz();
     String intercambio(String codigo, String verificador) throws IOException;
     JsonNode usuario(String token) throws IOException;

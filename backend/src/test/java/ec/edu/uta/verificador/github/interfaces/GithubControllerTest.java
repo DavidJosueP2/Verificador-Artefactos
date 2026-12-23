@@ -95,6 +95,25 @@ class GithubControllerTest {
     }
 
     @Test
+    void administraLaInstalacionDelProyectoParaSuTitular() throws Exception {
+        UUID id = UUID.randomUUID();
+        ProyectoGithub proyecto = new ProyectoGithub(id, 9, 10, 20, "eeasa/portal", "Portal",
+            30, "eeasa-entrega-{intento}", true);
+        URI destino = URI.create("https://github.com/organizations/eeasa/settings/installations/10");
+        when(repo.proyecto(id)).thenReturn(Optional.of(proyecto));
+        when(github.habilitado()).thenReturn(true);
+        when(github.administrarInstalacion(proyecto)).thenReturn(destino);
+
+        String ruta = "/api/github/proyectos/" + id + "/instalacion";
+        mvc.perform(get(ruta)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ruta).session(sesion(new Cuenta(8, "Otra cuenta", 8L))))
+            .andExpect(status().isNotFound());
+        verifyNoInteractions(github);
+        mvc.perform(get(ruta).session(sesion(new Cuenta(9, "Cuenta titular", 9L))))
+            .andExpect(status().isSeeOther()).andExpect(redirectedUrl(destino.toString()));
+    }
+
+    @Test
     void accesoConCorreoPuedeConsultarProyectosSinTokenDeGithub() throws Exception {
         UUID id = UUID.randomUUID();
         ProyectoGithub proyecto = new ProyectoGithub(id, 9, 10, 20, "eeasa/portal", "Portal",

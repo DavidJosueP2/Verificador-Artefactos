@@ -2,17 +2,18 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { ExternalLink, GitPullRequest, LucideAngularModule } from 'lucide-angular';
 import { catchError, distinctUntilChanged, EMPTY, exhaustMap, map, switchMap, takeWhile, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
 import { VolverComponent } from '../ui/volver.component';
 import { ReporteRevisionComponent } from '../verificaciones/reporte-revision.component';
 import { DetalleControlComponent } from '../verificaciones/detalle-control.component';
 import { BitacoraRevisionComponent } from './bitacora-revision.component';
-import { Actividad, ProyectosApi, errorProyecto, estadoActividad, origenActividad, proyectoActivo } from './proyectos.api';
+import { Actividad, ProyectosApi, errorProyecto, estadoActividad, origenActividad, proyectoActivo, urlRepositorio } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, UiBadge, UiButton, VolverComponent,
+  imports: [CommonModule, RouterLink, RouterLinkActive, UiBadge, UiButton, VolverComponent, LucideAngularModule,
     ReporteRevisionComponent, DetalleControlComponent, BitacoraRevisionComponent],
   templateUrl: './proyecto-revision.component.html',
 })
@@ -21,6 +22,8 @@ export class ProyectoRevisionComponent implements OnInit {
   protected readonly vista: 'resultado' | 'evidencias' | 'control' | 'bitacora' = this.ruta.snapshot.data['vista'];
   protected readonly estado = estadoActividad;
   protected readonly origen = origenActividad;
+  protected readonly pullRequest = GitPullRequest;
+  protected readonly externo = ExternalLink;
   protected registro?: Actividad;
   protected error = '';
 
@@ -32,13 +35,11 @@ export class ProyectoRevisionComponent implements OnInit {
     return ['/proyectos', this.proyecto?.id ?? '', 'revisiones', this.registro?.id ?? ''];
   }
 
-  protected get fuenteZip(): string | null {
-    const repo = this.proyecto?.nombreRepositorio ?? '';
-    const commit = this.registro?.commit ?? '';
-    if (this.registro?.commitDeCheck || !/^[0-9a-f]{40}$/i.test(commit) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-      return null;
-    }
-    return 'https://github.com/' + repo + '/archive/' + commit + '.zip';
+  protected get enlacePr(): string | null {
+    const repo = this.proyecto?.nombreRepositorio;
+    const numero = this.registro?.pr;
+    if (!repo || !numero) return null;
+    return urlRepositorio(repo) + '/pull/' + numero;
   }
 
   ngOnInit(): void {

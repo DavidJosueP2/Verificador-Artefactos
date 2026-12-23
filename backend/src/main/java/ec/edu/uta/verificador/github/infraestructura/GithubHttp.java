@@ -76,6 +76,18 @@ class GithubHttp implements GithubRemoto {
     }
 
     @Override
+    public URI administrarInstalacion(ProyectoGithub proyecto) throws IOException {
+        JsonNode instalacion = get("/app/installations/" + proyecto.instalacion, jwt());
+        String url = instalacion.path("html_url").asText();
+        String ruta = "/settings/installations/" + proyecto.instalacion;
+        if (instalacion.path("id").asLong() != proyecto.instalacion
+                || !url.matches("https://github\\.com(?:/organizations/[a-zA-Z0-9-]+)?" + ruta)) {
+            throw new IOException("GitHub no devolvió una ruta válida para esta instalación.");
+        }
+        return URI.create(url);
+    }
+
+    @Override
     public String intercambio(String codigo, String verificador) throws IOException {
         ObjectNode body = json.createObjectNode().put("client_id", config.clientId).put("client_secret", config.clientSecret)
             .put("code", codigo).put("code_verifier", verificador).put("redirect_uri", config.callback);

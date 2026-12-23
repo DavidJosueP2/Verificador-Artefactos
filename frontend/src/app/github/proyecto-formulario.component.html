@@ -6,9 +6,12 @@
       <ng-template #nuevo><h1 id="titulo-configuracion" class="font-serif text-3xl font-medium tracking-tight">Agregar proyecto</h1></ng-template>
       <p class="mt-1 text-sm text-muted-foreground">Define el repositorio y cómo se prepara su entrega.</p>
     </div>
-    <div *ngIf="conexion?.usuario" class="flex flex-wrap gap-2">
-      <a *ngIf="conexion?.instalar as instalar" uiButton size="sm" variant="ghost" [href]="instalar" target="_blank" rel="noopener noreferrer">Administrar instalación</a>
-      <button uiButton size="sm" variant="secondary" type="button" (click)="cargar()" [disabled]="cargando">Actualizar repositorios</button>
+    <div *ngIf="conexion?.usuario || (proyecto && conexion?.habilitado)" class="flex flex-wrap gap-2">
+      <a *ngIf="instalacion as enlace" uiButton size="sm" variant="ghost" [href]="enlace" target="_blank" rel="noopener noreferrer">
+        {{ proyecto ? 'Administrar instalación' : 'Configurar instalación en GitHub' }}
+      </a>
+      <button *ngIf="conexion?.usuario" uiButton size="sm" variant="secondary" type="button" (click)="cargar()"
+        [disabled]="cargando">Actualizar repositorios</button>
     </div>
   </header>
 

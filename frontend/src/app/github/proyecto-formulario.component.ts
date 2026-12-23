@@ -17,6 +17,9 @@ import { ConexionGithub, Proyecto, ProyectosApi, RepositorioGithub, autorizarGit
 export class ProyectoFormularioComponent implements OnInit {
   protected conexion?: ConexionGithub;
   protected proyecto?: Proyecto;
+  protected get instalacion(): string | null {
+    return this.proyecto ? this.api.administrarInstalacion(this.proyecto.id) : this.conexion?.instalar ?? null;
+  }
   protected repositorio?: RepositorioGithub;
   protected opcionesRepositorio: UiOption<number>[] = [];
   protected opcionesWorkflow: UiOption<number>[] = [];

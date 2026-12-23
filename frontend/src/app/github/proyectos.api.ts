@@ -106,6 +106,7 @@ export class ProyectosApi {
   conexion() { return this.http.get<ConexionGithub>(githubApi + '/estado'); }
   listar() { return this.http.get<Proyecto[]>(githubApi + '/proyectos'); }
   obtener(id: string) { return this.http.get<Proyecto>(this.ruta(id)); }
+  administrarInstalacion(id: string) { return this.ruta(id) + '/instalacion'; }
   repositorios() { return this.http.get<RepositorioGithub[]>(githubApi + '/repositorios'); }
 
   workflows(repo: RepositorioGithub) {
@@ -229,4 +230,8 @@ export function origenActividad(registro: Actividad): string {
   if (registro.pr) return 'Pull request #' + registro.pr;
   if (registro.tipo === 'actions') return 'Workflow #' + registro.run;
   return 'Compilación manual';
+}
+
+export function urlRepositorio(nombre: string): string {
+  return 'https://github.com/' + nombre.split('/').map(encodeURIComponent).join('/');
 }

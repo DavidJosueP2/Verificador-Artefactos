@@ -10,23 +10,27 @@
 
     <ng-template #revision>
       <section aria-labelledby="titulo-revision">
-        <header class="mb-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 id="titulo-revision" class="text-lg font-semibold">{{ origen(r) }}</h2>
-            <ng-container *ngIf="vista !== 'resultado' || !r.entrega || r.estado === 'FALLIDA' ||
-                r.estado === 'VERIFICANDO' || r.estado === 'ESPERA_REVISION'">
-              <span *ngIf="estado(r) as resultado" uiBadge [variant]="resultado.variante">{{ resultado.etiqueta }}</span>
-            </ng-container>
+        <header class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="titulo-revision" class="text-lg font-semibold">{{ origen(r) }}</h2>
+              <ng-container *ngIf="vista !== 'resultado' || !r.entrega || r.estado === 'FALLIDA' ||
+                  r.estado === 'VERIFICANDO' || r.estado === 'ESPERA_REVISION'">
+                <span *ngIf="estado(r) as resultado" uiBadge [variant]="resultado.variante">{{ resultado.etiqueta }}</span>
+              </ng-container>
+            </div>
+            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <code *ngIf="r.commit" [title]="r.commit">{{ r.commit | slice:0:8 }}</code>
+              <span *ngIf="r.rama" class="min-w-0 break-all">{{ r.rama }}</span>
+              <span *ngIf="r.fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
           </div>
-          <div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <code *ngIf="r.commit" [title]="r.commit">{{ r.commit | slice:0:8 }}</code>
-            <span *ngIf="r.rama" class="break-all">{{ r.rama }}</span>
-            <span *ngIf="r.fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
-            <a *ngIf="r.pr" [routerLink]="['/proyectos', p.id, 'pull-requests', r.pr]"
-              class="underline underline-offset-4">Ver pull request</a>
-            <a *ngIf="fuenteZip as fuente" [href]="fuente" target="_blank" rel="noopener noreferrer"
-              class="underline underline-offset-4">Descargar código fuente en GitHub</a>
-          </div>
+          <a *ngIf="enlacePr as enlace" uiButton variant="secondary" size="sm" class="ml-auto" [href]="enlace"
+            target="_blank" rel="noopener noreferrer" aria-label="Ver pull request en GitHub">
+            <lucide-icon [img]="pullRequest" aria-hidden="true"></lucide-icon>
+            Ver pull request
+            <lucide-icon [img]="externo" class="text-muted-foreground" aria-hidden="true"></lucide-icon>
+          </a>
         </header>
 
         <nav class="mb-5 flex flex-wrap gap-1 border-b border-border pb-2 text-sm" aria-label="Expediente de la revisión">
