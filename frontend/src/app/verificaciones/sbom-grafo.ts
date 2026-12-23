@@ -18,10 +18,11 @@ interface AristaGrafoSbom {
   origen: NodoGrafoSbom;
   destino: NodoGrafoSbom;
   trazado: string;
+  trazadoCompacto: string;
 }
 
 export interface VistaGrafoSbom {
-  centro: NodoGrafoSbom;
+  centro?: NodoGrafoSbom;
   nodos: NodoGrafoSbom[];
   aristas: AristaGrafoSbom[];
   ancho: number;
@@ -49,7 +50,67 @@ function trazarArista(origen: NodoGrafoSbom, destino: NodoGrafoSbom): string {
   return `M ${x1} ${y1} C ${curva} ${y1}, ${curva} ${y2}, ${x2} ${y2}`;
 }
 
-export function dibujarGrafoSbom(bom: InventarioSbom, componente: ComponenteSbom, saltos: number): VistaGrafoSbom {
+function aristasRegistradas(bom: InventarioSbom, nodos: ReadonlyMap<string, NodoGrafoSbom>): AristaGrafoSbom[] {
+  const aristas: AristaGrafoSbom[] = [];
+  for (const [clave, origen] of nodos) {
+    for (const hijo of bom.grafo.salientes.get(clave) ?? []) {
+      const destino = nodos.get(hijo);
+      if (!destino) continue;
+      aristas.push({
+        origen, destino, trazado: trazarArista(origen, destino),
+        trazadoCompacto: `M ${origen.x + anchoNodo / 2} ${origen.y + altoNodo / 2} L ${destino.x + anchoNodo / 2} ${destino.y + altoNodo / 2}`,
+      });
+    }
+  }
+  return aristas;
+}
+
+export function dibujarGrafoGeneral(bom: InventarioSbom): VistaGrafoSbom {
+  const { entrantes, salientes, nodos: componentes, origenes } = bom.grafo;
+  const conSalidas = [...salientes].filter(([, hijos]) => hijos.size).map(([ref]) => ref);
+  const vistos = new Set<string>();
+  const grupos: string[][] = [];
+  for (const ref of [...origenes, ...conSalidas]) {
+    if (vistos.has(ref)) continue;
+    const grupo = [ref];
+    vistos.add(ref);
+    for (const actual of grupo) {
+      for (const vecinos of [salientes.get(actual), entrantes.get(actual)]) {
+        for (const vecino of vecinos ?? []) {
+          if (vistos.has(vecino)) continue;
+          vistos.add(vecino);
+          grupo.push(vecino);
+        }
+      }
+    }
+    grupos.push(grupo);
+  }
+
+  const agrupadas = grupos.sort((a, b) => b.length - a.length).flat();
+  const ubicados = new Set(agrupadas.map(ref => componentes.get(ref)));
+  const aislados = bom.componentes.filter(paquete => !ubicados.has(paquete))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const total = agrupadas.length + aislados.length;
+  const filas = Math.max(1, Math.ceil(Math.sqrt(total * 2)));
+  const posicion = (indice: number) => ({
+    x: margen + Math.floor(indice / filas) * anchoColumna,
+    y: margen + (indice % filas) * altoFila,
+  });
+  const nodos = new Map(agrupadas.map((ref, i) => {
+    const componente = componentes.get(ref);
+    return [ref, { referencia: ref, nombre: componente?.nombre ?? ref, componente, ...posicion(i) }];
+  }));
+  return {
+    nodos: [...nodos.values(), ...aislados.map((componente, i) => ({
+      referencia: componente.referencia ?? '', nombre: componente.nombre, componente, ...posicion(agrupadas.length + i),
+    }))],
+    aristas: aristasRegistradas(bom, nodos),
+    ancho: margen * 2 + anchoNodo + Math.max(0, Math.ceil(total / filas) - 1) * anchoColumna,
+    alto: margen * 2 + altoNodo + Math.max(0, Math.min(total, filas) - 1) * altoFila,
+  };
+}
+
+export function dibujarGrafoSbom(bom: InventarioSbom, componente: ComponenteSbom, saltos: number): VistaGrafoSbom & { centro: NodoGrafoSbom } {
   const { entrantes, salientes, nodos: componentes } = bom.grafo;
   const ref = componente.referencia ?? '';
   const dependen = distancias(entrantes, ref, saltos);
@@ -81,15 +142,8 @@ export function dibujarGrafoSbom(bom: InventarioSbom, componente: ComponenteSbom
     });
   });
 
-  const aristas: AristaGrafoSbom[] = [];
-  for (const [clave, origen] of nodos) {
-    for (const hijo of salientes.get(clave) ?? []) {
-      const destino = nodos.get(hijo);
-      if (destino) aristas.push({ origen, destino, trazado: trazarArista(origen, destino) });
-    }
-  }
   return {
-    centro: nodos.get(ref)!, nodos: [...nodos.values()], aristas,
+    centro: nodos.get(ref)!, nodos: [...nodos.values()], aristas: aristasRegistradas(bom, nodos),
     ancho: margen * 2 + anchoNodo + (indices.length - 1) * anchoColumna,
     alto: margen * 2 + altoNodo + (filas - 1) * altoFila,
   };

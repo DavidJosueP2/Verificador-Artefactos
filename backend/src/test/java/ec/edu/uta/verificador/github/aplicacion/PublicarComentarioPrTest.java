@@ -11,6 +11,7 @@ import ec.edu.uta.verificador.verificacion.aplicacion.RepositorioRevisiones;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.Estado;
+import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -41,7 +42,7 @@ class PublicarComentarioPrTest {
         Publicacion trabajo = preparar(entrega, "success");
         ObjectNode informe = json.createObjectNode().put("decision", "SATISFACE_PERFIL");
         ArrayNode controles = informe.putArray("controles");
-        IntStream.range(0, 10).forEach(i -> controles.addObject().put("estado", "ACREDITADO").put("detalle", "Ruta interna"));
+        IntStream.range(0, 10).forEach(i -> controles.addObject().put("id", "prueba-" + i).put("estado", "ACREDITADO").put("detalle", "Ruta interna"));
         when(revisiones.consultar(entrega)).thenReturn(Optional.of(new VistaRevision(entrega, "entrega.zip", 1,
             Estado.COMPLETADA, Instant.now(), Instant.now(), informe, null)));
 
@@ -50,6 +51,23 @@ class PublicarComentarioPrTest {
         verify(github).actualizarComentarioPr(REPO, "token", 25, SHA, "**Consta Origen** · Satisface el perfil\n\n" +
             "Commit `e5312dde` · 10 de 10 controles acreditados\n\n[Ver expediente](https://verificador.example/revision)");
         verify(cola).finalizar(trabajo, false);
+    }
+
+    @Test
+    void conservaElEnlaceDeLaRevisionYLaDecisionDelPerfilInterno() throws IOException {
+        UUID entrega = UUID.randomUUID();
+        Publicacion trabajo = preparar(entrega, "neutral");
+        ObjectNode informe = json.createObjectNode().put("decision", "NO_DETERMINADA");
+        ArrayNode controles = informe.putArray("controles");
+        for (Resultado.Control control : Resultado.Control.values()) {
+            controles.addObject().put("id", control.id).put("estado", "CV-B09.1".equals(control.id) ? "ERROR" : "ACREDITADO");
+        }
+        when(revisiones.consultar(entrega)).thenReturn(Optional.of(new VistaRevision(entrega, "entrega.zip", 1,
+            Estado.COMPLETADA, Instant.now(), Instant.now(), informe, null)));
+        servicio.publicarPendiente();
+        verify(github).actualizarComentarioPr(REPO, "token", 25, SHA, "**Consta Origen** · Resultado indeterminado\n\n" +
+            "Commit `e5312dde` · 14 de 15 controles acreditados\n\n[Ver expediente](https://verificador.example/revision)");
+        verify(github).expediente(proyecto.id, trabajo.revision);
     }
 
     @Test

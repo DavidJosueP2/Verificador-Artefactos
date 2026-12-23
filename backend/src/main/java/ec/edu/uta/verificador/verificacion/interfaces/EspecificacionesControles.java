@@ -18,6 +18,12 @@ final class EspecificacionesControles {
         "LOCAL-01-1.0.0.json", "LOCAL-02-1.0.0.json", "CV-B08.1-1.0.0.json", "CV-B07.1-1.0.0.json",
         "CV-B07.2-1.0.0.json", "CV-B04.1-1.0.0.json", "CV-B14.2-1.0.0.json", "CV-B15.3-1.0.0.json",
         "CV-B17.1-1.0.0.json", "CV-B17.2-1.0.0.json",
+        "CV-B14.2-2.1.0.json",
+        "CV-T01.2-1.0.0.json",
+        "CV-B19.1-1.0.0.json",
+        "CV-B21.1-1.0.0.json",
+        "CV-B04.2-1.0.0.json",
+        "CV-B09.1-1.0.0.json",
         "LOCAL-02-1.1.0.json", "CV-B14.2-2.0.0.json", "CV-B15.3-1.1.0.json",
         "CV-B17.1-1.1.0.json", "CV-B17.2-1.1.0.json", "LOCAL-02-1.2.0.json"
     };

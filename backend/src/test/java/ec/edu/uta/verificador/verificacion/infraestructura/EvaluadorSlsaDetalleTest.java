@@ -151,7 +151,7 @@ class EvaluadorSlsaDetalleTest {
             zip.write(1);
             zip.closeEntry();
         }
-        return new Ejecucion(new EvaluadorSlsa(disco, procesos, perfil, json, "syft", "cosign", "opa"),
+        return new Ejecucion(new EvaluadorSlsa(disco, procesos, perfil, json, "syft", "cosign", "opa", null),
             entrega, disco.carpeta(entrega.id), DiscoEvidencias.sha256(producto));
     }
 

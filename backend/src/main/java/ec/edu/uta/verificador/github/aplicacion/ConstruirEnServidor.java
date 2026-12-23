@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import ec.edu.uta.verificador.github.dominio.Construccion;
+import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.zip.ZipFile;
 
 @Service
 public class ConstruirEnServidor {
@@ -110,6 +112,10 @@ public class ConstruirEnServidor {
         return cola.reclamar();
     }
 
+    public void avanzar(UUID id, UUID reclamo, Construccion.Etapa etapa, String bitacora) throws IOException {
+        if (!cola.avanzar(id, reclamo, etapa, limitar(bitacora, 16384))) throw new FileNotFoundException();
+    }
+
     public boolean springAngular(Construccion construccion) {
         return firmante != null && proyectos.proyecto(construccion.proyecto)
             .map(proyecto -> firmante.confianza(construccion, proyecto).springAngular)
@@ -124,7 +130,18 @@ public class ConstruirEnServidor {
         if (repo.path("id").asLong() != p.repositorio) throw new IOException("Repositorio fuera de la instalación.");
         Path archivo = Files.createTempFile("fuente-eeasa-", ".zip");
         try {
-            github.descargarFuente(repo.path("full_name").asText(), token, c.revision, archivo);
+            String nombre = repo.path("full_name").asText();
+            github.descargarFuente(nombre, token, c.revision, archivo);
+            String commit;
+            try (ZipFile zip = new ZipFile(archivo.toFile())) {
+                commit = zip.getComment();
+            }
+            try (InputStream entrada = Files.newInputStream(archivo)) {
+                if (!cola.guardarFuente(id, reclamo, p.repositorio, nombre,
+                        Construccion.revisionValida(commit) ? commit : null, sha256(entrada))) {
+                    throw new IOException("El trabajo dejó de admitir esta descarga.");
+                }
+            }
             return archivo;
         } catch (IOException | RuntimeException e) {
             Files.deleteIfExists(archivo);
@@ -137,6 +154,11 @@ public class ConstruirEnServidor {
     }
 
     public void resultado(UUID id, UUID reclamo, InputStream zip, String huella, String bitacora, byte[] sbom) throws IOException {
+        resultado(id, reclamo, zip, huella, bitacora, sbom, null);
+    }
+
+    public void resultado(UUID id, UUID reclamo, InputStream zip, String huella, String bitacora,
+                          byte[] sbom, RegistroConstruccion.Recibo recibo) throws IOException {
         Construccion c = cola.autorizar(id, reclamo).orElseThrow(FileNotFoundException::new);
         if (zip != null && (huella == null || !huella.matches("[0-9a-f]{64}"))) {
             throw new IllegalArgumentException("Huella de entrega inválida.");
@@ -149,11 +171,28 @@ public class ConstruirEnServidor {
         }
         try {
             ProyectoGithub p = proyectos.proyecto(c.proyecto).orElseThrow(FileNotFoundException::new);
-            byte[] procedencia = json.writeValueAsBytes(procedencia(c, p, huella, sbom));
             ContextoConfianza confianza = firmante == null ? ContextoConfianza.preliminar() : firmante.confianza(c, p);
             Map<String, InputStream> evidencias = new LinkedHashMap<>();
-            if (sbom != null) evidencias.put(FirmaDeConstruccion.SBOM_WORKSPACE, new ByteArrayInputStream(sbom));
+            ObjectNode declaracion = procedencia(c, p, huella, sbom);
+            RegistroConstruccion registro = null;
             if (confianza.huellaClave != null) {
+                registro = cola.registro(id, reclamo).orElseThrow(FileNotFoundException::new);
+                registro.repositorio = p.repositorio;
+                registro.recibo = recibo;
+                registro.entrega = id;
+                registro.producto = "entrega.zip";
+                registro.sha256Producto = huella;
+                ObjectNode metadata = (ObjectNode) declaracion.at("/predicate/runDetails/metadata");
+                if (registro.iniciadaEn != null) metadata.put("startedOn", registro.iniciadaEn);
+                metadata.put("finishedOn", registro.recibidaEn);
+            }
+            byte[] procedencia = json.writeValueAsBytes(declaracion);
+            if (sbom != null) evidencias.put(FirmaDeConstruccion.SBOM_WORKSPACE, new ByteArrayInputStream(sbom));
+            if (registro != null) {
+                registro.sha256Procedencia = sha256(new ByteArrayInputStream(procedencia));
+                byte[] bytes = json.writeValueAsBytes(registro);
+                confianza = confianza.conRegistro(sha256(new ByteArrayInputStream(bytes)));
+                evidencias.put(RegistroConstruccion.ARCHIVO, new ByteArrayInputStream(bytes));
                 try {
                     firmante.firmar(procedencia).forEach((nombre, datos) -> evidencias.put(nombre, new ByteArrayInputStream(datos)));
                 } catch (IOException error) {
@@ -173,7 +212,7 @@ public class ConstruirEnServidor {
         }
     }
 
-    private ObjectNode procedencia(Construccion c, ProyectoGithub p, String huella, byte[] sbom) {
+    private ObjectNode procedencia(Construccion c, ProyectoGithub p, String huella, byte[] sbom) throws IOException {
         ObjectNode statement = json.createObjectNode().put("_type", "https://in-toto.io/Statement/v1")
             .put("predicateType", "https://slsa.dev/provenance/v1");
         statement.putArray("subject").addObject().put("name", "entrega.zip").putObject("digest").put("sha256", huella);
@@ -189,15 +228,19 @@ public class ConstruirEnServidor {
         ejecucion.putObject("metadata").put("invocationId", "urn:uuid:" + c.id);
         if (sbom != null) {
             ejecucion.putArray("byproducts").addObject().put("name", FirmaDeConstruccion.SBOM_WORKSPACE)
-                .putObject("digest").put("sha256", sha256(sbom));
+                .putObject("digest").put("sha256", sha256(new ByteArrayInputStream(sbom)));
         }
         return statement;
     }
 
-    private static String sha256(byte[] datos) {
+    private static String sha256(InputStream datos) throws IOException {
         try {
             StringBuilder hex = new StringBuilder(64);
-            for (byte b : MessageDigest.getInstance("SHA-256").digest(datos)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bloque = new byte[65536];
+            int leidos;
+            while ((leidos = datos.read(bloque)) != -1) digest.update(bloque, 0, leidos);
+            for (byte b : digest.digest()) {
                 hex.append(Character.forDigit((b & 0xff) >>> 4, 16)).append(Character.forDigit(b & 0xf, 16));
             }
             return hex.toString();

@@ -129,6 +129,12 @@ export class SbomRevisionComponent implements OnChanges {
     if (componente) this.abrirComponente(bom, componente);
   }
 
+  protected mostrarGrafo(): void {
+    if (this.modo === 'grafo') return;
+    this.enfoque = undefined;
+    this.modo = 'grafo';
+  }
+
   protected abrirComponente(bom: InventarioSbom, componente: ComponenteSbom): void {
     if (this.detalle) return;
     const detalle = this.dialog.open<ComponenteSbom, DatosDetalleSbom, DetalleComponenteSbomComponent>(DetalleComponenteSbomComponent, {

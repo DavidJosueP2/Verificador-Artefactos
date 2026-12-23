@@ -49,7 +49,17 @@ interface EjecucionGithub {
   revisionFuente?: string;
 }
 
+export interface ProgresoConstruccion {
+  etapa?: string;
+  desde?: string;
+  inicio?: string;
+  fin?: string;
+  contacto?: string;
+  delante: number;
+}
+
 interface ConstruccionServidor {
+  progreso?: ProgresoConstruccion;
   id: string;
   revision: string;
   referencia: string;
@@ -63,6 +73,7 @@ interface ConstruccionServidor {
 }
 
 export type Actividad = {
+  progreso?: ProgresoConstruccion;
   id: string;
   tipo: 'servidor' | 'actions';
   commit?: string;
@@ -173,7 +184,7 @@ function actividad(registro: ConstruccionServidor | EjecucionGithub): Actividad 
   }
 
   return {
-    id: registro.id, tipo: 'servidor', commit: registro.revision, estado: registro.estado,
+    id: registro.id, tipo: 'servidor', progreso: registro.progreso, commit: registro.revision, estado: registro.estado,
     entrega: registro.entrega, pr: registro.pr ?? undefined, fecha: registro.creadaEn,
     rama: registro.referencia.replace(/^refs\/heads\//, ''), bitacoraDisponible: registro.bitacoraDisponible,
     decision: registro.decision, aviso: registro.mensaje,

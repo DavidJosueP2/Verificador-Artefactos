@@ -2,6 +2,7 @@ package ec.edu.uta.verificador.github.infraestructura;
 
 import ec.edu.uta.verificador.github.aplicacion.RepositorioConstrucciones;
 import ec.edu.uta.verificador.github.dominio.Construccion;
+import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -9,26 +10,38 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 class ConstruccionesPostgres implements RepositorioConstrucciones {
-    private static final RowMapper<Construccion> FILA = (r, i) -> fila(r, null, r.getString("bitacora") != null);
+    private static final RowMapper<Construccion> FILA = (r, i) -> fila(r, null, r.getString("bitacora") != null, null);
     private static final RowMapper<Construccion> ACTIVIDAD = (r, i) ->
-        fila(r, r.getString("decision"), r.getBoolean("bitacora_disponible"));
+        fila(r, r.getString("decision"), r.getBoolean("bitacora_disponible"), null);
+    private static final RowMapper<Construccion> DETALLE = (r, i) ->
+        fila(r, r.getString("decision"), r.getBoolean("bitacora_disponible"),
+            new Construccion.Progreso(r.getString("etapa"), instante(r, "etapa_desde"), instante(r, "iniciada_en"),
+                instante(r, "recibida_en"), instante(r, "contacto"), r.getInt("delante")));
     private static final String CAMPOS_ACTIVIDAD = "SELECT c.id,c.proyecto,c.revision,c.referencia,c.pr,c.comando,c.salidas," +
         "c.estado,c.reclamo,c.creada_en,c.entrega,c.mensaje,c.check_id," +
         "coalesce(length(c.bitacora)>0,false) AS bitacora_disponible,v.informe->>'decision' AS decision,";
     private static final String ENTREGA = " FROM github_construccion c LEFT JOIN verificacion_entrega v ON v.id=c.entrega";
 
-    private static Construccion fila(ResultSet r, String decision, boolean bitacoraDisponible) throws SQLException {
+    private static Instant instante(ResultSet r, String campo) throws SQLException {
+        Timestamp valor = r.getTimestamp(campo);
+        return valor == null ? null : valor.toInstant();
+    }
+
+    private static Construccion fila(ResultSet r, String decision, boolean bitacoraDisponible,
+                                     Construccion.Progreso progreso) throws SQLException {
         return new Construccion(r.getObject("id", UUID.class),
         r.getObject("proyecto", UUID.class), r.getString("revision"), r.getString("referencia"), r.getObject("pr", Integer.class),
         r.getString("comando"), r.getString("salidas"), Construccion.Estado.valueOf(r.getString("estado")),
         r.getObject("reclamo", UUID.class), r.getTimestamp("creada_en").toInstant(), r.getObject("entrega", UUID.class),
-            r.getString("bitacora"), r.getString("mensaje"), r.getObject("check_id", Long.class), decision, bitacoraDisponible);
+            r.getString("bitacora"), r.getString("mensaje"), r.getObject("check_id", Long.class), decision, bitacoraDisponible, progreso);
     }
 
     private final JdbcTemplate jdbc;
@@ -43,7 +56,13 @@ class ConstruccionesPostgres implements RepositorioConstrucciones {
     }
 
     @Override public Optional<Construccion> buscar(UUID proyecto, UUID revision) {
-        return jdbc.query(CAMPOS_ACTIVIDAD + "c.bitacora" + ENTREGA + " WHERE c.proyecto=? AND c.id=?", ACTIVIDAD, proyecto, revision)
+        return jdbc.query(CAMPOS_ACTIVIDAD + "c.bitacora,c.etapa,c.etapa_desde,c.iniciada_en,c.recibida_en," +
+            "CASE WHEN c.estado='EN_COLA' THEN (SELECT count(*) FROM github_construccion a JOIN github_proyecto p " +
+            "ON p.id=a.proyecto WHERE a.estado='EN_COLA' AND p.activo AND (a.creada_en,a.id)<(c.creada_en,c.id)) " +
+            "ELSE 0 END AS delante, CASE WHEN c.estado='EN_COLA' THEN greatest(" +
+            "(SELECT consultado_en FROM constructor_contacto), (SELECT max(actividad_en) FROM github_construccion " +
+            "WHERE estado='COMPILANDO')) ELSE c.actividad_en END AS contacto" + ENTREGA +
+            " WHERE c.proyecto=? AND c.id=?", DETALLE, proyecto, revision)
             .stream().findFirst();
     }
 
@@ -64,9 +83,12 @@ class ConstruccionesPostgres implements RepositorioConstrucciones {
     }
 
     @Override public Optional<Construccion> reclamar() {
-        return jdbc.query("UPDATE github_construccion SET estado='COMPILANDO', reclamo=?, vence_en=now()+interval '25 minutes' " +
+        return jdbc.query("WITH contacto AS (UPDATE constructor_contacto SET consultado_en=now() " +
+            "WHERE consultado_en IS NULL OR consultado_en < now()-interval '5 seconds') " +
+            "UPDATE github_construccion SET estado='COMPILANDO', iniciada_en=now(), etapa='DESCARGA', " +
+            "etapa_desde=now(), actividad_en=now(), reclamo=?, vence_en=now()+interval '25 minutes' " +
             "WHERE id=(SELECT c.id FROM github_construccion c JOIN github_proyecto p ON p.id=c.proyecto " +
-            "WHERE c.estado='EN_COLA' AND p.activo ORDER BY c.creada_en LIMIT 1 FOR UPDATE OF c SKIP LOCKED) RETURNING *",
+            "WHERE c.estado='EN_COLA' AND p.activo ORDER BY c.creada_en,c.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED) RETURNING *",
             FILA, UUID.randomUUID()).stream().findFirst();
     }
 
@@ -76,8 +98,42 @@ class ConstruccionesPostgres implements RepositorioConstrucciones {
             FILA, id, reclamo).stream().findFirst();
     }
 
+    @Override public boolean avanzar(UUID id, UUID reclamo, Construccion.Etapa etapa, String bitacora) {
+        return jdbc.update("UPDATE github_construccion SET etapa_desde=CASE WHEN etapa IS DISTINCT FROM ? " +
+            "THEN now() ELSE etapa_desde END, etapa=?, actividad_en=now(), bitacora=coalesce(?,bitacora) " +
+            "WHERE id=? AND reclamo=? AND estado='COMPILANDO' AND vence_en>now()",
+            etapa.name(), etapa.name(), bitacora, id, reclamo) == 1;
+    }
+
+    @Override public boolean guardarFuente(UUID id, UUID reclamo, long repositorio, String nombre, String commit, String sha256) {
+        // Una repetición sólo puede servir los mismos bytes de la misma descarga.
+        return jdbc.update("UPDATE github_construccion SET fuente_repositorio=?,fuente_nombre=?,fuente_commit=?,fuente_sha256=? " +
+            "WHERE id=? AND reclamo=? AND estado='COMPILANDO' AND vence_en>now() AND " +
+            "(fuente_sha256 IS NULL OR (fuente_sha256=? AND fuente_repositorio=? AND fuente_nombre=?))",
+            repositorio, nombre, commit, sha256, id, reclamo, sha256, repositorio, nombre) == 1;
+    }
+
+    @Override public Optional<RegistroConstruccion> registro(UUID id, UUID reclamo) {
+        return jdbc.query("SELECT * FROM github_construccion WHERE id=? AND reclamo=? AND estado='RECIBIENDO'",
+            (fila, indice) -> {
+                RegistroConstruccion registro = new RegistroConstruccion();
+                registro.trabajo = fila.getObject("id", UUID.class);
+                registro.proyecto = fila.getObject("proyecto", UUID.class);
+                registro.revision = fila.getString("revision");
+                registro.creadaEn = fila.getTimestamp("creada_en").toInstant().toString();
+                if (fila.getTimestamp("iniciada_en") != null)
+                    registro.iniciadaEn = fila.getTimestamp("iniciada_en").toInstant().toString();
+                registro.recibidaEn = fila.getTimestamp("recibida_en").toInstant().toString();
+                registro.idFuente = fila.getObject("fuente_repositorio", Long.class);
+                registro.nombreFuente = fila.getString("fuente_nombre");
+                registro.commitFuente = fila.getString("fuente_commit");
+                registro.sha256Fuente = fila.getString("fuente_sha256");
+                return registro;
+            }, id, reclamo).stream().findFirst();
+    }
+
     @Override public boolean recibir(UUID id, UUID reclamo) {
-        return jdbc.update("UPDATE github_construccion SET estado='RECIBIENDO', vence_en=now()+interval '5 minutes' " +
+        return jdbc.update("UPDATE github_construccion SET estado='RECIBIENDO', recibida_en=clock_timestamp(), vence_en=now()+interval '5 minutes' " +
             "WHERE id=? AND reclamo=? AND vence_en>now() AND estado='COMPILANDO' " +
             "AND EXISTS(SELECT 1 FROM github_proyecto WHERE id=proyecto AND activo)", id, reclamo) == 1;
     }

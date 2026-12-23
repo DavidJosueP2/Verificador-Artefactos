@@ -15,6 +15,8 @@ import ec.edu.uta.verificador.verificacion.dominio.Entrega;
 import ec.edu.uta.verificador.verificacion.dominio.Estado;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 
 import java.io.ByteArrayInputStream;
@@ -28,6 +30,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class ConstruirEnServidorTest {
@@ -99,8 +102,11 @@ class ConstruirEnServidorTest {
         verifyNoInteractions(cola);
     }
 
-    @Test
-    void publicaEnElCheckLaDecisionYLosDiezControlesDelExpediente() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"SATISFACE_PERFIL,success,ACREDITADO", "NO_SATISFACE_PERFIL,failure,REFUTADO",
+        "NO_DETERMINADA,neutral,INDETERMINADO", "NO_DETERMINADA,neutral,ERROR", "NO_DETERMINADA,neutral,NO_APLICA"})
+    void publicaEnElCheckLaDecisionYLosQuinceControlesDelExpediente(String decision, String conclusion,
+                                                                   String estado) throws Exception {
         UUID id = UUID.randomUUID();
         Construccion c = new Construccion(id, proyecto.id, SHA, "refs/heads/equipo/cambio", 8,
             proyecto.comando, proyecto.salidas, Construccion.Estado.COMPLETADA, null, Instant.EPOCH,
@@ -111,10 +117,10 @@ class ConstruirEnServidorTest {
         when(github.tokenInstalacion(proyecto)).thenReturn("token-de-prueba");
         when(github.repositorioInstalado(proyecto, "token-de-prueba"))
             .thenReturn(json.createObjectNode().put("id", proyecto.repositorio).put("full_name", proyecto.nombreRepositorio));
-        ObjectNode informe = json.createObjectNode().put("decision", "SATISFACE_PERFIL");
+        ObjectNode informe = json.createObjectNode().put("decision", decision);
         ArrayNode controles = informe.putArray("controles");
         for (Resultado.Control control : Resultado.Control.values()) {
-            controles.addObject().put("id", control.id).put("estado", "ACREDITADO");
+            controles.addObject().put("id", control.id).put("estado", control == Resultado.Control.DISPONIBILIDAD ? estado : "ACREDITADO");
         }
         when(informes.consultar(id)).thenReturn(Optional.of(new VistaRevision(
             id, "entrega.zip", 1, Estado.COMPLETADA,
@@ -124,8 +130,10 @@ class ConstruirEnServidorTest {
 
         ArgumentCaptor<String> resumen = ArgumentCaptor.forClass(String.class);
         verify(github).completarCheck(eq(proyecto.nombreRepositorio), eq("token-de-prueba"),
-            eq(23L), eq("success"), resumen.capture(), eq(proyecto.id), eq(id));
-        assertEquals(10, Arrays.stream(resumen.getValue().split("\n")).filter(fila -> fila.endsWith("ACREDITADO |")).count());
+            eq(23L), eq(conclusion), resumen.capture(), eq(proyecto.id), eq(id));
+        assertEquals(15, Arrays.stream(resumen.getValue().split("\n")).filter(fila -> fila.startsWith("| CV-")
+            || fila.startsWith("| LOCAL-")).count());
+        assertTrue(resumen.getValue().contains("| CV-B09.1 | " + estado + " |"));
         verify(cola).confirmarCheck(id);
     }
 }

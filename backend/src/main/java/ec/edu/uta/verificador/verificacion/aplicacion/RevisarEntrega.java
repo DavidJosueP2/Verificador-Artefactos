@@ -77,7 +77,13 @@ public final class RevisarEntrega {
         if (!pendiente.isPresent()) return;
         Entrega entrega = pendiente.get();
         try {
-            Informe informe = evaluador.evaluar(entrega);
+            Informe informe = evaluador.evaluar(entrega, (actual, evaluados, total) -> {
+                try {
+                    repositorio.informarProgreso(entrega.id, actual, evaluados, total);
+                } catch (RuntimeException error) {
+                    LOG.warn("No se pudo registrar el progreso de {}", entrega.id, error);
+                }
+            });
             repositorio.completar(entrega.id, informe);
         } catch (IOException | RuntimeException error) {
             LOG.warn("No se pudo procesar la entrega {}", entrega.id, error);

@@ -4,7 +4,8 @@ import { Component, DestroyRef, Input, OnChanges, SimpleChanges } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ChevronRight, CircleAlert, CircleCheck, CircleX, Download, LucideAngularModule } from 'lucide-angular';
-import { exhaustMap, Subscription, takeWhile, timer } from 'rxjs';
+import { catchError, EMPTY, exhaustMap, Subscription, takeWhile, throwError, timer } from 'rxjs';
+import type { ProgresoConstruccion } from '../github/proyectos.api';
 import { UiBadge, UiButton } from '../ui/primitives';
 import { DecisionRevision, decisionesRevision, variantesControl } from './estado-revision';
 import { archivosSbom, OrigenSbom } from './sbom-cyclonedx';
@@ -26,6 +27,9 @@ interface Revision {
   estado: 'EN_COLA' | 'EN_EJECUCION' | 'COMPLETADA' | 'FALLIDA';
   error?: string;
   controlesDetallados?: string[];
+  creadaEn?: string;
+  actualizadaEn?: string;
+  progreso?: { actual: string | null; evaluados: number; total: number };
   informe?: {
     perfil: string;
     sha256: string;
@@ -47,6 +51,8 @@ export class ReporteRevisionComponent implements OnChanges {
   @Input({ required: true }) id!: string;
   @Input() vista: 'resultado' | 'evidencias' | 'sbom' = 'resultado';
   @Input() rutaRevision: string[] = [];
+  @Input() construccion?: ProgresoConstruccion;
+  @Input() encoladaEn?: string;
   protected readonly flechaIngreso = ChevronRight;
   protected readonly iconoDescarga = Download;
   protected readonly decisiones = decisionesRevision;
@@ -55,7 +61,9 @@ export class ReporteRevisionComponent implements OnChanges {
     SATISFACE_PERFIL: CircleCheck, NO_SATISFACE_PERFIL: CircleX, NO_DETERMINADA: CircleAlert,
   };
   protected get acreditados(): number {
-    return this.revision?.informe?.controles.filter(control => control.estado === 'ACREDITADO').length ?? 0;
+    const controles = this.revision?.informe?.controles ?? [];
+    return controles.filter(control => control.id && control.estado === 'ACREDITADO'
+      && controles.filter(otro => otro.id === control.id).length === 1).length;
   }
   protected get fichas(): string[] { return this.catalogo?.fichas ?? ['LOCAL-01']; }
 
@@ -69,6 +77,7 @@ export class ReporteRevisionComponent implements OnChanges {
     'inventario.json': 'Inventario de archivos',
     'sbom.cdx.json': 'SBOM de la entrega',
     'sbom.workspace.cdx.json': 'SBOM de los manifiestos del repositorio',
+    'construccion.json': 'Registro de construcción y recibo del worker',
     'procedencia.json': 'Declaración de procedencia',
     'firma.sigstore.json': 'Bundle Sigstore',
     'perfil.json': 'Perfil aplicado',
@@ -116,16 +125,31 @@ export class ReporteRevisionComponent implements OnChanges {
       this.error = 'Identificador de revisión inválido.';
       return;
     }
-    this.seguimiento = timer(0, 1500).pipe(
-      exhaustMap(() => this.http.get<Revision>(this.api + '/' + this.id)),
+    this.seguimiento = timer(0, 800).pipe(
+      exhaustMap(() => this.http.get<Revision>(this.api + '/' + this.id).pipe(
+        catchError((e: HttpErrorResponse) => {
+          if (e.status !== 0 && e.status < 500) return throwError(() => e);
+          this.error = 'Se perdió la conexión con el servidor. Reintentando…';
+          return EMPTY;
+        }),
+      )),
       takeWhile(r => r.estado === 'EN_COLA' || r.estado === 'EN_EJECUCION', true),
       takeUntilDestroyed(this.destroy),
     ).subscribe({
-      next: revision => this.revision = revision,
+      next: revision => {
+        this.error = '';
+        this.revision = revision;
+      },
       error: (e: HttpErrorResponse) => {
         this.error = e.status === 404 ? 'La entrega no está disponible para esta cuenta.' : 'No se pudo cargar el expediente.';
       },
     });
+  }
+
+  protected duracion(inicio: string, fin: string): string {
+    const segundos = Math.max(0, (Date.parse(fin) - Date.parse(inicio)) / 1000);
+    if (segundos < 60) return segundos.toLocaleString('es', { maximumFractionDigits: 1 }) + ' s';
+    return Math.floor(segundos / 60) + ' min ' + Math.floor(segundos % 60) + ' s';
   }
 
   protected nombre(id: string): string { return this.nombres.get(id) ?? id; }

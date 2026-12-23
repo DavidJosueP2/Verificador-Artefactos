@@ -1,11 +1,13 @@
 """Worker del servidor. El comando del proyecto se ejecuta únicamente en Docker."""
 import argparse
+import hashlib
 import json
 import os
 import re
 import shutil
 import stat
 import subprocess
+import tarfile
 import tempfile
 import threading
 import time
@@ -13,6 +15,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 MAX_FUENTE = 156 * 1024 * 1024
@@ -90,6 +93,7 @@ def copiar(entrada, salida, limite):
 
 
 def empaquetar(espacio, salidas, entrega):
+    emitidas = []
     escritos = set()
     peso = 0
     with zipfile.ZipFile(entrega, "w", compression=zipfile.ZIP_DEFLATED) as zip_:
@@ -120,8 +124,18 @@ def empaquetar(espacio, salidas, entrega):
                 zip_.write(archivo, nombre)
             if len(escritos) == total_anterior:
                 raise ValueError(f"La salida {valor} está vacía.")
+            emitidas.append(valor)
     if not escritos or entrega.stat().st_size > MAX_ENTREGA:
         raise ValueError("La entrega está vacía o supera el tamaño permitido.")
+    return emitidas
+
+
+def huella_archivo(ruta):
+    digest = hashlib.sha256()
+    with ruta.open("rb") as archivo:
+        for bloque in iter(lambda: archivo.read(65536), b""):
+            digest.update(bloque)
+    return digest.hexdigest()
 
 
 def en_reparse(ruta):
@@ -155,41 +169,138 @@ def montaje(origen, destino, lectura=False):
     return ["--mount", f"type=bind,source={origen},destination={destino}" + (",readonly" if lectura else "")]
 
 
-def ejecutar(espacio, comando, imagen, cache=None, red="none"):
+def preparar_volumen(nombre, espacio, cache):
+    """Transferir en bloque. Docker conserva en Linux la copia de trabajo de este único job."""
+    def propietario(entrada):
+        if entrada.name == "proyecto/.eeasa-runtime/npm/_logs":
+            return None
+        if not (entrada.isfile() or entrada.isdir()):
+            raise ValueError("La fuente o la caché contiene una entrada especial.")
+        entrada.uid = entrada.gid = 1000
+        entrada.uname = entrada.gname = ""
+        entrada.mode |= 0o700 if entrada.isdir() else 0o600
+        return entrada
+
+    with tempfile.TemporaryFile(dir=espacio.parent) as archivo:
+        with tarfile.open(fileobj=archivo, mode="w") as tar:
+            tar.add(espacio, "proyecto", filter=propietario)
+            if cache:
+                runtime = tarfile.TarInfo("proyecto/.eeasa-runtime")
+                runtime.type = tarfile.DIRTYPE
+                tar.addfile(propietario(runtime))
+                for carpeta in ("gradle", "npm", ".m2"):
+                    origen = cache / carpeta
+                    if origen.is_dir():
+                        tar.add(origen, "proyecto/.eeasa-runtime/" + carpeta, filter=propietario)
+        archivo.seek(0)
+        subprocess.run(["docker", "cp", "-a", "-", nombre + ":/trabajo"], stdin=archivo,
+                       capture_output=True, check=True, timeout=120)
+
+
+def recuperar_salidas(nombre, salidas, destino):
+    """Leer únicamente los productos autorizados del contenedor detenido, sin extraer enlaces."""
+    destino.mkdir()
+    total = 0
+    cantidad = 0
+    for valor in salidas.splitlines():
+        raiz = ruta_relativa(valor)
+        if raiz.parts[0] == ".eeasa-runtime":
+            raise ValueError("Las dependencias temporales no son productos de salida.")
+        origen = f"{nombre}:/trabajo/proyecto/{raiz}"
+        with subprocess.Popen(["docker", "cp", origen, "-"], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL) as proceso:
+            limite = threading.Timer(90, proceso.kill)
+            limite.start()
+            try:
+                with tarfile.open(fileobj=proceso.stdout, mode="r|") as tar:
+                    for entrada in tar:
+                        ruta = ruta_relativa(entrada.name)
+                        if ruta.parts[0] != raiz.name or not (entrada.isfile() or entrada.isdir()):
+                            raise ValueError("Salida fuera de la ruta autorizada o con enlaces.")
+                        cantidad += 1
+                        total += entrada.size
+                        if cantidad > 20000 or total > MAX_EXPANSION:
+                            raise ValueError("Demasiados archivos o volumen de salida.")
+                        if entrada.isfile():
+                            archivo = destino / raiz.parent / ruta
+                            archivo.parent.mkdir(parents=True, exist_ok=True)
+                            with tar.extractfile(entrada) as datos, archivo.open("xb") as salida:
+                                copiar(datos, salida, entrada.size)
+                if proceso.wait(timeout=10) != 0:
+                    raise ValueError("No se pudo recuperar una de las salidas configuradas.")
+            except tarfile.TarError as error:
+                raise ValueError(f"Falta la salida {valor} o no se pudo leer.") from error
+            finally:
+                limite.cancel()
+                if proceso.poll() is None:
+                    proceso.kill()
+
+
+def ejecutar(espacio, comando, imagen, cache=None, red="none", salidas=None, progreso=None):
     nombre = "eeasa-build-" + uuid.uuid4().hex
     if red != "none" and not re.fullmatch(r"eeasa-egreso-[a-z0-9-]{1,50}", red):
         raise ValueError("Usa una red de egreso dedicada del operador o el modo sin red.")
+    volumen = os.name == "nt" and salidas is not None
     if hasattr(os, "getuid") and os.getuid() == 0:
-        # El ZIP ya fue validado y extraído sin enlaces. El contenedor nunca usa UID 0.
         uid, gid = (int(valor) for valor in uid_sandbox().split(":"))
         os.chown(espacio, uid, gid)
         for archivo in espacio.rglob("*"):
             os.chown(archivo, uid, gid, follow_symlinks=False)
-    base = ["docker", "run", "--rm", "--name", nombre, "--pull", "never", "--network", red,
+    trabajo = "/trabajo/proyecto" if volumen else "/trabajo"
+    runtime = trabajo + "/.eeasa-runtime"
+    base = ["docker", "create", "--name", nombre, "--pull", "never", "--network", red,
             "--user", uid_sandbox(), "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--read-only", "--memory", "2g", "--cpus", "2", "--pids-limit", "160",
-            "--tmpfs", "/tmp:rw,nosuid,nodev,size=512m", "--workdir", "/trabajo"]
-    base += montaje(espacio, "/trabajo")
-    base += ["--env", "HOME=/trabajo/.eeasa-runtime", "--env", "GRADLE_USER_HOME=/trabajo/.eeasa-runtime/gradle",
-             "--env", "MAVEN_OPTS=-Duser.home=/trabajo/.eeasa-runtime -Dmaven.repo.local=/trabajo/.eeasa-runtime/.m2/repository",
-             "--env", "npm_config_cache=/trabajo/.eeasa-runtime/npm", "--env", "CI=true"]
-    if cache:
-        base += montaje(cache, "/semilla-eeasa", True)
+            "--tmpfs", "/tmp:rw,nosuid,nodev,size=512m", "--workdir", trabajo,
+            "--env", "HOME=" + runtime, "--env", "GRADLE_USER_HOME=" + runtime + "/gradle",
+            "--env", "MAVEN_OPTS=-Duser.home=" + runtime + " -Dmaven.repo.local=" + runtime + "/.m2/repository",
+            "--env", "npm_config_cache=" + runtime + "/npm", "--env", "CI=true"]
+    if red == "none":
+        # Evitar reintentos de npm contra un registro inaccesible en el contenedor aislado.
+        base += ["--env", "npm_config_offline=true"]
+    if volumen:
+        base += ["--volume", "/trabajo"]
+    else:
+        base += montaje(espacio, trabajo)
+        if cache:
+            base += montaje(cache, "/semilla-eeasa", True)
     preparar = (
         'mkdir -p "$HOME"; '
         'for carpeta in gradle npm .m2; do '
         'if [ -d "/semilla-eeasa/$carpeta" ]; then cp -R "/semilla-eeasa/$carpeta" "$HOME/"; fi; '
         'done; exec bash -euo pipefail -c "$1"'
     )
+    try:
+        subprocess.run(base + [imagen, "bash", "-euo", "pipefail", "-c", preparar, "compilar", comando],
+                       capture_output=True, timeout=45, check=True)
+        if volumen:
+            preparar_volumen(nombre, espacio, cache)
+        if progreso:
+            progreso.etapa("COMPILACION", "Inicio del comando de compilación.")
+        codigo, salida = compilar(nombre, progreso)
+        if progreso:
+            progreso.terminar_comando(codigo, salida)
+        if codigo == 0 and volumen:
+            if progreso:
+                progreso.etapa("SALIDAS", "Recuperación de las salidas configuradas.")
+            recuperar_salidas(nombre, salidas, espacio.parent / "salidas")
+        return codigo, salida
+    finally:
+        subprocess.run(["docker", "rm", "-fv", nombre], capture_output=True, timeout=30)
+
+
+def compilar(nombre, progreso):
     salida = bytearray()
     truncada = False
-    proceso = subprocess.Popen(base + [imagen, "bash", "-euo", "pipefail", "-c", preparar, "compilar", comando],
+    proceso = subprocess.Popen(["docker", "start", "-a", nombre],
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
     def leer():
         nonlocal truncada
-        for bloque in iter(lambda: proceso.stdout.read(4096), b""):
+        for bloque in iter(lambda: proceso.stdout.read1(4096), b""):
             salida.extend(bloque)
+            if progreso:
+                progreso.actualizar(salida)
             if len(salida) > MAX_LOG:
                 del salida[:-MAX_LOG]
                 truncada = True
@@ -200,7 +311,6 @@ def ejecutar(espacio, comando, imagen, cache=None, red="none"):
         codigo = proceso.wait(timeout=MAX_TIEMPO)
     except subprocess.TimeoutExpired:
         codigo = 124
-        subprocess.run(["docker", "rm", "-f", nombre], capture_output=True, timeout=20)
         proceso.kill()
         proceso.wait(timeout=10)
     finally:
@@ -279,29 +389,42 @@ class Servicio:
         self.secreto = secreto
         self.http = build_opener(SinRedireccion())
 
-    def peticion(self, ruta, metodo="GET", reclamo=None, datos=None, contenido=None, longitud=None):
+    def peticion(self, ruta, metodo="GET", reclamo=None, datos=None, contenido=None, longitud=None, timeout=150):
         headers = {"Authorization": f"Bearer {self.secreto}"}
         if reclamo:
             headers["X-Reclamo"] = str(uuid.UUID(reclamo))
         if contenido:
             headers["Content-Type"] = contenido
             headers["Content-Length"] = str(longitud)
-        return self.http.open(Request(self.url + ruta, data=datos, method=metodo, headers=headers), timeout=150)
+        return self.http.open(Request(self.url + ruta, data=datos, method=metodo, headers=headers), timeout=timeout)
 
     def reclamar(self):
         with self.peticion("/reclamar", "POST") as respuesta:
             return None if respuesta.status == 204 else json.load(respuesta)
+
+    def progreso(self, job, etapa, bitacora):
+        campos = {"etapa": etapa}
+        if bitacora:
+            campos["bitacora"] = bitacora
+        datos = urlencode(campos).encode("ascii")
+        ruta = f"/{uuid.UUID(job['id'])}/progreso"
+        with self.peticion(ruta, "POST", job["reclamo"], datos, "application/x-www-form-urlencoded",
+                           len(datos), timeout=3):
+            pass
 
     def fuente(self, job, destino):
         id_ = str(uuid.UUID(job["id"]))
         with self.peticion(f"/{id_}/fuente", reclamo=job["reclamo"]) as remoto, destino.open("wb") as local:
             copiar(remoto, local, MAX_FUENTE)
 
-    def publicar(self, job, bitacora, entrega=None, sbom=None):
+    def publicar(self, job, bitacora, entrega=None, sbom=None, recibo=None):
         id_ = str(uuid.UUID(job["id"]))
         frontera = "eeasa-" + uuid.uuid4().hex
         prefijo = (f"--{frontera}\r\nContent-Disposition: form-data; name=\"bitacora\"\r\n"
                    "Content-Type: text/plain; charset=UTF-8\r\n\r\n").encode() + bitacora.encode("utf-8") + b"\r\n"
+        for campo, valor in (recibo or {}).items():
+            prefijo += (f'--{frontera}\r\nContent-Disposition: form-data; name="{campo}"\r\n\r\n'
+                        f'{valor}\r\n').encode("ascii")
         partes = []
         if entrega is not None:
             partes.append(("entrega", entrega, "application/zip"))
@@ -329,6 +452,62 @@ class Servicio:
             pass
 
 
+class Progreso:
+    """Una sola secuencia de avisos. Los fallos de telemetría no interrumpen el trabajo."""
+
+    def __init__(self, servicio, job, bitacora):
+        self.servicio = servicio
+        self.job = job
+        self.bitacora = bitacora
+        self.fase = "DESCARGA"
+        self.salida = b""
+        self.cambio = threading.Event()
+        self.fin = threading.Event()
+        self.hilo = threading.Thread(target=self.informar, daemon=True)
+
+    def etapa(self, fase, mensaje):
+        self.bitacora.append(evento(mensaje))
+        self.fase = fase
+        self.cambio.set()
+
+    def actualizar(self, salida):
+        self.salida = bytes(salida[-12000:])
+
+    def terminar_comando(self, codigo, salida):
+        self.salida = b""
+        if salida:
+            self.bitacora.append(salida.rstrip())
+        self.bitacora.append(evento(f"Código de salida de la compilación: {codigo}."))
+
+    def informar(self):
+        anterior = None
+        while True:
+            self.cambio.wait(4)
+            self.cambio.clear()
+            ultimo = self.fin.is_set()
+            fase = self.fase
+            texto = "\n".join(self.bitacora)
+            if fase == "COMPILACION" and self.salida:
+                texto += "\n" + self.salida.decode("utf-8", "replace")
+            texto = texto[-16000:]
+            try:
+                self.servicio.progreso(self.job, fase, texto if texto != anterior else None)
+                anterior = texto
+            except OSError:
+                pass
+            if ultimo:
+                return
+
+    def __enter__(self):
+        self.hilo.start()
+        return self
+
+    def __exit__(self, *error):
+        self.fin.set()
+        self.cambio.set()
+        self.hilo.join(timeout=4)
+
+
 def procesar(servicio, job, args):
     with tempfile.TemporaryDirectory(prefix="eeasa-worker-", dir=args.trabajo) as temporal:
         base = Path(temporal)
@@ -342,32 +521,37 @@ def procesar(servicio, job, args):
         imagen = args.imagen_java if spring_angular else args.imagen
         cache = (args.cache_java or args.cache) if spring_angular else args.cache
         try:
-            bitacora.append(evento("Descarga del código fuente de la revisión."))
-            servicio.fuente(job, fuente)
-            descomprimir(fuente, espacio)
-            bitacora.append(evento("Lectura de los manifiestos para el SBOM."))
-            try:
-                sbom = sbom_workspace(espacio, base, args.syft, spring_angular)
-            except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
-                bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
-            bitacora.append(evento("Inicio del comando de compilación."))
-            codigo, salida = ejecutar(espacio, job["comando"], imagen, cache, args.red)
-            if salida:
-                bitacora.append(salida.rstrip())
-            bitacora.append(evento(f"Código de salida de la compilación: {codigo}."))
-            if codigo != 0:
-                servicio.publicar(job, "\n".join(bitacora))
-                return
-            bitacora.append(evento("Empaquetado de las salidas configuradas."))
-            empaquetar(espacio, job["salidas"], entrega)
+            with Progreso(servicio, job, bitacora) as progreso:
+                progreso.etapa("DESCARGA", "Descarga del código fuente de la revisión.")
+                servicio.fuente(job, fuente)
+                sha_fuente = huella_archivo(fuente)
+                descomprimir(fuente, espacio)
+                progreso.etapa("MANIFIESTOS", "Lectura de los manifiestos para el SBOM.")
+                try:
+                    sbom = sbom_workspace(espacio, base, args.syft, spring_angular)
+                except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
+                    bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
+                progreso.etapa("PREPARACION", "Preparación del entorno de compilación.")
+                codigo, _ = ejecutar(espacio, job["comando"], imagen, cache, args.red, job["salidas"], progreso)
+                if codigo != 0:
+                    servicio.publicar(job, "\n".join(bitacora))
+                    return
+                progreso.etapa("EMPAQUETADO", "Empaquetado de las salidas configuradas.")
+                emitidas = empaquetar(base / "salidas" if os.name == "nt" else espacio, job["salidas"], entrega)
+                recibo = {
+                    "trabajo": str(uuid.UUID(job["id"])),
+                    "sha256Fuente": sha_fuente,
+                    "sha256Producto": huella_archivo(entrega),
+                    "sha256Salidas": hashlib.sha256("\n".join(emitidas).encode("utf-8")).hexdigest(),
+                }
+                progreso.etapa("ENVIO", "Entrega preparada para el verificador.")
         except (OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
             # Registrar el tipo de fallo sin copiar URLs firmadas ni rutas privadas del host.
             detalle = str(error) if isinstance(error, ValueError) else type(error).__name__
             bitacora.append(evento("No se pudo producir la entrega. " + detalle))
             servicio.publicar(job, "\n".join(bitacora))
             return
-        bitacora.append(evento("Entrega preparada para el verificador."))
-        servicio.publicar(job, "\n".join(bitacora), entrega, sbom)
+        servicio.publicar(job, "\n".join(bitacora), entrega, sbom, recibo)
 
 
 def evento(mensaje):

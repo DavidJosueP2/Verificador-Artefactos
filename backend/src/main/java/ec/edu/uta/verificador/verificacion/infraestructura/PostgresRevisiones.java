@@ -54,6 +54,12 @@ class PostgresRevisiones implements RepositorioRevisiones {
     }
 
     @Override
+    public void informarProgreso(UUID id, String actual, int evaluados, int total) {
+        jdbc.update("UPDATE verificacion_entrega SET control_actual=?, controles_evaluados=?, controles_total=? " +
+            "WHERE id=? AND estado='EN_EJECUCION'", actual, evaluados, total, id);
+    }
+
+    @Override
     public void completar(UUID id, Informe informe) {
         jdbc.update("UPDATE verificacion_entrega SET informe = CAST(? AS jsonb), evaluaciones_controles = CAST(? AS jsonb), " +
             "estado = 'COMPLETADA', actualizada_en = clock_timestamp() WHERE id = ? AND estado = 'EN_EJECUCION'",
@@ -72,7 +78,10 @@ class PostgresRevisiones implements RepositorioRevisiones {
         return jdbc.query("SELECT * FROM verificacion_entrega WHERE id = ?", (fila, n) -> new VistaRevision(
             id, fila.getString("nombre"), fila.getLong("bytes"), Estado.valueOf(fila.getString("estado")),
             fila.getTimestamp("creada_en").toInstant(), fila.getTimestamp("actualizada_en").toInstant(),
-            leer(fila.getString("informe")), fila.getString("error"), leer(fila.getString("evaluaciones_controles"))),
+            leer(fila.getString("informe")), fila.getString("error"), leer(fila.getString("evaluaciones_controles")),
+            fila.getInt("controles_total") > 0 && "EN_EJECUCION".equals(fila.getString("estado"))
+                ? new VistaRevision.Progreso(fila.getString("control_actual"), fila.getInt("controles_evaluados"),
+                    fila.getInt("controles_total")) : null),
             id).stream().findFirst();
     }
 

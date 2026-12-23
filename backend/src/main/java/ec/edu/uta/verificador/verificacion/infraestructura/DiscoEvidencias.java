@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
 import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
+import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -39,7 +41,7 @@ class DiscoEvidencias implements ArchivosRevision {
     private static final String CONTEXTO = "configuracion-ci.json";
     private static final long LIMITE_EVIDENCIA = 2L * 1024 * 1024;
     private static final long LIMITE_ARTEFACTO = 150L * 1024 * 1024;
-    private static final List<String> ANEXOS = Arrays.asList(SBOM_WORKSPACE, FIRMA_INTERNA, CLAVE_PUBLICA);
+    private static final List<String> ANEXOS = Arrays.asList(SBOM_WORKSPACE, FIRMA_INTERNA, CLAVE_PUBLICA, RegistroConstruccion.ARCHIVO);
 
     private final Path raiz;
     private final ObjectMapper json;
@@ -118,6 +120,27 @@ class DiscoEvidencias implements ArchivosRevision {
             }
             throw error;
         }
+    }
+
+    @Override
+    public byte[] leerConstancia(UUID id, String nombre, String sha256) throws IOException {
+        if (!PROCEDENCIA.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre))
+            throw new IllegalArgumentException("Constancia desconocida.");
+        if (!Files.readAttributes(carpeta(id), java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS)
+                .isDirectory()) throw new IOException("Directorio de evidencia inválido.");
+        ByteArrayOutputStream copia = new ByteArrayOutputStream();
+        MessageDigest digest = digest();
+        try (InputStream entrada = Files.newInputStream(evidencia(id, nombre), LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bloque = new byte[8192];
+            int leidos;
+            while ((leidos = entrada.read(bloque)) != -1) {
+                if (copia.size() + leidos > LIMITE_EVIDENCIA) throw new IOException("Constancia demasiado grande.");
+                digest.update(bloque, 0, leidos);
+                copia.write(bloque, 0, leidos);
+            }
+        }
+        if (!hex(digest.digest()).equals(sha256)) throw new HuellaDistinta();
+        return copia.toByteArray();
     }
 
     ContextoConfianza contexto(UUID id) throws IOException {

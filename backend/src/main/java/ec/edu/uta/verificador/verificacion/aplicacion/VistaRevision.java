@@ -9,6 +9,19 @@ import java.util.List;
 import java.util.UUID;
 
 public final class VistaRevision {
+    public static final class Progreso {
+        public final String actual;
+        public final int evaluados;
+        public final int total;
+
+        public Progreso(String actual, int evaluados, int total) {
+            this.actual = actual;
+            this.evaluados = evaluados;
+            this.total = total;
+        }
+    }
+
+    public final Progreso progreso;
     public final UUID id;
     public final String archivo;
     public final long bytes;
@@ -27,6 +40,12 @@ public final class VistaRevision {
 
     public VistaRevision(UUID id, String archivo, long bytes, Estado estado, Instant creadaEn,
                          Instant actualizadaEn, Object informe, String error, JsonNode evaluaciones) {
+        this(id, archivo, bytes, estado, creadaEn, actualizadaEn, informe, error, evaluaciones, null);
+    }
+
+    public VistaRevision(UUID id, String archivo, long bytes, Estado estado, Instant creadaEn,
+                         Instant actualizadaEn, Object informe, String error, JsonNode evaluaciones, Progreso progreso) {
+        this.progreso = progreso;
         this.id = id;
         this.archivo = archivo;
         this.bytes = bytes;

@@ -1,5 +1,7 @@
 package ec.edu.uta.verificador.verificacion.infraestructura;
 
+import ec.edu.uta.verificador.github.aplicacion.RepositorioConstrucciones;
+import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.JsonToken;
@@ -59,11 +61,14 @@ class EvaluadorSlsa implements EvaluadorEntrega {
     private final String syft;
     private final String cosign;
     private final String opa;
+    private final RepositorioConstrucciones construcciones;
 
     EvaluadorSlsa(DiscoEvidencias disco, ProcesosVerificacion procesos, PerfilVerificacion perfil, ObjectMapper json,
                  @Value("${verificador.herramientas.syft:syft}") String syft,
                  @Value("${verificador.herramientas.cosign:cosign}") String cosign,
-                 @Value("${verificador.herramientas.opa:opa}") String opa) {
+                 @Value("${verificador.herramientas.opa:opa}") String opa,
+                 RepositorioConstrucciones construcciones) {
+        this.construcciones = construcciones;
         this.disco = disco;
         this.procesos = procesos;
         this.perfil = perfil;
@@ -76,16 +81,19 @@ class EvaluadorSlsa implements EvaluadorEntrega {
     }
 
     @Override
-    public Informe evaluar(Entrega entrega) throws IOException {
+    public Informe evaluar(Entrega entrega, Progreso progreso) throws IOException {
         UUID id = entrega.id;
         Path carpeta = disco.carpeta(id);
         Path producto = disco.producto(entrega);
         PerfilVerificacion confianza = perfil.para(disco.contexto(id), json);
+        int total = Informe.obligatorios(confianza.version()).size();
+        progreso.informar(ENVASE.id, 0, total);
         String huella = DiscoEvidencias.sha256(producto);
         Path temporal = Files.createTempDirectory(carpeta, "evaluacion-");
         List<Resultado> resultados = new ArrayList<>();
         Map<String, String> evidencias = new LinkedHashMap<>();
-        RegistroEvaluaciones registro = new RegistroEvaluaciones(entrega, huella);
+        RegistroEvaluaciones registro = new RegistroEvaluaciones(entrega, huella,
+            (actual, evaluados) -> progreso.informar(actual, evaluados, total));
         try {
             json.writeValue(carpeta.resolve(PERFIL).toFile(), confianza.evidencia(json));
             try (InputStream rego = new ClassPathResource("slsa/verificacion.rego").getInputStream()) {
@@ -117,7 +125,8 @@ class EvaluadorSlsa implements EvaluadorEntrega {
                 registro.medir(HUELLA, 3)));
 
             Resultado firma = confianza.firmaInterna()
-                ? autenticarClaveInterna(entrada, carpeta, confianza, registro.medir(FIRMA, 3, "2.0.0"))
+                ? autenticarClaveInterna(entrada, carpeta, temporal, confianza,
+                    registro.medir(FIRMA, 3, confianza.huellaRegistro == null ? "2.0.0" : "2.1.0"))
                 : autenticar(entrada, carpeta.resolve(ARCHIVO_FIRMA), temporal, confianza, registro.medir(FIRMA, 3));
             resultados.add(firma);
             evaluarPolitica(carpeta, temporal, definicion, builder.path("id").asText(),
@@ -127,6 +136,11 @@ class EvaluadorSlsa implements EvaluadorEntrega {
                 Path ruta = carpeta.resolve(evidencia);
                 if (Files.isRegularFile(ruta)) evidencias.put(evidencia, DiscoEvidencias.sha256(ruta));
             }
+            if (confianza.huellaRegistro != null) {
+                EvaluarConstruccion lote = new EvaluarConstruccion(disco, construcciones, json, registro, entrega, confianza);
+                lote.evaluar(declaracion, huella, resultados, evidencias);
+            }
+            progreso.informar(null, registro.evaluaciones.size(), total);
             return new Informe(confianza.version(), huella, resultados, evidencias, registro.evaluaciones);
         } catch (EvaluacionInterrumpida error) {
             registro.evaluaciones.addAll(error.evaluaciones());
@@ -374,7 +388,8 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             "El sujeto falta, es ambiguo o su SHA-256 difiere del archivo.");
     }
 
-    private Resultado autenticarClaveInterna(Path entrada, Path carpeta, PerfilVerificacion perfil, Medicion medida) {
+    private Resultado autenticarClaveInterna(Path entrada, Path carpeta, Path temporal, PerfilVerificacion perfil,
+                                              Medicion medida) {
         Path firma = carpeta.resolve(FIRMA_INTERNA);
         Path publica = carpeta.resolve(CLAVE_PUBLICA);
         boolean recibida = Files.isRegularFile(entrada) && Files.isRegularFile(firma) && Files.isRegularFile(publica);
@@ -392,6 +407,15 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             if (!autorizada) return medida.terminar(REFUTADO, "La clave pública no corresponde a la autorizada en el perfil.");
             paso = 3;
             boolean valida = ClaveDeConstruccion.verifica(clave, Files.readAllBytes(entrada), ClaveDeConstruccion.leer(firma));
+            if (valida && perfil.huellaRegistro != null) {
+                int codigo = procesos.ejecutar(Arrays.asList(cosign, "verify-blob", "--offline",
+                    "--insecure-ignore-tlog", "--key", publica.toString(), "--signature", firma.toString(),
+                    entrada.toString()), temporal.resolve("cosign.salida"), temporal.resolve("cosign.log"), 45);
+                if (codigo != 0) {
+                    medida.paso(3, Estado.ERROR, "Cosign no confirmó la verificación local.", "COSIGN_VERIFICACION", FIRMA_INTERNA);
+                    return medida.terminar(ERROR, "Falló la comprobación de la firma con Cosign.");
+                }
+            }
             medida.comprobar(3, valida, valida ? "ECDSA-SHA256 validó los bytes originales de la declaración."
                 : "La firma no autentica la declaración original.", "FIRMA_INTERNA_INVALIDA", FIRMA_INTERNA);
             return medida.juicio(valida, "La clave autorizada del constructor autenticó los bytes de la declaración.",

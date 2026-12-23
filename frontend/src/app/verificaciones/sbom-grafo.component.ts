@@ -1,12 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy,
+  Output, SimpleChanges, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ArrowRight, Focus, LucideAngularModule, Maximize, Minus, Plus } from 'lucide-angular';
+import { ArrowRight, Focus, LucideAngularModule, Maximize, Minus, Network, Plus } from 'lucide-angular';
 import { filterTableRows, UiColumn, UiColumnFilter } from '../ui/collections';
 import { UiButton } from '../ui/primitives';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { ComponenteSbom, InventarioSbom } from './sbom-cyclonedx';
-import { altoNodo, anchoNodo, dibujarGrafoSbom, NodoGrafoSbom, VistaGrafoSbom } from './sbom-grafo';
+import { altoNodo, anchoNodo, dibujarGrafoGeneral, dibujarGrafoSbom, NodoGrafoSbom, VistaGrafoSbom } from './sbom-grafo';
 
 @Component({
   selector: 'app-sbom-grafo',
@@ -16,7 +17,7 @@ import { altoNodo, anchoNodo, dibujarGrafoSbom, NodoGrafoSbom, VistaGrafoSbom } 
   styleUrls: ['./sbom-grafo.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SbomGrafoComponent implements OnChanges {
+export class SbomGrafoComponent implements OnChanges, OnDestroy {
   private static secuencia = 0;
   @Input({ required: true }) inventario!: InventarioSbom;
   @Input({ required: true }) columnas!: readonly UiColumn[];
@@ -24,73 +25,105 @@ export class SbomGrafoComponent implements OnChanges {
   @Input() busqueda = '';
   @Input() enfoque?: { componente: ComponenteSbom };
   @Output() readonly abrir = new EventEmitter<ComponenteSbom>();
+  @ViewChild('lienzo') private lienzo?: ElementRef<HTMLElement>;
 
   protected readonly flecha = ArrowRight;
   protected readonly iconoAcercar = Plus;
   protected readonly iconoAlejar = Minus;
   protected readonly iconoCentrar = Focus;
   protected readonly iconoAjustar = Maximize;
+  protected readonly iconoGeneral = Network;
   protected readonly id = 'sbom-grafo-' + ++SbomGrafoComponent.secuencia;
   protected readonly anchoNodo = anchoNodo;
   protected readonly altoNodo = altoNodo;
   protected readonly niveles = [
     { value: 1, label: '1 salto' }, { value: 2, label: '2 saltos' }, { value: 3, label: '3 saltos' },
+    { value: 4, label: '4 saltos' }, { value: 5, label: '5 saltos' }, { value: 10, label: '10 saltos' },
+    { value: 0, label: 'Sin límite' },
   ];
-  protected catalogo: ComponenteSbom[] = [];
   protected opciones: UiOption<number>[] = [];
   protected coincidencias = new Set<ComponenteSbom>();
   protected centro?: ComponenteSbom;
-  protected indiceCentro?: number;
   protected grafo?: VistaGrafoSbom;
   protected saltos = 1;
   protected zoom = 1;
   protected x = 0;
   protected y = 0;
   protected arrastre?: { id: number; x: number; y: number };
+  private catalogo: ComponenteSbom[] = [];
   private indices = new Map<ComponenteSbom, number>();
+  private general?: VistaGrafoSbom;
+  private cuadroAjuste?: number;
+
+  constructor(private readonly cambios: ChangeDetectorRef) {}
 
   ngOnChanges(cambios: SimpleChanges): void {
     if (cambios['inventario']) {
       this.catalogo = [...new Set([...this.inventario.componentes, ...this.inventario.grafo.nodos.values()])];
       this.indices = new Map(this.catalogo.map((paquete, indice) => [paquete, indice]));
+      this.general = dibujarGrafoGeneral(this.inventario);
     }
     const cambioDeFiltro = cambios['inventario'] || cambios['filtros'] || cambios['busqueda'] || cambios['columnas'];
     if (cambioDeFiltro) {
       this.coincidencias = new Set(filterTableRows(this.inventario.componentes, this.columnas, this.filtros, this.busqueda));
     }
-    const solicitado = cambios['enfoque'] && this.enfoque?.componente;
-    if (solicitado && this.indices.has(solicitado) && this.coincidencias.size) {
+    const solicitado = (cambios['enfoque'] || cambios['inventario']) && this.enfoque?.componente;
+    if (solicitado && this.indices.has(solicitado)) {
       this.enfocar(solicitado);
-    } else if (!this.centro || (cambioDeFiltro && !this.coincidencias.has(this.centro))) {
-      const origen = this.inventario.grafo.origenes
-        .map(ref => this.inventario.grafo.nodos.get(ref))
-        .find(paquete => paquete && this.coincidencias.has(paquete));
-      this.enfocar(origen ?? this.coincidencias.values().next().value);
+    } else if (cambios['inventario']) {
+      this.verGeneral();
     } else if (cambioDeFiltro) {
       this.actualizarOpciones();
     }
   }
 
+  ngOnDestroy(): void {
+    if (this.cuadroAjuste !== undefined) cancelAnimationFrame(this.cuadroAjuste);
+  }
+
   protected get hayFiltros(): boolean { return !!(this.busqueda.trim() || this.filtros.length); }
+  protected get indiceCentro(): number | null { return this.centro ? this.indices.get(this.centro) ?? null : null; }
+  protected get compacto(): boolean { return this.zoom < .55; }
 
   protected seleccionarCentro(indice: number): void {
-    this.enfocar(this.catalogo[indice]);
+    const componente = this.catalogo[indice];
+    if (componente) this.enfocar(componente);
   }
 
   protected cambiarSaltos(saltos: number): void {
     this.saltos = saltos;
-    this.enfocar(this.centro);
+    if (this.centro) this.enfocar(this.centro);
+  }
+
+  protected verGeneral(lienzo?: HTMLElement): void {
+    this.centro = undefined;
+    this.grafo = this.general;
+    this.actualizarOpciones();
+    if (lienzo) {
+      this.ajustar(lienzo);
+      return;
+    }
+    if (this.cuadroAjuste !== undefined) cancelAnimationFrame(this.cuadroAjuste);
+    this.cuadroAjuste = requestAnimationFrame(() => {
+      this.cuadroAjuste = undefined;
+      if (!this.centro && this.lienzo) this.ajustar(this.lienzo.nativeElement);
+      this.cambios.markForCheck();
+    });
   }
 
   protected fueraDelFiltro(nodo: NodoGrafoSbom): boolean {
     return this.hayFiltros && (!nodo.componente || !this.coincidencias.has(nodo.componente));
   }
 
-  protected centrar(): void {
-    if (!this.grafo) return;
+  protected centrar(lienzo?: HTMLElement): void {
+    const centro = this.grafo?.centro;
+    if (!centro) {
+      if (lienzo) this.ajustar(lienzo);
+      return;
+    }
     this.zoom = 1;
-    this.x = -(this.grafo.centro.x + anchoNodo / 2);
-    this.y = -(this.grafo.centro.y + altoNodo / 2);
+    this.x = -(centro.x + anchoNodo / 2);
+    this.y = -(centro.y + altoNodo / 2);
   }
 
   protected ajustar(lienzo: HTMLElement): void {
@@ -143,7 +176,7 @@ export class SbomGrafoComponent implements OnChanges {
       case 'ArrowDown': this.y -= 64; break;
       case '+': this.cambiarZoom(lienzo, 1.25); break;
       case '-': this.cambiarZoom(lienzo, .8); break;
-      case 'Home': this.centrar(); break;
+      case 'Home': this.centrar(lienzo); break;
       default: return;
     }
     evento.preventDefault();
@@ -161,13 +194,12 @@ export class SbomGrafoComponent implements OnChanges {
 
   private zoomDeAjuste(lienzo: HTMLElement): number {
     if (!this.grafo) return 1;
-    return Math.max(.01, Math.min(1, lienzo.clientWidth / this.grafo.ancho, lienzo.clientHeight / this.grafo.alto));
+    return Math.max(Number.EPSILON, Math.min(1, lienzo.clientWidth / this.grafo.ancho, lienzo.clientHeight / this.grafo.alto));
   }
 
-  private enfocar(componente?: ComponenteSbom): void {
+  private enfocar(componente: ComponenteSbom): void {
     this.centro = componente;
-    this.indiceCentro = componente && this.indices.get(componente);
-    this.grafo = componente && dibujarGrafoSbom(this.inventario, componente, this.saltos);
+    this.grafo = dibujarGrafoSbom(this.inventario, componente, this.saltos || Infinity);
     this.actualizarOpciones();
     this.centrar();
   }

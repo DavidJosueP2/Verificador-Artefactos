@@ -7,6 +7,27 @@ import java.util.UUID;
 public final class Construccion {
     public enum Estado { EN_COLA, COMPILANDO, RECIBIENDO, VERIFICANDO, COMPLETADA, FALLIDA }
 
+    public enum Etapa { DESCARGA, MANIFIESTOS, PREPARACION, COMPILACION, SALIDAS, EMPAQUETADO, ENVIO }
+
+    public static final class Progreso {
+        public final String etapa;
+        public final Instant desde;
+        public final Instant inicio;
+        public final Instant fin;
+        public final Instant contacto;
+        public final int delante;
+
+        public Progreso(String etapa, Instant desde, Instant inicio, Instant fin, Instant contacto, int delante) {
+            this.etapa = etapa;
+            this.desde = desde;
+            this.inicio = inicio;
+            this.fin = fin;
+            this.contacto = contacto;
+            this.delante = delante;
+        }
+    }
+
+    public final Progreso progreso;
     public final UUID id;
     public final UUID proyecto;
     public final String revision;
@@ -34,6 +55,15 @@ public final class Construccion {
     public Construccion(UUID id, UUID proyecto, String revision, String referencia, Integer pr, String comando,
                         String salidas, Estado estado, UUID reclamo, Instant creadaEn, UUID entrega,
                         String bitacora, String mensaje, Long check, String decision, boolean bitacoraDisponible) {
+        this(id, proyecto, revision, referencia, pr, comando, salidas, estado, reclamo, creadaEn, entrega, bitacora,
+            mensaje, check, decision, bitacoraDisponible, null);
+    }
+
+    public Construccion(UUID id, UUID proyecto, String revision, String referencia, Integer pr, String comando,
+                        String salidas, Estado estado, UUID reclamo, Instant creadaEn, UUID entrega,
+                        String bitacora, String mensaje, Long check, String decision, boolean bitacoraDisponible,
+                        Progreso progreso) {
+        this.progreso = progreso;
         this.id = id;
         this.proyecto = proyecto;
         this.revision = revision;

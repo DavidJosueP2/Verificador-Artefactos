@@ -52,3 +52,33 @@ button.grafo-nodo:hover { background: var(--accent); }
 .grafo-contexto { background: var(--muted); color: var(--muted-foreground); }
 .grafo-centro { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
 .grafo-referencia { border-style: dashed; color: var(--muted-foreground); }
+
+.grafo-compacto .grafo-arista {
+  stroke-width: .65;
+  vector-effect: non-scaling-stroke;
+  opacity: .35;
+}
+
+.grafo-compacto .grafo-arista-contexto { opacity: .12; }
+.grafo-compacto .grafo-nodo {
+  align-items: center;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.grafo-compacto .grafo-nodo::before {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  content: '';
+}
+
+.grafo-compacto :is(.grafo-centro, button.grafo-nodo:hover)::before {
+  background: var(--foreground);
+  transform: scale(1.35);
+}
+
+.grafo-compacto .grafo-contexto { opacity: .28; }
+.grafo-compacto .grafo-nodo span { display: none; }

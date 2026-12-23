@@ -10,15 +10,22 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 
 import static ec.edu.uta.verificador.verificacion.dominio.VerificacionControl.Estado.*;
 
 final class RegistroEvaluaciones {
+    private final BiConsumer<String, Integer> progreso;
     private final Entrega entrega;
     private final String huella;
     final List<EvaluacionControl> evaluaciones = new ArrayList<>();
 
     RegistroEvaluaciones(Entrega entrega, String huella) {
+        this(entrega, huella, (actual, evaluados) -> {});
+    }
+
+    RegistroEvaluaciones(Entrega entrega, String huella, BiConsumer<String, Integer> progreso) {
+        this.progreso = progreso;
         this.entrega = entrega;
         this.huella = huella;
     }
@@ -28,6 +35,10 @@ final class RegistroEvaluaciones {
     }
 
     Medicion medir(Resultado.Control control, int cantidad, String version) {
+        // Las tres decisiones de OPA se obtienen en una única ejecución.
+        if (control != Resultado.Control.INVOCACION && control != Resultado.Control.PARAMETROS) {
+            progreso.accept(control.id, evaluaciones.size());
+        }
         return new Medicion(control, cantidad, version);
     }
 
@@ -61,6 +72,19 @@ final class RegistroEvaluaciones {
             evaluaciones.add(new EvaluacionControl(control.id, version, estado, detalle, fecha,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio), entrega.tipo.name(), huella, null, verificaciones));
             return new Resultado(control, estado, detalle);
+        }
+
+        Resultado concluir(String favorable) {
+            Resultado.Estado estado = Resultado.determinar(control, pasos);
+            if (estado == Resultado.Estado.ACREDITADO) return terminar(estado, favorable);
+            for (VerificacionControl paso : pasos) {
+                if (paso != null && (estado == Resultado.Estado.REFUTADO && paso.estado == REFUTADA
+                        || estado == Resultado.Estado.ERROR && paso.estado == ERROR
+                        || estado == Resultado.Estado.INDETERMINADO && paso.estado == INDETERMINADA)) {
+                    return terminar(estado, paso.observado);
+                }
+            }
+            return terminar(estado, "Falta una verificación obligatoria.");
         }
 
         Resultado juicio(boolean valido, String favorable, String desfavorable) {

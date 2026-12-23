@@ -1,0 +1,150 @@
+{
+  "id": "CV-B19.1",
+  "version": "1.0.0",
+  "nombre": "Resolución de recursos de entrada",
+  "unidad": "B19",
+  "dimension": "Procedencia",
+  "descripcion": "Vincular la ubicación y revisión solicitadas con el archivo de fuente recibido.",
+  "objetivo": "Vincular la ubicación y revisión solicitadas con el archivo de fuente recibido.",
+  "justificacion": "La resolución declarada coincide con el recurso entregado al worker.",
+  "riesgo": "Construir otro commit de la misma rama.",
+  "obligatoriedad": "Obligatorio para satisfacer los perfiles internos /2 de Servidor propio.",
+  "responsabilidades": "El operador autoriza el repositorio, constructor y salidas. El worker registra la transferencia y el servicio conserva la evaluación.",
+  "objeto": "Parámetros, resolvedDependencies, ZIP de la fuente y recibo.",
+  "aplicabilidad": "ZIP de una ejecución del constructor local con autorización de firma interna.",
+  "precondiciones": "Descarga del trabajo por SHA, commit del comentario del ZIP y huellas de ambos extremos.",
+  "momento": "Al preparar el informe, después del examen del Statement y de la comprobación de firma.",
+  "dependencias": "CV-B07.1 y CV-B14.2 sustentan el uso de la declaración. Los parámetros esperados identifican la solicitud.",
+  "limitaciones": "Una fuente principal por ubicación en el buildType local. Otros objetos y dependencias requieren sus propios registros.",
+  "metodo": "Examen del registro privado y prueba de correspondencia de los datos observados.",
+  "herramientas": "PostgreSQL y lector Jackson. Cosign autentica la declaración en CV-B14.2.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Procedencia",
+      "formato": "Statement Build v1",
+      "fuente": "Servicio de construcción",
+      "requisito": "Bytes originales asociados al expediente."
+    },
+    {
+      "id": "E2",
+      "nombre": "Registro y política de la revisión",
+      "formato": "JSON",
+      "fuente": "Cola, instalación, operador y worker privado",
+      "requisito": "Descarga del trabajo por SHA, commit del comentario del ZIP y huellas de ambos extremos."
+    }
+  ],
+  "parametros": [
+    "Descarga del trabajo por SHA, commit del comentario del ZIP y huellas de ambos extremos."
+  ],
+  "salidas": "Estado, razón, valores observados, duración y evidencias por revisión.",
+  "reevaluacion": "Corrige la causa indicada en el paso y genera una nueva revisión.",
+  "relacionados": [
+    {
+      "id": "CV-B17.1",
+      "relacion": "Los parámetros esperados identifican la solicitud."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · FE.12 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L240-L245",
+      "uso": "Formato Build · Plataforma y consumidor. Diferenciar el dato recibido de los metadatos del recurso que se resolvió."
+    },
+    {
+      "nombre": "SLSA v1.2 · FE.13 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L242-L245",
+      "uso": "Formato Build · Plataforma y consumidor. Documentar la relación entre parámetro y URI de dependencia."
+    },
+    {
+      "nombre": "SLSA v1.2 · FC.07 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L300-L306",
+      "uso": "Formato Build · Plataforma y cliente. Distinguir la recepción de un objeto de la comunicación de una ubicación."
+    },
+    {
+      "nombre": "SLSA v1.2 · FC.06 · Guía",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L295-L299",
+      "uso": "Formato Build · Plataforma y cliente. Mantener URI y huella de recursos relevantes cuando sea practicable."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Objetivo, objeto, métodos y determinaciones por paso."
+    }
+  ],
+  "evidencias": [
+    "construccion.json",
+    "procedencia.json",
+    "perfil.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "La resolución declarada coincide con el recurso entregado al worker."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "Difiere la revisión, la URI o la transferencia, o hay varios candidatos."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta la resolución histórica, el recurso o el recibo."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El perfil exige el control completo."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Falló la lectura o verificación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B19.1.01",
+      "nombre": "Trabajo registrado",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde a la revisión y al proyecto. Se acredita la estructura y la firma del Statement Build v1.",
+      "remediacion": "Verifica la construcción, el registro y la firma.",
+      "disposiciones": [
+        "FE.12",
+        "FE.13",
+        "FC.07",
+        "FC.06"
+      ]
+    },
+    {
+      "id": "CV-B19.1.02",
+      "nombre": "Revisión recibida",
+      "metodo": "Examen",
+      "esperado": "El tipo local, repositorio y SHA solicitados concuerdan con el registro de descarga y el commit del ZIP.",
+      "remediacion": "Comprueba la revisión fija y conserva el comentario del ZIP de GitHub.",
+      "disposiciones": [
+        "FE.12",
+        "FC.07"
+      ]
+    },
+    {
+      "id": "CV-B19.1.03",
+      "nombre": "Dependencia resuelta",
+      "metodo": "Prueba",
+      "esperado": "Una sola URI git+https://github.com/{repositorio} con el gitCommit de la descarga.",
+      "remediacion": "Registra una única resolución histórica de la fuente principal.",
+      "disposiciones": [
+        "FE.13",
+        "FC.06"
+      ]
+    },
+    {
+      "id": "CV-B19.1.04",
+      "nombre": "Transferencia al worker",
+      "metodo": "Prueba",
+      "esperado": "Mismo trabajo y SHA-256 del archivo descargado antes de abrirlo.",
+      "remediacion": "Comprueba el canal privado y actualiza el worker.",
+      "disposiciones": [
+        "FC.07",
+        "FE.12"
+      ]
+    }
+  ]
+}

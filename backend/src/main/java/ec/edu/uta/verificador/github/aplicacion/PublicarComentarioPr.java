@@ -13,6 +13,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 
 @Service
 class PublicarComentarioPr {
@@ -63,11 +65,15 @@ class PublicarComentarioPr {
             .append("\n\nCommit `").append(pendiente.sha, 0, 8).append('`');
         JsonNode controles = informe.path("controles");
         if (controles.isArray() && !controles.isEmpty()) {
-            int acreditados = 0;
+            Set<String> vistos = new HashSet<>();
+            Set<String> acreditados = new HashSet<>();
             for (JsonNode control : controles) {
-                if ("ACREDITADO".equals(control.path("estado").asText())) acreditados++;
+                String id = control.path("id").asText();
+                if (id.isEmpty()) continue;
+                if (!vistos.add(id)) acreditados.remove(id);
+                else if ("ACREDITADO".equals(control.path("estado").asText())) acreditados.add(id);
             }
-            cuerpo.append(" · ").append(acreditados).append(" de ").append(controles.size()).append(" controles acreditados");
+            cuerpo.append(" · ").append(acreditados.size()).append(" de ").append(controles.size()).append(" controles acreditados");
         }
         return cuerpo.append("\n\n[Ver expediente](").append(github.expediente(pendiente.proyecto, pendiente.revision)).append(')').toString();
     }

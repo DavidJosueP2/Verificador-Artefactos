@@ -18,5 +18,11 @@ public interface ArchivosRevision {
     }
     void descartar(Entrega entrega) throws IOException;
     InputStream abrirProductoVerificado(Entrega entrega, long bytes, String sha256) throws IOException;
+    byte[] leerConstancia(UUID id, String nombre, String sha256) throws IOException;
+
+    final class HuellaDistinta extends IOException {
+        public HuellaDistinta() { super("La evidencia difiere del registro."); }
+    }
+
     Path evidencia(UUID id, String archivo);
 }

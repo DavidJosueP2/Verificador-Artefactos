@@ -55,7 +55,7 @@ interface Ficha {
   reevaluacion: string;
   relacionados: { id: string; relacion: string }[];
   referencias: { nombre: string; url: string; uso: string }[];
-  verificaciones: { id: string; nombre: string; esperado: string; remediacion: string }[];
+  verificaciones: { id: string; nombre: string; esperado: string; remediacion: string; metodo?: string; disposiciones?: string[] }[];
 }
 
 interface Detalle {
@@ -67,7 +67,7 @@ interface Detalle {
   perfil: string | null;
   sha256: string | null;
   especificacion: Ficha;
-  resultado: { estado: string; detalle: string } | null;
+  resultado: { estado: string; detalle: string; disposiciones?: string[] } | null;
   evaluacion: Evaluacion | null;
   evidencias: Record<string, string>;
 }

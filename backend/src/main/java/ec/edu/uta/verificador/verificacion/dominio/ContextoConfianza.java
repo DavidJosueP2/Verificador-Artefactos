@@ -15,6 +15,7 @@ public final class ContextoConfianza {
     public final Map<String, String> parametros;
     public final String huellaClave;
     public final boolean springAngular;
+    public final String huellaRegistro;
 
     public ContextoConfianza(String identidad, String emisor, String constructor, String tipo, Map<String, String> parametros) {
         this(identidad, emisor, constructor, tipo, parametros, null);
@@ -25,12 +26,23 @@ public final class ContextoConfianza {
         this(identidad, emisor, constructor, tipo, parametros, huellaClave, false);
     }
 
+    public ContextoConfianza(String identidad, String emisor, String constructor, String tipo,
+                             Map<String, String> parametros, String huellaClave, boolean springAngular) {
+        this(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular, null);
+    }
+
+    public ContextoConfianza conRegistro(String huella) {
+        return new ContextoConfianza(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular, huella);
+    }
+
     @JsonCreator
     public ContextoConfianza(@JsonProperty("identidad") String identidad, @JsonProperty("emisor") String emisor,
                              @JsonProperty("constructor") String constructor, @JsonProperty("tipo") String tipo,
                              @JsonProperty("parametros") Map<String, String> parametros,
                              @JsonProperty("huellaClave") String huellaClave,
-                             @JsonProperty("springAngular") boolean springAngular) {
+                             @JsonProperty("springAngular") boolean springAngular,
+                             @JsonProperty("huellaRegistro") String huellaRegistro) {
+        this.huellaRegistro = huellaRegistro;
         this.identidad = identidad;
         this.emisor = emisor;
         this.constructor = constructor;

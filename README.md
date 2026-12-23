@@ -1,6 +1,8 @@
-# Verificador de artefactos
+# Consta Origen · Verificador de artefactos
 
-Marco de verificación previa a la liberación de software para la tesis de EEASA. La aplicación recibe un WAR, un JAR o un ZIP con una entrega completa, ejecuta las comprobaciones disponibles en segundo plano y conserva el veredicto, las versiones del perfil y las huellas de la evidencia.
+Marco de verificación previa a la liberación de software para la tesis de EEASA. La aplicación vincula repositorios de GitHub, obtiene las salidas de compilación en un WAR, JAR o ZIP y conserva el veredicto, las versiones del perfil y las huellas de las evidencias.
+
+[Continuidad de la tesis y decisiones del software](docs/continuidad-tesis.md) · [Prompt para los siguientes cinco controles](docs/prompt-lote-2-controles.md)
 
 ## Inicio local
 
@@ -11,14 +13,19 @@ docker compose up -d --build
 docker compose ps
 ```
 
-- [Verificaciones](http://localhost:4200/verificaciones) — carga de entregas, estado, controles y descarga de evidencias.
-- [Revisión manual original](http://localhost:4200/revisiones/nueva) — preparación de un WAR y cálculo de su huella.
+- [Proyectos](http://localhost:4200/proyectos) — vinculación de repositorios, historial, pull requests y expedientes con resultado, SBOM, evidencias y bitácora.
 - [Catálogo JSON](http://localhost:8080/verificador-artefactos/api/verificaciones/catalogo) — 64 unidades, 135 controles derivados y enlaces a las 333 candidaturas. El campo `disponible` indica si el motor implementa una comprobación para el perfil actual.
 - PostgreSQL local en `localhost:5433`, base y usuario `verificador`. La contraseña y los puertos se pueden configurar copiando `.env.example` a `.env`.
 
 `docker compose down` detiene los servicios y conserva los volúmenes. Los expedientes y los datos de PostgreSQL tienen volúmenes distintos. Mantén ambos al trasladar un entorno. El servicio está pensado para uso local y el Compose publica sus puertos en loopback. El acceso institucional requerirá autenticación, permisos y una política de retención acordada.
 
-## Qué evalúa la primera entrega
+## Controles del perfil
+
+Las nuevas construcciones de **Servidor propio** autorizadas con clave interna emplean el perfil `/2` con quince controles. El operador configura repositorios, comandos, referencias y salidas. Actualiza el worker junto con el backend para registrar el recibo de la fuente y del producto. Los expedientes `/1`, las entregas de Actions y las cargas de diagnóstico conservan el contrato de diez controles.
+
+[Selección, versiones, evidencias y reproducción del segundo lote](docs/lote-2-controles.md)
+
+### Primer lote
 
 | Control | Comprobación del perfil local | Evidencia o herramienta |
 |---|---|---|
@@ -33,9 +40,19 @@ docker compose ps
 | LOCAL-01 | Legibilidad y límites del contenedor, inventario de rutas y huellas observadas | ZIP/JAR/WAR y SHA-256 |
 | LOCAL-02 | Emisión de un SBOM CycloneDX del material escaneado | Syft |
 
-Los ocho controles SLSA se aplican con el alcance de este perfil, que admite una declaración Build v1 relativa al archivo recibido y una expectativa exacta de invocación. La salida agregada se refiere a ese perfil. El catálogo conserva las demás unidades como trabajo pendiente. El perfil no declara un nivel Build o Source. La huella de un ZIP identifica los bytes del conjunto recibido. La cobertura de lo que **debía** formar parte de esa versión requerirá un manifiesto autorizado independiente y la trazabilidad de cada ejecución. El SBOM describe lo descubierto durante el análisis. Syft no se usa para afirmar exhaustividad ni para deducir dependencias de JavaScript cuya información de origen no está en la entrega.
+Los ocho controles SLSA se aplican con el alcance de este perfil, que admite una declaración Build v1 relativa al archivo recibido y una expectativa exacta de invocación. La salida agregada se refiere a ese perfil. El catálogo indica la disponibilidad de las comprobaciones del motor. El perfil no declara un nivel Build o Source. La huella de un ZIP identifica los bytes del conjunto recibido. La cobertura de lo que **debía** formar parte de esa versión requerirá un manifiesto autorizado independiente y la trazabilidad de cada ejecución. El SBOM describe lo descubierto durante el análisis. Syft no se usa para afirmar exhaustividad ni para deducir dependencias de JavaScript cuya información de origen no está en la entrega.
 
 Los resultados distinguen `ACREDITADO`, `REFUTADO`, `INDETERMINADO`, `NO_APLICA` y `ERROR`. Un control acreditado del formato o de la huella expresa lo observado contra el mensaje recibido. La confianza en las afirmaciones del mensaje también exige comprobar su firma. Si falta firma o perfil confiable, la decisión agregada queda indeterminada salvo que otra evidencia ya refute una condición. Un fallo de Cosign puede deberse a firma, identidad o conectividad a Sigstore. Se conserva como firma no acreditada y bloquea la aceptación del perfil.
+
+### Segundo lote de Servidor propio
+
+| Control | Afirmación comprobada | Referencia |
+|---|---|---|
+| CV-T01.2 | Origen admitido para el paquete | Proyecto, ID autorizado y repositorio de la instalación |
+| CV-B19.1 | Resolución de la fuente principal | Commit del ZIP descargado y huellas del servidor y del worker |
+| CV-B21.1 | Invocación y tiempos presentes | UUID y eventos de la cola |
+| CV-B04.2 | Producto emitido por el trabajo | Recibo de empaquetado, raíces autorizadas e inventario |
+| CV-B09.1 | Recuperación de la procedencia para el propietario | Huella de recepción, canal e índice de publicación del expediente |
 
 ### Política y confianza
 
@@ -119,6 +136,8 @@ python scripts/constructor.py
 
 Define el mismo `VERIFICADOR_CONSTRUCTOR_TOKEN`, de al menos 32 caracteres aleatorios, en `.env` para Docker Compose y como variable de entorno del proceso Python. El worker usa Python 3.9 o posterior y el cliente Docker del **servidor de compilación**. El backend web no monta el socket Docker. En un servidor permanente se puede ejecutar el worker como servicio del sistema con un usuario de operación dedicado. El relay público expone el webhook de GitHub. La API del constructor queda en el puerto privado/local del backend.
 
+Mantén el worker en ejecución junto al backend. En **Resultado** puedes ver el turno en la cola, la etapa que comunica el worker, el tiempo transcurrido y las últimas líneas del comando. Si pasan 20 segundos sin contacto aparece un aviso. **Bitácora** se actualiza durante la compilación. Cuando llega la entrega, el evaluador indica el control en curso y cuántos ha terminado del perfil aplicable. El informe separa la espera, la construcción, el registro y la verificación.
+
 ### Perfil de firma interna del constructor
 
 En el servidor de verificación, el operador genera el par cifrado con `cosign generate-key-pair --output-key-prefix RUTA_PROTEGIDA` o instala el par aprovisionado por EEASA. Guarda la clave privada fuera del repositorio y del espacio de trabajo de compilación. La contraseña se proporciona desde el almacén de secretos del proceso. El pin es el SHA-256 en hexadecimal del DER de la clave pública PEM (`SubjectPublicKeyInfo`). Los ejecutables se pueden configurar con `VERIFICADOR_HERRAMIENTAS_COSIGN`, `VERIFICADOR_HERRAMIENTAS_OPA` y `VERIFICADOR_HERRAMIENTAS_SYFT`. En el worker, `--syft RUTA` también selecciona el ejecutable.
@@ -137,7 +156,7 @@ En el servidor de verificación, el operador genera el par cifrado con `cosign g
 
 El perfil firma construcciones que coinciden con esa autorización. Cosign usa la clave cifrada local y genera una firma separada sin publicar en Rekor. El verificador comprueba la huella autorizada de la clave y verifica ECDSA-SHA256 sobre los bytes exactos de la procedencia. Con estructura admitida y firma válida, OPA compara el constructor, el tipo y los parámetros esperados, y publica `evaluacion-opa.json`. El expediente conserva la firma, la clave pública, el perfil y ambos SBOM. Este perfil depende de la custodia interna de la clave y requiere el SBOM npm como evidencia. El piloto de FORIS emplea una clave local de prueba. El perfil de GitHub Actions puede seguir usando autenticación keyless.
 
-La imagen contiene Java 17, Gradle 8.3, Maven 3.9.11, Node 18.20.8 y npm 10.8.2. El contenedor no recibe credenciales, tiene límites de tiempo y recursos, usa una raíz de solo lectura y un workspace separado. La red está desactivada por defecto. Para compilaciones offline con dependencias, prepara una caché de confianza con carpetas `gradle`, `npm` y/o `.m2` y pásala con `--cache RUTA`. El constructor la monta en solo lectura y copia lo necesario al espacio del trabajo. Por ejemplo, `cd backend && bash gradlew --offline bootWar` necesita que el wrapper y las dependencias ya estén en la caché Gradle. Un operador puede seleccionar una red de egreso dedicada `--red eeasa-egreso-NOMBRE` con acceso explícito a los registries autorizados. En un servicio multiusuario en producción, ejecuta el worker en una máquina o VM de compilación dedicada y aplica cuotas de almacenamiento y reglas de salida de red.
+La imagen contiene Java 17, Gradle 8.3, Maven 3.9.11, Node 18.20.8 y npm 10.8.2. El contenedor no recibe credenciales, tiene límites de tiempo y recursos, usa una raíz de solo lectura y un workspace separado. La red está desactivada por defecto. Con `--red none`, npm trabaja en modo offline y falla de inmediato si falta una dependencia. Para compilaciones offline con dependencias, prepara una caché de confianza con carpetas `gradle`, `npm` y/o `.m2` y pásala con `--cache RUTA`. En Windows el worker copia la fuente y la caché a un volumen Linux temporal para que la instalación y la compilación se ejecuten dentro de Docker. Usa rutas relativas a la raíz del proyecto. El worker recupera las salidas configuradas y elimina el volumen junto al contenedor. En Linux, monta la caché en solo lectura y copia lo necesario al espacio del trabajo. Por ejemplo, `cd backend && bash gradlew --offline bootWar` necesita que el wrapper y las dependencias ya estén en la caché Gradle. Un operador puede seleccionar una red de egreso dedicada `--red eeasa-egreso-NOMBRE` con acceso explícito a los registries autorizados. En un servicio multiusuario en producción, ejecuta el worker en una máquina o VM de compilación dedicada y aplica cuotas de almacenamiento y reglas de salida de red.
 
 Para una entrega conjunta puedes usar un comando como el siguiente si preparaste las dos cachés. Configura las rutas según los nombres generados por el proyecto.
 
@@ -204,11 +223,11 @@ En el servidor, guarda el archivo indicado por `VERIFICADOR_CONSTRUCTOR_FIRMA_AU
 
 La lista acepta una autorización por ID de repositorio. Las referencias pueden ser exactas o terminar en `/*` bajo un prefijo explícito. Si un repositorio figura en el archivo, su regla sustituye la autorización anterior de ese repositorio. El formato anterior por variables sigue disponible para otros repositorios, como FORIS. El servicio lee el archivo al iniciar. Conserva la clave cifrada, su clave pública y la contraseña según la configuración del perfil interno.
 
-El worker elige `--imagen-java` y, si se define, `--cache-java` para trabajos Spring Boot y Angular autorizados. El SBOM de los manifiestos se genera antes de compilar con los lockfiles de npm y Gradle y los POM del commit. El verificador genera aparte el SBOM de las salidas y exige evidencia de Spring Boot en el JAR o WAR y de Angular en el lockfile. Si falta alguna, `LOCAL-02` queda indeterminado. La firma protege la huella de la entrega y la del SBOM de los manifiestos. OPA evalúa la procedencia autenticada y el check enlaza al expediente con los diez controles.
+El worker elige `--imagen-java` y, si se define, `--cache-java` para trabajos Spring Boot y Angular autorizados. El SBOM de los manifiestos se genera antes de compilar con los lockfiles de npm y Gradle y los POM del commit. El verificador genera aparte el SBOM de las salidas y exige evidencia de Spring Boot en el JAR o WAR y de Angular en el lockfile. Si falta alguna, `LOCAL-02` queda indeterminado. La firma protege la huella de la entrega y la del SBOM de los manifiestos. OPA evalúa la procedencia autenticada y el check enlaza al expediente del perfil aplicado.
 
 ## API local
 
-Desde **Resultado** en el expediente se puede abrir la ficha de cualquiera de los diez controles ejecutados por el perfil. Las evaluaciones nuevas conservan la versión del control, los estados de cada paso y los datos de ejecución. Las antiguas conservan sus resúmenes y evidencias publicadas. LOCAL-01 permite consultar el inventario por páginas. Abrir una ficha consulta la evaluación guardada.
+Desde **Resultado** en el expediente se puede abrir la ficha de cada control ejecutado por el perfil. Las evaluaciones nuevas conservan la versión del control, los estados de cada paso y los datos de ejecución. Las antiguas conservan sus resúmenes y evidencias publicadas. LOCAL-01 permite consultar el inventario por páginas. Abrir una ficha consulta la evaluación guardada.
 
 | Método | Ruta bajo `/verificador-artefactos/api` |
 |---|---|
@@ -220,7 +239,7 @@ Desde **Resultado** en el expediente se puede abrir la ficha de cualquiera de lo
 | GET | `/verificaciones/{id}/controles/LOCAL-01/inventario` inventario paginado con `pagina`, `tamano` de 1 a 100 y `buscar` |
 | GET | `/verificaciones/catalogo` catálogo y referencias |
 
-En **Resultado** y **Evidencias**, el botón **Descargar artefacto** entrega el WAR, JAR o ZIP conservado por el verificador. La API exige la sesión de la cuenta propietaria y comprueba el tamaño y el SHA-256 de la copia antes de servirla. La página también enlaza al ZIP de fuentes de GitHub por el commit exacto cuando se conoce el commit de construcción.
+En **Resultado** y **Evidencias**, el botón **Descargar artefacto** entrega el WAR, JAR o ZIP conservado por el verificador. La API exige la sesión de la cuenta propietaria y comprueba el tamaño y el SHA-256 de la copia antes de servirla. El encabezado del proyecto enlaza al repositorio de GitHub.
 
 ```powershell
 python scripts/revisar_entrega.py entrega.zip --informe informe.json --evidencias expediente

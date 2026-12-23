@@ -45,17 +45,20 @@
             ariaCurrentWhenActive="page" class="rounded-control px-2 py-2 text-muted-foreground hover:bg-accent sm:px-3">Bitácora</a>
         </nav>
 
+        <app-progreso-construccion *ngIf="r.tipo === 'servidor' && !r.entrega && r.estado !== 'FALLIDA'"
+          [registro]="r" [proyecto]="p" [rutaRevision]="rutaRevision" [enBitacora]="vista === 'bitacora'"></app-progreso-construccion>
         <app-bitacora-revision *ngIf="vista === 'bitacora'; else informe" [proyecto]="p" [registro]="r"></app-bitacora-revision>
 
         <ng-template #informe>
           <app-reporte-revision *ngIf="r.entrega; else sinEntrega" [id]="r.entrega"
-            [vista]="vista === 'evidencias' || vista === 'sbom' ? vista : 'resultado'" [rutaRevision]="rutaRevision"></app-reporte-revision>
+            [vista]="vista === 'evidencias' || vista === 'sbom' ? vista : 'resultado'" [rutaRevision]="rutaRevision"
+            [construccion]="r.progreso" [encoladaEn]="r.fecha"></app-reporte-revision>
           <ng-template #sinEntrega>
-            <section class="rounded-xl bg-card p-5" aria-label="Disponibilidad de la entrega">
+            <section *ngIf="r.tipo === 'actions' || r.estado === 'FALLIDA'" class="rounded-xl bg-card p-5" aria-label="Disponibilidad de la entrega">
               <p class="text-sm" role="status">
                 {{ r.aviso || (r.estado === 'FALLIDA' || r.estado === 'TERMINADA'
                     ? 'La ejecución terminó sin una entrega verificable.'
-                    : 'La entrega aparecerá aquí cuando termine la compilación.') }}
+                    : 'Esperando los resultados de GitHub Actions.') }}
               </p>
               <a *ngIf="r.estado === 'FALLIDA'" uiButton variant="secondary" class="mt-3"
                 [routerLink]="rutaRevision.concat('bitacora')">Ver bitácora</a>

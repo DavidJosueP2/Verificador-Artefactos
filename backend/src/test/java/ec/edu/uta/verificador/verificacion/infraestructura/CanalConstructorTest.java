@@ -1,0 +1,277 @@
+package ec.edu.uta.verificador.verificacion.infraestructura;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
+import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
+import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
+import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
+import ec.edu.uta.verificador.github.aplicacion.RepositorioConstrucciones;
+import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
+import ec.edu.uta.verificador.github.dominio.Construccion;
+import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
+import ec.edu.uta.verificador.verificacion.aplicacion.RepositorioRevisiones;
+import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
+import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
+import ec.edu.uta.verificador.verificacion.dominio.Estado;
+import ec.edu.uta.verificador.verificacion.dominio.Informe;
+import ec.edu.uta.verificador.verificacion.dominio.Resultado;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// src/test/python/lote_dos.py crea la base desechable y la clave de prueba.
+@EnabledIfEnvironmentVariable(named = "LOTE_DOS_JDBC", matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+    "verificador.evidencias.directorio=build/lote2",
+    "verificador.constructor.firma.repositorio=321", "verificador.constructor.firma.referencia=refs/heads/main",
+    "verificador.constructor.firma.comando=node construir.js", "verificador.constructor.firma.salidas=dist/api\\ndist/web"
+})
+@AutoConfigureMockMvc
+class CanalConstructorTest {
+    private static final String SHA = "1234567890abcdef1234567890abcdef12345678";
+    @LocalServerPort int puerto;
+    @Autowired ConstruirEnServidor constructor;
+    @Autowired RepositorioGithub proyectos;
+    @Autowired RevisarEntrega revisiones;
+    @Autowired RepositorioRevisiones expedientes;
+    @Autowired ObjectMapper json;
+    @Autowired MockMvc mvc;
+    @Autowired DiscoEvidencias disco;
+    @MockBean GithubRemoto github;
+    @Autowired RepositorioConstrucciones cola;
+    @Autowired JdbcTemplate jdbc;
+    private static final UUID ANTERIOR = UUID.randomUUID();
+    private static final UUID PARCIAL = UUID.randomUUID();
+    private static final UUID PENDIENTE = UUID.randomUUID();
+
+    @DynamicPropertySource
+    static void prepararVersionAnterior(DynamicPropertyRegistry propiedades) throws Exception {
+        propiedades.add("spring.datasource.url", () -> System.getenv("LOTE_DOS_JDBC"));
+        Flyway anterior = Flyway.configure().dataSource(System.getenv("LOTE_DOS_JDBC"), "postgres",
+            System.getenv("SPRING_DATASOURCE_PASSWORD")).target("8").load();
+        anterior.migrate();
+        ObjectMapper mapper = new ObjectMapper();
+        ObjectNode informe = mapper.createObjectNode()
+            .put("perfil", PerfilVerificacion.VERSION_INTERNA).put("decision", "SATISFACE_PERFIL");
+        ArrayNode controles = informe.putArray("controles");
+        for (Resultado.Control c : Informe.obligatorios(PerfilVerificacion.VERSION_INTERNA)) {
+            controles.addObject().put("id", c.id).put("estado", "ACREDITADO");
+        }
+        try (Connection db = anterior.getConfiguration().getDataSource().getConnection();
+             PreparedStatement insertar = db.prepareStatement("INSERT INTO verificacion_entrega " +
+                "(id,nombre,bytes,estado,informe,evaluaciones_controles) VALUES (?,'entrega.zip',3,'COMPLETADA',?::jsonb,?::jsonb)")) {
+            insertar.setObject(1, ANTERIOR);
+            insertar.setString(2, informe.toString());
+            insertar.setString(3, "[{\"id\":\"CV-B14.2\",\"version\":\"2.0.0\",\"estado\":\"ACREDITADO\"}]");
+            insertar.executeUpdate();
+            insertar.setObject(1, PARCIAL);
+            insertar.setString(2, "{\"controles\":[{\"id\":\"CV-B14.2\",\"estado\":\"INDETERMINADO\"}]}");
+            insertar.setString(3, null);
+            insertar.executeUpdate();
+            db.createStatement().executeUpdate("INSERT INTO github_proyecto " +
+                "(id,usuario_github,instalacion,repositorio,nombre_repositorio,nombre_proyecto,workflow,patron_artefacto,comando,salidas) " +
+                "VALUES ('" + ANTERIOR + "',75,2,123,'prueba/previa','Previa',0,'zip-{intento}','build','dist')");
+            db.createStatement().executeUpdate("INSERT INTO github_construccion " +
+                "(id,proyecto,clave,revision,referencia,comando,salidas,estado,entrega) VALUES " +
+                "('" + ANTERIOR + "','" + ANTERIOR + "','previa','" + SHA + "','main','build','dist','COMPLETADA','" + ANTERIOR + "')," +
+                "('" + PARCIAL + "','" + ANTERIOR + "','parcial','" + SHA + "','main','build','dist','COMPLETADA','" + PARCIAL + "')," +
+                "('" + PENDIENTE + "','" + ANTERIOR + "','cola','" + SHA + "','main','build','dist','EN_COLA',null)");
+        }
+    }
+
+    private void comprobarMigracion() throws Exception {
+        assertEquals(10, json.valueToTree(revisiones.consultar(ANTERIOR).get().informe).path("controles").size());
+        String base = "/api/verificaciones/";
+        mvc.perform(get(base + ANTERIOR + "/controles/CV-B14.2").session(sesion(75)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.especificacion.version").value("2.0.0"));
+        mvc.perform(get(base + PARCIAL + "/controles/CV-B14.2").session(sesion(75)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.resultado.estado").value("INDETERMINADO"))
+            .andExpect(jsonPath("$.evaluacion").doesNotExist());
+        mvc.perform(get(base + ANTERIOR + "/controles/CV-B19.1").session(sesion(75))).andExpect(status().isNotFound());
+        CompletableFuture<Optional<Construccion>> paralelo = CompletableFuture.supplyAsync(cola::reclamar);
+        Optional<Construccion> primero = cola.reclamar();
+        Optional<Construccion> segundo = paralelo.get(15, TimeUnit.SECONDS);
+        assertNotEquals(primero.isPresent(), segundo.isPresent());
+        Construccion trabajo = primero.orElseGet(segundo::get);
+        assertEquals(PENDIENTE, trabajo.id);
+        assertFalse(cola.avanzar(trabajo.id, UUID.randomUUID(), Construccion.Etapa.COMPILACION, "otro"));
+        assertTrue(cola.avanzar(trabajo.id, trabajo.reclamo, Construccion.Etapa.COMPILACION, "avance"));
+        Construccion observado = cola.buscar(ANTERIOR, PENDIENTE).get();
+        assertEquals("COMPILACION", observado.progreso.etapa);
+        assertNotNull(observado.progreso.contacto);
+        assertNotNull(observado.progreso.desde);
+        assertEquals("avance", observado.bitacora);
+        assertTrue(cola.avanzar(trabajo.id, trabajo.reclamo, Construccion.Etapa.COMPILACION, null));
+        Construccion siguiente = cola.buscar(ANTERIOR, PENDIENTE).get();
+        assertEquals(observado.progreso.desde, siguiente.progreso.desde);
+        assertEquals("avance", siguiente.bitacora);
+        String revision = "/api/github/proyectos/" + ANTERIOR + "/revisiones/" + PENDIENTE;
+        mvc.perform(get(revision).session(sesion(75))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.progreso.etapa").value("COMPILACION"))
+            .andExpect(jsonPath("$.progreso.contacto").exists())
+            .andExpect(jsonPath("$.bitacora").doesNotExist()).andExpect(jsonPath("$.reclamo").doesNotExist());
+        mvc.perform(get(revision + "/bitacora").session(sesion(75)))
+            .andExpect(status().isOk()).andExpect(content().string("avance"));
+        mvc.perform(get(revision + "/bitacora").session(sesion(76))).andExpect(status().isNotFound());
+        assertTrue(cola.guardarFuente(trabajo.id, trabajo.reclamo, 123, "prueba/previa", SHA, "a"));
+        assertTrue(cola.guardarFuente(trabajo.id, trabajo.reclamo, 123, "prueba/previa", SHA, "a"));
+        assertFalse(cola.guardarFuente(trabajo.id, trabajo.reclamo, 123, "prueba/previa", SHA, "b"));
+        assertTrue(cola.recibir(trabajo.id, trabajo.reclamo));
+        assertFalse(cola.recibir(trabajo.id, trabajo.reclamo));
+        assertFalse(cola.avanzar(trabajo.id, trabajo.reclamo, Construccion.Etapa.ENVIO, "tardío"));
+        jdbc.update("INSERT INTO verificacion_entrega (id,nombre,bytes,estado) VALUES (?, 'demo.zip',3,'EN_EJECUCION')",
+            trabajo.id);
+        cola.guardarEntrega(trabajo.id, trabajo.id, "completa");
+        expedientes.informarProgreso(trabajo.id, "LOCAL-02", 2, 10);
+        mvc.perform(get(base + trabajo.id).session(sesion(75))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.progreso.actual").value("LOCAL-02"))
+            .andExpect(jsonPath("$.progreso.evaluados").value(2))
+            .andExpect(jsonPath("$.progreso.total").value(10));
+        mvc.perform(get(base + trabajo.id).session(sesion(76))).andExpect(status().isNotFound());
+        expedientes.fallar(trabajo.id, "Fin de prueba sintética", java.util.Collections.emptyList());
+        assertNull(revisiones.consultar(trabajo.id).get().progreso);
+        cola.fallar(trabajo.id, "Fin de prueba sintética", null);
+    }
+
+    @Test
+    void desdeLaSolicitudManualHastaLaDescargaDelTitular() throws Exception {
+        comprobarMigracion();
+        ProyectoGithub proyecto = proyectos.guardar(new ProyectoGithub(UUID.randomUUID(), 75, 1, 321,
+            "sintetico/lote2", "Prueba sintética", 0, "entrega-{intento}", true, "node construir.js", "dist/api\ndist/web"));
+        when(github.tokenInstalacion(any())).thenReturn("prueba");
+        when(github.repositorioInstalado(any(), anyString())).thenReturn(json.createObjectNode()
+            .put("id", 321).put("full_name", proyecto.nombreRepositorio).put("default_branch", "main"));
+        when(github.administra(anyString(), anyString())).thenReturn(true);
+        when(github.revisionRama(anyString(), anyString(), eq("main"))).thenReturn(SHA);
+        doAnswer(inv -> {
+            fuente(inv.getArgument(3));
+            return null;
+        }).when(github).descargarFuente(eq(proyecto.nombreRepositorio), anyString(), eq(SHA), any());
+
+        constructor.iniciar(proyecto.id, 75, "prueba");
+        UUID id = constructor.listar(proyecto.id, 75).get(0).id;
+        assertEquals(0, cola.buscar(proyecto.id, id).get().progreso.delante);
+        ejecutarWorker();
+        Construccion.Progreso progreso = cola.buscar(proyecto.id, id).get().progreso;
+        assertEquals("ENVIO", progreso.etapa);
+        assertNotNull(progreso.inicio);
+        assertNotNull(progreso.fin);
+        VistaRevision vista = revisiones.consultar(id).orElse(null);
+        assertNotNull(vista, constructor.buscar(proyecto.id, id, 75).get().bitacora);
+        for (int intento = 0; intento < 180 && vista.estado != Estado.COMPLETADA && vista.estado != Estado.FALLIDA; intento++) {
+            Thread.sleep(500);
+            vista = revisiones.consultar(id).get();
+        }
+        assertEquals(Estado.COMPLETADA, vista.estado);
+        assertNull(vista.progreso);
+        assertEquals(Boolean.TRUE, jdbc.queryForObject("SELECT controles_evaluados=15 AND controles_total=15 " +
+            "AND control_actual IS NULL FROM verificacion_entrega WHERE id=?", Boolean.class, id));
+        JsonNode informe = json.valueToTree(vista.informe);
+        assertEquals(Informe.INTERNO_V2, informe.path("perfil").asText());
+        assertEquals(15, vista.controlesDetallados.size());
+        assertEquals("SATISFACE_PERFIL", informe.path("decision").asText(), informe.path("controles").toString());
+        String ruta = "/api/verificaciones/" + id;
+        MockHttpSession titular = sesion(75);
+        for (String control : vista.controlesDetallados) {
+            JsonNode evaluacion = vista.evaluacion(control);
+            mvc.perform(get(ruta + "/controles/" + control).session(titular))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.especificacion.version").value(evaluacion.path("version").asText()))
+                .andExpect(jsonPath("$.evaluacion.estado").value("ACREDITADO"))
+                .andExpect(jsonPath("$.especificacion.verificaciones.length()").value(evaluacion.path("verificaciones").size()));
+        }
+        for (String nombre : new String[]{"procedencia.json", "construccion.json"}) {
+            String url = ruta + "/evidencias/" + nombre;
+            Path archivo = disco.evidencia(id, nombre);
+            assertEquals(informe.path("evidencias").path(nombre).asText(), DiscoEvidencias.sha256(archivo));
+            mvc.perform(get(url).session(titular)).andExpect(status().isOk()).andExpect(content().bytes(Files.readAllBytes(archivo)));
+            mvc.perform(get(url).session(sesion(76))).andExpect(status().isNotFound());
+            mvc.perform(get(url)).andExpect(status().isNotFound());
+        }
+        mvc.perform(get(ruta + "/artefacto").session(titular)).andExpect(status().isOk())
+            .andExpect(content().bytes(Files.readAllBytes(disco.evidencia(id, "producto.zip"))));
+        Path caso = disco.carpeta(id).resolve("caso-sintetico.json");
+        ObjectNode resultado = json.createObjectNode().put("id", id.toString())
+            .put("inicio", vista.creadaEn.toString()).put("fin", vista.actualizadaEn.toString())
+            .put("esperado", "SATISFACE_PERFIL");
+        resultado.set("informe", informe);
+        ArrayNode evaluaciones = resultado.putArray("evaluaciones");
+        for (String control : vista.controlesDetallados) evaluaciones.add(vista.evaluacion(control));
+        json.writerWithDefaultPrettyPrinter().writeValue(caso.toFile(), resultado);
+        Path original = disco.evidencia(id, "procedencia.json");
+        byte[] bytes = Files.readAllBytes(original);
+        try {
+            Files.write(original, new byte[]{0});
+            mvc.perform(get(ruta + "/evidencias/procedencia.json").session(titular)).andExpect(status().isConflict());
+        } finally {
+            Files.write(original, bytes);
+        }
+    }
+
+    private void ejecutarWorker() throws Exception {
+        ProcessBuilder proceso = new ProcessBuilder("python", "src/test/python/lote_dos.py",
+            "http://127.0.0.1:" + puerto + "/verificador-artefactos/api/constructor");
+        proceso.environment().keySet().removeIf(k -> k.startsWith("VERIFICADOR_CONSTRUCTOR_FIRMA_")
+            || k.startsWith("SPRING_DATASOURCE_") || k.startsWith("POSTGRES_"));
+        Process worker = proceso.inheritIO().start();
+        try {
+            assertTrue(worker.waitFor(180, TimeUnit.SECONDS));
+            assertEquals(0, worker.exitValue());
+        } finally {
+            if (worker.isAlive()) worker.destroyForcibly();
+        }
+    }
+
+    private static void fuente(Path destino) throws IOException {
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(destino))) {
+            zip.setComment(SHA);
+            agregar(zip, "package.json", "{\"name\":\"sintetico\",\"version\":\"1.0.0\",\"workspaces\":[\"apps/*\"]}");
+            agregar(zip, "package-lock.json", "{\"name\":\"sintetico\",\"lockfileVersion\":3,\"packages\":{" +
+                "\"\":{\"name\":\"sintetico\",\"version\":\"1.0.0\"},\"node_modules/demo\":{\"version\":\"1.0.0\"}}}");
+            agregar(zip, "construir.js", "const fs=require('fs'); for(const dir of ['dist/api','dist/web']){" +
+                "fs.mkdirSync(dir,{recursive:true}); fs.writeFileSync(dir+'/index.js','console.log(42)');}");
+        }
+    }
+
+    private static void agregar(ZipOutputStream zip, String ruta, String contenido) throws IOException {
+        zip.putNextEntry(new ZipEntry("sintetico/" + ruta));
+        zip.write(contenido.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+
+    private static MockHttpSession sesion(long github) {
+        return (MockHttpSession) SesionCuenta.iniciar(new MockHttpServletRequest(), new Cuenta(1L, "prueba", github));
+    }
+}

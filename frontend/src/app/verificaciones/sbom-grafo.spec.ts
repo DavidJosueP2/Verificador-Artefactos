@@ -1,5 +1,5 @@
 import { leerSbom } from './sbom-cyclonedx';
-import { dibujarGrafoSbom } from './sbom-grafo';
+import { dibujarGrafoGeneral, dibujarGrafoSbom } from './sbom-grafo';
 
 describe('dibujarGrafoSbom', () => {
   const bom = leerSbom({
@@ -40,5 +40,29 @@ describe('dibujarGrafoSbom', () => {
       expect(grafo.centro.componente).toBe(componente);
       expect(grafo.aristas).toEqual([]);
     }
+  });
+
+  it('muestra en la vista general los componentes aislados y todas las referencias de las conexiones registradas', () => {
+    const general = dibujarGrafoGeneral(bom);
+    expect(general.centro).toBeUndefined();
+    expect(general.nodos.map(nodo => nodo.nombre).sort()).toEqual([
+      'aislado', 'api', 'app', 'externo', 'http', 'router', 'sin referencia',
+    ]);
+    expect(general.aristas.length).toBe(bom.relaciones);
+    expect(new Set(general.nodos.map(nodo => `${nodo.x},${nodo.y}`)).size).toBe(general.nodos.length);
+  });
+
+  it('explora cadenas de más de diez saltos cuando se elige el alcance sin límite', () => {
+    const refs = Array.from({ length: 14 }, (_, indice) => `paquete-${indice}`);
+    const cadena = leerSbom({
+      bomFormat: 'CycloneDX', specVersion: '1.6',
+      components: refs.map(ref => ({ name: ref, 'bom-ref': ref })),
+      dependencies: refs.slice(0, -1).map((ref, indice) => ({ ref, dependsOn: [refs[indice + 1]] })),
+    });
+    const cinco = dibujarGrafoSbom(cadena, cadena.componentes[0], 5);
+    const completo = dibujarGrafoSbom(cadena, cadena.componentes[0], Infinity);
+    expect(cinco.nodos.length).toBe(6);
+    expect(completo.nodos.length).toBe(refs.length);
+    expect(completo.aristas.length).toBe(refs.length - 1);
   });
 });

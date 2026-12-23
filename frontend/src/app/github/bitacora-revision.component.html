@@ -1,4 +1,8 @@
-<section aria-labelledby="titulo-bitacora" class="min-w-0">
+<ng-container *ngIf="resumen">
+  <pre *ngIf="texto" aria-label="Últimas líneas de la compilación"
+    class="mt-5 overflow-auto whitespace-pre-wrap break-words rounded-control bg-secondary p-3 font-mono text-xs leading-relaxed">{{ texto }}</pre>
+</ng-container>
+<section *ngIf="!resumen" aria-labelledby="titulo-bitacora" class="min-w-0">
   <header class="mb-3 flex flex-wrap items-center justify-between gap-3">
     <h3 id="titulo-bitacora" class="text-base font-semibold">Bitácora de compilación</h3>
     <a *ngIf="texto" uiButton [href]="rutaDescarga" variant="secondary">
@@ -20,6 +24,6 @@
     Los registros de este workflow se consultan y descargan desde GitHub Actions.
   </p>
   <p *ngIf="registro.tipo === 'servidor' && !guardada" class="rounded-xl bg-card p-5 text-sm text-muted-foreground">
-    {{ registro.estado === 'FALLIDA' || registro.estado === 'COMPLETADA' ? 'Esta ejecución no guardó una bitácora.' : 'La bitácora se guarda cuando termina la compilación.' }}
+    {{ registro.estado === 'FALLIDA' || registro.estado === 'COMPLETADA' ? 'Esta ejecución no guardó una bitácora.' : 'Aún no se han recibido mensajes del constructor.' }}
   </p>
 </section>

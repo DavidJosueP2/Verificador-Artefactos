@@ -15,6 +15,7 @@ import { Actividad, Proyecto, ProyectosApi, errorProyecto } from './proyectos.ap
 export class BitacoraRevisionComponent implements OnChanges {
   @Input({ required: true }) proyecto!: Proyecto;
   @Input({ required: true }) registro!: Actividad;
+  @Input() resumen = false;
   protected readonly descarga = Download;
   protected readonly externo = ExternalLink;
   protected texto?: string;
@@ -39,18 +40,23 @@ export class BitacoraRevisionComponent implements OnChanges {
   ngOnChanges(cambios: SimpleChanges): void {
     const anterior = cambios['registro']?.previousValue as Actividad | undefined;
     if (anterior?.id === this.registro.id && anterior.bitacoraDisponible === this.registro.bitacoraDisponible
-      && anterior.aviso === this.registro.aviso) return;
-    this.cargar();
+      && anterior.aviso === this.registro.aviso && anterior.estado === this.registro.estado
+      && anterior.progreso?.contacto === this.registro.progreso?.contacto) return;
+    this.cargar(anterior?.id === this.registro.id);
   }
 
-  protected cargar(): void {
+  protected cargar(conservar = false): void {
     this.solicitud?.unsubscribe();
-    this.texto = undefined;
+    if (!conservar) this.texto = undefined;
     this.error = '';
-    this.cargando = this.guardada;
+    this.cargando = this.guardada && !this.texto;
     if (!this.guardada) return;
     this.solicitud = this.api.bitacora(this.proyecto.id, this.registro.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: texto => { this.texto = texto; this.cargando = false; },
+      next: texto => {
+        this.texto = this.resumen ? texto.replace(/\x1b\[[0-9;]*m/g, '').split(/[\r\n]+/)
+          .filter(linea => linea.trim()).slice(-3).map(linea => linea.slice(0, 240)).join('\n') : texto;
+        this.cargando = false;
+      },
       error: e => {
         this.error = errorProyecto(e, 'No se pudo cargar la bitácora.');
         this.cargando = false;

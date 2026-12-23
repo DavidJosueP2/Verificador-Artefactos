@@ -14,7 +14,9 @@ import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
 import ec.edu.uta.verificador.verificacion.dominio.Estado;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
+import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -183,20 +185,36 @@ class VerificacionesController {
 
     @GetMapping("/{id}/evidencias/{nombre:.+}")
     ResponseEntity<Resource> evidencia(@PathVariable UUID id, @PathVariable String nombre, HttpServletRequest solicitud) {
-        exigirAcceso(id, solicitud);
+        exigirAcceso(id, solicitud, RegistroConstruccion.ARCHIVO.equals(nombre));
         if (!Arrays.asList("sbom.cdx.json", "sbom.workspace.cdx.json", "firma.constructor.sig", "clave-constructor.pem",
-                "inventario.json", "evaluacion-opa.json", "procedencia.json",
+                "inventario.json", "evaluacion-opa.json", "procedencia.json", RegistroConstruccion.ARCHIVO,
                            "firma.sigstore.json", "perfil.json", "verificacion.rego").contains(nombre)) {
             return ResponseEntity.notFound().build();
         }
         VistaRevision revision = servicio.consultar(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Path ruta = archivos.evidencia(id, nombre);
-        if (revision.informe == null || !Files.isRegularFile(ruta)) return ResponseEntity.notFound().build();
+        if (revision.informe == null || !Files.isRegularFile(ruta, LinkOption.NOFOLLOW_LINKS)) throw noDisponible();
+        String huella = json.valueToTree(revision.informe).path("evidencias").path(nombre).asText();
+        if (!huella.matches("[a-f0-9]{64}")) throw noDisponible();
+        Resource recurso;
+        if ("procedencia.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre)) {
+            try {
+                recurso = new ByteArrayResource(archivos.leerConstancia(id, nombre, huella));
+            } catch (NoSuchFileException error) {
+                throw noDisponible();
+            } catch (ArchivosRevision.HuellaDistinta error) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "La evidencia difiere del informe.");
+            } catch (IOException error) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo leer la evidencia.");
+            }
+        } else {
+            recurso = new FileSystemResource(ruta);
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombre + "\"")
             .header("X-Content-Type-Options", "nosniff")
-            .body(new FileSystemResource(ruta));
+            .body(recurso);
     }
 
     @GetMapping("/{id}/artefacto")

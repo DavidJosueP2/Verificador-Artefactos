@@ -3,6 +3,7 @@ package ec.edu.uta.verificador.github.interfaces;
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.FirmaDeConstruccion;
 import ec.edu.uta.verificador.github.dominio.Construccion;
+import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -49,6 +50,15 @@ class ConstructorController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trabajo);
     }
 
+    @PostMapping("/{id}/progreso")
+    ResponseEntity<Void> progreso(@PathVariable UUID id, @RequestHeader("X-Reclamo") UUID reclamo,
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestParam Construccion.Etapa etapa, @RequestParam(required = false) String bitacora) throws IOException {
+        autorizar(token);
+        servicio.avanzar(id, reclamo, etapa, bitacora);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{id}/fuente")
     ResponseEntity<StreamingResponseBody> fuente(@PathVariable UUID id, @RequestHeader("X-Reclamo") UUID reclamo,
             @RequestHeader(value = "Authorization", required = false) String token) throws IOException {
@@ -67,11 +77,26 @@ class ConstructorController {
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestPart(value = "entrega", required = false) MultipartFile entrega,
             @RequestPart(value = "sbomWorkspace", required = false) MultipartFile sbomWorkspace,
+            @RequestParam(value = "trabajo", required = false) UUID trabajo,
+            @RequestParam(value = "sha256Fuente", required = false) String fuente,
+            @RequestParam(value = "sha256Producto", required = false) String producto,
+            @RequestParam(value = "sha256Salidas", required = false) String salidas,
             @RequestParam(value = "bitacora", required = false) String bitacora) throws IOException {
         autorizar(token);
         if (sbomWorkspace != null && (entrega == null || sbomWorkspace.isEmpty()
                 || sbomWorkspace.getSize() > FirmaDeConstruccion.LIMITE_SBOM)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tamaño o contexto inválido para el SBOM del workspace.");
+        }
+        RegistroConstruccion.Recibo recibo = null;
+        if (trabajo != null) {
+            if (entrega == null || !digestValido(fuente) || !digestValido(producto) || !digestValido(salidas)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Recibo de construcción incompleto.");
+            }
+            recibo = new RegistroConstruccion.Recibo();
+            recibo.trabajo = trabajo;
+            recibo.sha256Fuente = fuente;
+            recibo.sha256Producto = producto;
+            recibo.sha256Salidas = salidas;
         }
         String huella = null;
         if (entrega != null) {
@@ -86,7 +111,7 @@ class ConstructorController {
             }
         }
         try (InputStream in = entrega == null ? null : entrega.getInputStream()) {
-            servicio.resultado(id, reclamo, in, huella, bitacora, sbomWorkspace == null ? null : sbomWorkspace.getBytes());
+            servicio.resultado(id, reclamo, in, huella, bitacora, sbomWorkspace == null ? null : sbomWorkspace.getBytes(), recibo);
         }
         return ResponseEntity.noContent().build();
     }
@@ -94,6 +119,10 @@ class ConstructorController {
     @ExceptionHandler(FileNotFoundException.class)
     ResponseEntity<Void> inexistente() {
         return ResponseEntity.notFound().build();
+    }
+
+    private static boolean digestValido(String valor) {
+        return valor != null && valor.matches("[a-f0-9]{64}");
     }
 
     private void autorizar(String token) {

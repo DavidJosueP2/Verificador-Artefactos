@@ -70,7 +70,7 @@
               <lucide-icon [img]="iconoTabla" [size]="15" aria-hidden="true"></lucide-icon> Tabla
             </button>
             <button #controlGrafo uiButton type="button" size="sm" [variant]="modo === 'grafo' ? 'secondary' : 'ghost'"
-              [attr.aria-pressed]="modo === 'grafo'" (click)="modo = 'grafo'">
+              [attr.aria-pressed]="modo === 'grafo'" (click)="mostrarGrafo()">
               <lucide-icon [img]="iconoGrafo" [size]="15" aria-hidden="true"></lucide-icon> Grafo
             </button>
           </div>

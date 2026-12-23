@@ -3,18 +3,19 @@ import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { ExternalLink, GitPullRequest, LucideAngularModule } from 'lucide-angular';
-import { catchError, distinctUntilChanged, EMPTY, exhaustMap, map, switchMap, takeWhile, timer } from 'rxjs';
+import { catchError, distinctUntilChanged, EMPTY, exhaustMap, map, switchMap, takeWhile, throwError, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
 import { VolverComponent } from '../ui/volver.component';
 import { ReporteRevisionComponent } from '../verificaciones/reporte-revision.component';
 import { DetalleControlComponent } from '../verificaciones/detalle-control.component';
+import { ProgresoConstruccionComponent } from './progreso-construccion.component';
 import { BitacoraRevisionComponent } from './bitacora-revision.component';
 import { Actividad, ProyectosApi, errorProyecto, estadoActividad, origenActividad, proyectoActivo, urlRepositorio } from './proyectos.api';
 
 @Component({
   standalone: true,
   imports: [CommonModule, RouterLink, RouterLinkActive, UiBadge, UiButton, VolverComponent, LucideAngularModule,
-    ReporteRevisionComponent, DetalleControlComponent, BitacoraRevisionComponent],
+    ReporteRevisionComponent, DetalleControlComponent, BitacoraRevisionComponent, ProgresoConstruccionComponent],
   templateUrl: './proyecto-revision.component.html',
 })
 export class ProyectoRevisionComponent implements OnInit {
@@ -49,8 +50,14 @@ export class ProyectoRevisionComponent implements OnInit {
         this.registro = undefined;
         this.rutaRevision = ['/proyectos', proyectoId, 'revisiones', id];
         this.error = '';
-        return timer(0, 3500).pipe(
-          exhaustMap(() => this.api.revision(proyectoId, id)),
+        return timer(0, 1500).pipe(
+          exhaustMap(() => this.api.revision(proyectoId, id).pipe(
+            catchError(e => {
+              if (e.status !== 0 && e.status < 500) return throwError(() => e);
+              this.error = 'Se perdió la conexión con el servidor. Reintentando…';
+              return EMPTY;
+            }),
+          )),
           takeWhile(r => !['COMPLETADA', 'TERMINADA', 'FALLIDA'].includes(r.estado), true),
           catchError(e => {
             this.error = errorProyecto(e, 'No se pudo consultar la revisión.');
@@ -59,6 +66,9 @@ export class ProyectoRevisionComponent implements OnInit {
         );
       }),
       takeUntilDestroyed(this.destroy),
-    ).subscribe(registro => this.registro = registro);
+    ).subscribe(registro => {
+      this.error = '';
+      this.registro = registro;
+    });
   }
 }

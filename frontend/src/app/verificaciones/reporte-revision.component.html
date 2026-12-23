@@ -6,7 +6,25 @@
 
 <ng-container *ngIf="revision as r">
   <p *ngIf="r.error" class="rounded-xl bg-card p-4 text-sm text-destructive" role="alert">{{ r.error }}</p>
-  <p *ngIf="!r.informe && !r.error" class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">{{ estados[r.estado] }}</p>
+  <section *ngIf="!r.informe && !r.error" class="rounded-xl bg-card p-5 sm:p-6" aria-label="Progreso de la verificación">
+    <ng-container *ngIf="r.progreso as progreso; else preparando">
+      <div class="flex flex-wrap items-center justify-between gap-2" role="status">
+        <h3 class="text-base font-semibold">{{ progreso.actual ? 'Verificando la entrega' : 'Guardando el informe' }}</h3>
+        <span class="text-sm tabular-nums text-muted-foreground">{{ progreso.evaluados }} de {{ progreso.total }} controles evaluados</span>
+      </div>
+      <div class="my-4 h-2 overflow-hidden rounded-full bg-border" role="progressbar" aria-label="Controles evaluados"
+        [attr.aria-valuenow]="progreso.evaluados" [attr.aria-valuemax]="progreso.total">
+        <div class="h-full rounded-full bg-info" [style.width.%]="100 * progreso.evaluados / progreso.total"></div>
+      </div>
+      <p *ngIf="progreso.actual as actual" class="text-sm">
+        <ng-container *ngIf="actual === 'CV-B15.3'; else controlActual">OPA · Autorización del constructor y parámetros de construcción</ng-container>
+        <ng-template #controlActual><code class="text-xs">{{ actual }}</code><span *ngIf="nombre(actual) !== actual"> · {{ nombre(actual) }}</span></ng-template>
+      </p>
+    </ng-container>
+    <ng-template #preparando>
+      <p role="status" class="text-sm">{{ r.estado === 'EN_COLA' ? 'Entrega recibida. Esperando turno de verificación.' : 'Preparando la verificación de la entrega…' }}</p>
+    </ng-template>
+  </section>
   <ng-container *ngIf="!r.informe && vista === 'resultado' && rutaRevision.length">
     <ng-container *ngFor="let control of r.controlesDetallados">
       <a [routerLink]="rutaRevision.concat('controles', control)"
@@ -38,10 +56,29 @@
           <span uiBadge class="!p-2" [variant]="decision.variante" aria-hidden="true">
             <lucide-icon [img]="iconosDecision[informe.decision]" [size]="19"></lucide-icon>
           </span>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <h3 id="veredicto-revision" class="text-lg font-semibold">{{ decision.etiqueta }}</h3>
             <p class="mt-1 break-all text-sm text-muted-foreground">{{ informe.perfil }}</p>
           </div>
+          <dl *ngIf="r.creadaEn && r.actualizadaEn"
+            class="flex max-w-[45%] shrink-0 flex-wrap justify-end gap-x-6 gap-y-2 self-center text-right text-sm tabular-nums">
+            <div *ngIf="encoladaEn && construccion?.inicio as inicio">
+              <dt class="text-xs text-muted-foreground">En cola</dt>
+              <dd class="mt-1 whitespace-nowrap font-semibold">{{ duracion(encoladaEn!, inicio) }}</dd>
+            </div>
+            <div *ngIf="construccion?.inicio && construccion?.fin as fin">
+              <dt class="text-xs text-muted-foreground">Construcción</dt>
+              <dd class="mt-1 whitespace-nowrap font-semibold">{{ duracion(construccion!.inicio!, fin) }}</dd>
+            </div>
+            <div *ngIf="construccion?.fin as fin">
+              <dt class="text-xs text-muted-foreground">Registro</dt>
+              <dd class="mt-1 whitespace-nowrap font-semibold">{{ duracion(fin, r.creadaEn) }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-muted-foreground">Verificación</dt>
+              <dd class="mt-1 whitespace-nowrap font-semibold">{{ duracion(r.creadaEn, r.actualizadaEn) }}</dd>
+            </div>
+          </dl>
         </div>
         <ng-container *ngTemplateOutlet="artefacto"></ng-container>
       </section>
