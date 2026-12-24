@@ -79,6 +79,10 @@ tasks.named('bootRun') {
             }
         }
 
+        File grypeLocal = rootProject.file('data/herramientas-piloto/grype.exe')
+        if (!environment.containsKey('VERIFICADOR_HERRAMIENTAS_GRYPE') && grypeLocal.isFile()) {
+            environment('VERIFICADOR_HERRAMIENTAS_GRYPE', grypeLocal.absolutePath)
+        }
         File syftLocal = rootProject.file('data/herramientas-piloto/syft.exe')
         if (!environment.containsKey('VERIFICADOR_HERRAMIENTAS_SYFT') && syftLocal.isFile()) {
             environment('VERIFICADOR_HERRAMIENTAS_SYFT', syftLocal.absolutePath)

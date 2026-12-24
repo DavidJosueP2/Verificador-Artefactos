@@ -6,13 +6,15 @@ import { Component, DestroyRef, ElementRef, Input, OnChanges, ViewChild } from '
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Download, Layers3, LucideAngularModule, Network, ScrollText, Table2, Workflow } from 'lucide-angular';
-import { catchError, combineLatest, map, of, ReplaySubject, startWith, Subject, switchMap } from 'rxjs';
+import { catchError, combineLatest, map, of, ReplaySubject, startWith, Subject, switchMap, timer, exhaustMap, takeWhile } from 'rxjs';
 import { UiColumn, UiColumnFilter, UiDataTable, UiTableRow } from '../ui/collections';
 import { UiButton } from '../ui/primitives';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { DatosDetalleSbom, DetalleComponenteSbomComponent } from './detalle-componente-sbom.component';
 import { archivosSbom, ComponenteSbom, InventarioSbom, leerSbom, OrigenSbom, relacionesSbom } from './sbom-cyclonedx';
 import { SbomGrafoComponent } from './sbom-grafo.component';
+
+import { api, niveles, estados, RevisionSca, Analisis, estadoComponente } from '../inventario/sca';
 
 interface FuenteSbom {
   origen: OrigenSbom;
@@ -28,11 +30,14 @@ interface VistaSbom {
   fuente?: FuenteSbom;
   inventario?: InventarioSbom;
   opciones?: OpcionesSbom;
+  sca?: RevisionSca;
+  analisis?: Analisis;
+  conteo?: { evaluables: number; afectados: number; avisos: number; porNivel: string };
   cargando?: boolean;
   error?: string;
 }
 
-type CampoFiltroSbom = 'relacion' | 'ecosistema' | 'licenciasRegistradas';
+type CampoFiltroSbom = 'relacion' | 'ecosistema' | 'licenciasRegistradas' | 'severidades' | 'estadoSca' | 'correccion';
 type OpcionesSbom = Record<CampoFiltroSbom, readonly UiOption[]>;
 
 function opcionesRegistradas(valores: string[], etiquetaSinDato: string): UiOption[] {
@@ -42,6 +47,9 @@ function opcionesRegistradas(valores: string[], etiquetaSinDato: string): UiOpti
 
 function opcionesPara(bom: InventarioSbom): OpcionesSbom {
   return {
+    severidades: opcionesRegistradas(bom.componentes.flatMap(c => c['severidades'] as string[] ?? []), 'Sin severidad'),
+    estadoSca: opcionesRegistradas(bom.componentes.map(c => String(c['estadoSca'])), 'Sin análisis'),
+    correccion: opcionesRegistradas(bom.componentes.map(c => String(c['correccion'])), 'Sin información'),
     relacion: relacionesSbom.map(relacion => ({ value: relacion, label: relacion })),
     ecosistema: opcionesRegistradas(bom.componentes.map(componente => componente.ecosistema ?? ''), 'Sin ecosistema registrado'),
     licenciasRegistradas: opcionesRegistradas(bom.componentes.flatMap(componente =>
@@ -75,11 +83,15 @@ export class SbomRevisionComponent implements OnChanges {
     { key: 'version', label: 'Versión', sortable: true },
     { key: 'relacion', label: 'Relación', sortable: true },
     { key: 'ecosistema', label: 'Ecosistema', sortable: true },
+    { key: 'avisos', label: 'Avisos · máxima', sortable: true },
     { key: 'licencias', label: 'Licencias', sortable: true },
   ];
   protected readonly camposFiltro = [
     { campo: 'relacion', etiqueta: 'Relación', icono: Network },
     { campo: 'ecosistema', etiqueta: 'Ecosistema', icono: Layers3 },
+    { campo: 'severidades', etiqueta: 'Severidad', icono: Layers3 },
+    { campo: 'estadoSca', etiqueta: 'Análisis', icono: ScrollText },
+    { campo: 'correccion', etiqueta: 'Corrección', icono: ScrollText },
     { campo: 'licenciasRegistradas', etiqueta: 'Licencia', icono: ScrollText },
   ] as const;
   protected seleccion: Partial<Record<CampoFiltroSbom, readonly string[]>> = {};
@@ -88,6 +100,10 @@ export class SbomRevisionComponent implements OnChanges {
   private readonly fuentes = new ReplaySubject<FuenteSbom[]>(1);
   private detalle?: DialogRef<ComponenteSbom, DetalleComponenteSbomComponent>;
   protected readonly actualizar = new Subject<void>();
+  protected readonly api = api;
+  protected readonly estados = estados;
+  protected errorSca = '';
+  private sca?: RevisionSca;
   protected readonly vista$ = combineLatest([
     this.fuentes, this.ruta.queryParamMap, this.actualizar.pipe(startWith(undefined)),
   ]).pipe(switchMap(([fuentes, parametros]) => {
@@ -95,15 +111,47 @@ export class SbomRevisionComponent implements OnChanges {
     if (fuente?.enlace !== this.fuenteFiltrada) {
       this.seleccion = {};
       this.filtros = [];
-      this.busqueda = '';
+      this.busqueda = parametros.get('componente') || '';
       this.enfoque = undefined;
       this.fuenteFiltrada = fuente?.enlace;
     }
     if (!fuente) return of<VistaSbom>({ fuentes });
     return this.http.get<unknown>(fuente.enlace).pipe(
-      map((datos): VistaSbom => {
+      switchMap(datos => {
         const inventario = leerSbom(datos);
-        return { fuentes, fuente, inventario, opciones: opcionesPara(inventario) };
+        const id = parametros.get('analisis');
+        const url = api + '/sbom/' + encodeURIComponent(this.id) + '/' + fuente.archivo;
+        return timer(0, 6000).pipe(
+          exhaustMap(() => this.http.get<RevisionSca>(url, { params: id ? {analisis:id} : {} }).pipe(
+            catchError(() => of(undefined)))),
+          takeWhile((s, intento) => s ? ['PENDIENTE', 'EN_ANALISIS'].includes(s.estado) : intento < 3, true),
+          startWith(undefined),
+          map((respuesta): VistaSbom => {
+            const sca = respuesta?.sha === fuente.sha256 ? respuesta : undefined;
+            this.sca = sca;
+            const analisis = sca?.historial.find(a => a.id === sca.seleccion);
+            const avisos = new Set<string>();
+            const totales = niveles.map(() => 0);
+            let afectados = 0, evaluables = 0;
+            inventario.componentes.forEach((c, i) => {
+              const item = sca?.componentes[i];
+              const hallazgos = item?.hallazgos ?? [];
+              if (item?.evaluable && analisis?.sha) evaluables++;
+              if (hallazgos.length) afectados++;
+              for (const h of hallazgos) { avisos.add(h.aviso); totales[h.nivel]++; }
+              const estado = item && sca ? estadoComponente(item, sca.estado) : 'Sin análisis disponible';
+              Object.assign(c, {
+                estadoSca: estado, severidades: hallazgos.map(h => niveles[h.nivel]),
+                avisos: hallazgos.length ? hallazgos.length + ' · ' + niveles[hallazgos[0].nivel] : estado,
+                correccion: hallazgos.length ? (hallazgos.some(h => h.corregible) ? 'Disponible' : 'Sin versión indicada') : 'No aplica',
+              });
+            });
+            inventario.componentes = [...inventario.componentes];
+            const porNivel = totales.map((n,i) => n ? niveles[i] + ' ' + n : '').filter(Boolean).join(' · ');
+            return { fuentes, fuente, inventario, sca, analisis, opciones: opcionesPara(inventario),
+              conteo: { evaluables, afectados, avisos: avisos.size, porNivel } };
+          }),
+        );
       }),
       catchError(() => of<VistaSbom>({ fuentes, fuente, error: 'No se pudo leer el SBOM almacenado para esta revisión.' })),
       startWith<VistaSbom>({ fuentes, fuente, cargando: true }),
@@ -124,6 +172,12 @@ export class SbomRevisionComponent implements OnChanges {
     this.fuentes.next(fuentes);
   }
 
+  protected reevaluar(documento: string): void {
+    this.errorSca = '';
+    this.http.post(api + '/' + documento + '/reevaluar', {}, { headers: { 'X-Verificador-Operacion': '1' } })
+      .subscribe({ next: () => this.actualizar.next(), error: () => this.errorSca = 'No se pudo solicitar la reevaluación.' });
+  }
+
   protected abrirFila(bom: InventarioSbom, fila: UiTableRow): void {
     const componente = bom.componentes.find(item => item === fila);
     if (componente) this.abrirComponente(bom, componente);
@@ -138,7 +192,7 @@ export class SbomRevisionComponent implements OnChanges {
   protected abrirComponente(bom: InventarioSbom, componente: ComponenteSbom): void {
     if (this.detalle) return;
     const detalle = this.dialog.open<ComponenteSbom, DatosDetalleSbom, DetalleComponenteSbomComponent>(DetalleComponenteSbomComponent, {
-      data: { inventario: bom, componente },
+      data: { inventario: bom, componente, sca: this.sca },
       ariaLabelledBy: 'sbom-titulo-componente',
       backdropClass: 'ui-dialog-backdrop',
       panelClass: ['ui-dialog-window', 'ui-sheet'],

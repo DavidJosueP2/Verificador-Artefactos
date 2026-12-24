@@ -1,5 +1,7 @@
 """Worker del servidor. El comando del proyecto se ejecuta únicamente en Docker."""
 import argparse
+import shlex
+import dependencias
 import hashlib
 import json
 import os
@@ -238,8 +240,8 @@ def recuperar_salidas(nombre, salidas, destino):
 
 def ejecutar(espacio, comando, imagen, cache=None, red="none", salidas=None, progreso=None):
     nombre = "eeasa-build-" + uuid.uuid4().hex
-    if red != "none" and not re.fullmatch(r"eeasa-egreso-[a-z0-9-]{1,50}", red):
-        raise ValueError("Usa una red de egreso dedicada del operador o el modo sin red.")
+    if red != "none":
+        raise ValueError("La compilación requiere --red none.")
     volumen = os.name == "nt" and salidas is not None
     if hasattr(os, "getuid") and os.getuid() == 0:
         uid, gid = (int(valor) for valor in uid_sandbox().split(":"))
@@ -280,7 +282,7 @@ def ejecutar(espacio, comando, imagen, cache=None, red="none", salidas=None, pro
         codigo, salida = compilar(nombre, progreso)
         if progreso:
             progreso.terminar_comando(codigo, salida)
-        if codigo == 0 and volumen:
+        if codigo == 0 and volumen and salidas:
             if progreso:
                 progreso.etapa("SALIDAS", "Recuperación de las salidas configuradas.")
             recuperar_salidas(nombre, salidas, espacio.parent / "salidas")
@@ -337,20 +339,12 @@ def manifiestos_spring_angular(espacio):
 
 
 def sbom_workspace(espacio, base, syft, spring_angular=False):
-    manifiesto = espacio / "package.json"
-    lock = espacio / "package-lock.json"
+    fuentes = list(manifiestos_spring_angular(espacio))
+    if not fuentes:
+        return None
     catalogadores = "javascript-lock-cataloger"
-    if spring_angular:
-        fuentes = manifiestos_spring_angular(espacio)
+    if spring_angular or any(p.name in ("pom.xml", "gradle.lockfile") for p in fuentes):
         catalogadores += ",java-pom-cataloger,java-gradle-lockfile-cataloger"
-    else:
-        if not manifiesto.is_file() or not lock.is_file():
-            return None
-        if manifiesto.stat().st_size > MAX_SBOM or lock.stat().st_size > MAX_SBOM:
-            raise ValueError("Los manifiestos superan el límite del escaneo.")
-        if not json.loads(manifiesto.read_text(encoding="utf-8-sig")).get("workspaces"):
-            return None
-        fuentes = (manifiesto, lock)
     insumos = base / "manifiestos-workspace"
     insumos.mkdir()
     total = 0
@@ -508,6 +502,24 @@ class Progreso:
         self.hilo.join(timeout=4)
 
 
+def validar_npm(espacio, locks, imagen):
+    # Una copia desechable evita instalar node_modules o alterar fuentes de la compilación.
+    prueba = espacio.parent / "validacion"
+    for archivo in dependencias.manifiestos(espacio):
+        destino = prueba / archivo.relative_to(espacio)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(archivo, destino)
+    try:
+        pasos = ["(cd -- " + shlex.quote(lock.parent.relative_to(espacio).as_posix()) +
+                 " && npm ci --offline --dry-run --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/)"
+                 for lock in locks]
+        codigo, _ = ejecutar(prueba, " && ".join(pasos), imagen, salidas="")
+        if codigo:
+            raise ValueError("npm ci offline falló. Revisa compatibilidad del lockfile, dependencias locales y versión de npm.")
+    finally:
+        shutil.rmtree(prueba)
+
+
 def procesar(servicio, job, args):
     with tempfile.TemporaryDirectory(prefix="eeasa-worker-", dir=args.trabajo) as temporal:
         base = Path(temporal)
@@ -531,9 +543,18 @@ def procesar(servicio, job, args):
                     sbom = sbom_workspace(espacio, base, args.syft, spring_angular)
                 except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
                     bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
-                progreso.etapa("PREPARACION", "Preparación del entorno de compilación.")
+                progreso.etapa("PREPARACION", "Preparación de dependencias sin scripts npm.")
+                if not spring_angular and re.search(r"\b(?:gradlew?|mvnw?)\b", job["comando"]):
+                    imagen = args.imagen_java
+                    cache = args.cache_java or args.cache
+                raiz = getattr(args, "dependencias", Path.home() / ".consta" / "dependencias")
+                cache = dependencias.preparar(
+                    espacio, job, imagen, cache, raiz, getattr(args, "cuota_mib", 4096) * 1024 ** 2,
+                    lambda mensaje: progreso.etapa("PREPARACION", mensaje),
+                    lambda *datos: validar_npm(*datos, imagen))
                 codigo, _ = ejecutar(espacio, job["comando"], imagen, cache, args.red, job["salidas"], progreso)
                 if codigo != 0:
+                    bitacora.append(evento("La compilación se ejecutó sin red. Las descargas adicionales no están permitidas."))
                     servicio.publicar(job, "\n".join(bitacora))
                     return
                 progreso.etapa("EMPAQUETADO", "Empaquetado de las salidas configuradas.")
@@ -545,7 +566,7 @@ def procesar(servicio, job, args):
                     "sha256Salidas": hashlib.sha256("\n".join(emitidas).encode("utf-8")).hexdigest(),
                 }
                 progreso.etapa("ENVIO", "Entrega preparada para el verificador.")
-        except (OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
+        except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
             # Registrar el tipo de fallo sin copiar URLs firmadas ni rutas privadas del host.
             detalle = str(error) if isinstance(error, ValueError) else type(error).__name__
             bitacora.append(evento("No se pudo producir la entrega. " + detalle))
@@ -566,7 +587,9 @@ def main():
     parser.add_argument("--cache", type=Path)
     parser.add_argument("--cache-java", type=Path, help="Caché de solo lectura para el perfil Spring Boot y Angular")
     parser.add_argument("--trabajo", type=Path, help="Directorio del servidor para los archivos temporales de compilación")
-    parser.add_argument("--red", default="none")
+    parser.add_argument("--dependencias", type=Path, default=Path.home() / ".consta" / "dependencias")
+    parser.add_argument("--cuota-mib", type=int, default=4096)
+    parser.add_argument("--red", choices=["none"], default="none")
     parser.add_argument("--syft", default=os.environ.get("VERIFICADOR_HERRAMIENTAS_SYFT", "syft"))
     args = parser.parse_args()
     syft_local = shutil.which(args.syft)

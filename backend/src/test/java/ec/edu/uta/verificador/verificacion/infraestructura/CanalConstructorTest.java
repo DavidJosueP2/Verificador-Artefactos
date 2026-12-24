@@ -49,12 +49,13 @@ import java.util.zip.ZipOutputStream;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 // src/test/python/lote_dos.py crea la base desechable y la clave de prueba.
 @EnabledIfEnvironmentVariable(named = "LOTE_DOS_JDBC", matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "verificador.evidencias.directorio=build/lote2",
+    "verificador.evidencias.directorio=build/lote2", "verificador.sca.automatico=false",
     "verificador.constructor.firma.repositorio=321", "verificador.constructor.firma.referencia=refs/heads/main",
     "verificador.constructor.firma.comando=node construir.js", "verificador.constructor.firma.salidas=dist/api\\ndist/web"
 })
@@ -72,6 +73,8 @@ class CanalConstructorTest {
     @MockBean GithubRemoto github;
     @Autowired RepositorioConstrucciones cola;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TrabajoInventario inventario;
+    @MockBean MotorGrype grype;
     private static final UUID ANTERIOR = UUID.randomUUID();
     private static final UUID PARCIAL = UUID.randomUUID();
     private static final UUID PENDIENTE = UUID.randomUUID();
@@ -109,6 +112,94 @@ class CanalConstructorTest {
                 "('" + PARCIAL + "','" + ANTERIOR + "','parcial','" + SHA + "','main','build','dist','COMPLETADA','" + PARCIAL + "')," +
                 "('" + PENDIENTE + "','" + ANTERIOR + "','cola','" + SHA + "','main','build','dist','EN_COLA',null)");
         }
+    }
+
+    @Test
+    void inventarioHistoricoYCorreccionesNoMutanElInforme() throws Exception {
+        MockHttpSession titular = sesion(909);
+        UUID uno = UUID.randomUUID(), dos = UUID.randomUUID();
+        for (UUID proyecto : new UUID[]{uno, dos}) {
+            jdbc.update("INSERT INTO github_proyecto(id,usuario_github,instalacion,repositorio,nombre_repositorio," +
+                "nombre_proyecto,workflow,patron_artefacto) VALUES(?,909,52,?,'org/repo','proyecto',1,'producto')",
+                proyecto,proyecto.equals(uno) ? 345 : 346);
+        }
+        UUID primera = evidencia(uno, null, "1.0", true, 1);
+        evidencia(dos,null,"1.0",false,2);
+        evidencia(uno,23,"3.0",true,3);
+        inventario.indexar();
+        inventario.indexar();
+        String api = "/api/inventario";
+        String url = api + "/sbom/" + primera + "/sbom.cdx.json";
+        mvc.perform(get(api).session(titular)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.versiones").value(1)).andExpect(jsonPath("$.proyectos").value(2));
+        mvc.perform(get(api).param("ambito","pr").session(titular)).andExpect(jsonPath("$.filas[0].version").value("3.0"));
+        String variante = jdbc.queryForObject("SELECT variante FROM inv_componente i JOIN inv_documento d ON d.id=i.documento " +
+            "WHERE d.entrega=?",String.class,primera);
+        mvc.perform(get(api+"/versiones/"+variante).session(titular)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].relacion").value("Transitiva")).andExpect(jsonPath("$[1].relacion").value("Directa"));
+        mvc.perform(get(api+"/versiones/"+variante).session(sesion(76))).andExpect(status().isNotFound());
+        String original = jdbc.queryForObject("SELECT informe::text FROM verificacion_entrega WHERE id=?",String.class,primera);
+        inventario.analizar();
+        mvc.perform(get(url).session(titular)).andExpect(jsonPath("$.estado").value("FALLIDO"));
+        when(grype.vigente()).thenReturn(true);
+        grype.construida = java.time.Instant.now();
+        String sin = "{\"matches\":[]}";
+        String con = "{\"matches\":[" + coincidencia("GHSA-ejemplo") + "," + coincidencia("CVE-TEST-1") + "]}";
+        for (int paso = 0; paso < 3; paso++) {
+            grype.identidad = "prueba-" + paso;
+            jdbc.update("UPDATE sca_base SET valida=true,identidad=?,construida=now()",grype.identidad);
+            when(grype.analizar(any())).thenReturn((paso == 1 ? con : sin).getBytes(StandardCharsets.UTF_8));
+            inventario.analizar();
+            mvc.perform(get(url).session(titular)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value(paso == 1 ? "CON_HALLAZGOS" : "SIN_HALLAZGOS"))
+                .andExpect(jsonPath("$.componentes[0].hallazgos.length()").value(paso == 1 ? 1 : 0));
+        }
+        String id = jdbc.queryForObject("SELECT a.id::text FROM sca_analisis a JOIN inv_documento d ON a.documento=d.id " +
+            "WHERE d.entrega=? AND a.base='prueba-1'",String.class,primera);
+        String archivo = api + "/analisis/" + id + "/vulnerabilities.json";
+        mvc.perform(get(archivo).session(titular)).andExpect(content().bytes(con.getBytes(StandardCharsets.UTF_8)));
+        mvc.perform(get(archivo).session(sesion(76))).andExpect(status().isNotFound());
+        mvc.perform(get(url).param("analisis",id).session(titular)).andExpect(jsonPath("$.estado").value("CON_HALLAZGOS"));
+        evidencia(uno,null,"2.0",true,4);
+        inventario.indexar();
+        mvc.perform(get(api).session(titular)).andExpect(jsonPath("$.versiones").value(2))
+            .andExpect(jsonPath("$.familias").value(1));
+        mvc.perform(get(api).param("ambito","historico").session(titular)).andExpect(jsonPath("$.versiones").value(3));
+        String solicitar = api+"/"+jdbc.queryForObject("SELECT id::text FROM inv_documento WHERE entrega=?",String.class,primera)+"/reevaluar";
+        mvc.perform(post(solicitar).header("X-Verificador-Operacion","1").session(sesion(76))).andExpect(status().isNotFound());
+        mvc.perform(post(solicitar).header("X-Verificador-Operacion","1").session(titular)).andExpect(status().isAccepted());
+        when(grype.analizar(any())).thenThrow(new java.io.IOException());
+        grype.identidad = "base-nueva";
+        inventario.analizar();
+        mvc.perform(get(url).session(titular)).andExpect(jsonPath("$.estado").value("FALLIDO"));
+        assertEquals(original,jdbc.queryForObject("SELECT informe::text FROM verificacion_entrega WHERE id=?",String.class,primera));
+    }
+
+    private String coincidencia(String aviso) {
+        return "{\"vulnerability\":{\"id\":\""+aviso+"\",\"severity\":\"High\",\"fix\":{\"versions\":[\"2.0\"]}}," +
+            "\"relatedVulnerabilities\":[{\"id\":\"CVE-TEST-1\"}],\"artifact\":{\"name\":\"uno\",\"version\":\"1.0\"," +
+            "\"purl\":\"pkg:npm/uno@1.0\"}}";
+    }
+
+    private UUID evidencia(UUID proyecto,Integer pr,String version,boolean directa,int paso) throws Exception {
+        UUID id = UUID.randomUUID();
+        Path fichero = disco.evidencia(id, "sbom.cdx.json");
+        Files.createDirectories(fichero.getParent());
+        ObjectNode bom = json.createObjectNode().put("bomFormat","CycloneDX").put("specVersion","1.5");
+        bom.putObject("metadata").putObject("component").put("bom-ref","root");
+        bom.putArray("components").addObject().put("name","uno").put("version",version)
+            .put("purl","pkg:npm/uno@"+version).put("bom-ref","paquete");
+        ArrayNode grafo = bom.putArray("dependencies");
+        grafo.addObject().put("ref","root").putArray("dependsOn").add(directa ? "paquete" : "modulo");
+        if (!directa) grafo.addObject().put("ref","modulo").putArray("dependsOn").add("paquete");
+        json.writeValue(fichero.toFile(),bom);
+        ObjectNode informe = json.createObjectNode().put("decision","SATISFACE_PERFIL");
+        informe.putObject("evidencias").put("sbom.cdx.json",DiscoEvidencias.sha256(fichero));
+        jdbc.update("INSERT INTO verificacion_entrega(id,nombre,bytes,estado,informe) VALUES(?,'a.zip',1,'COMPLETADA',?::jsonb)",id,informe.toString());
+        jdbc.update("INSERT INTO github_construccion(id,proyecto,clave,revision,referencia,pr,comando,salidas,estado,entrega,creada_en) " +
+            "VALUES(?,?,?,?,'main',?,'node','dist','COMPLETADA',?,now()+?*interval '1 minute')",
+            id,proyecto,id.toString(),SHA,pr,id,paso);
+        return id;
     }
 
     private void comprobarMigracion() throws Exception {
@@ -222,6 +313,18 @@ class CanalConstructorTest {
         }
         mvc.perform(get(ruta + "/artefacto").session(titular)).andExpect(status().isOk())
             .andExpect(content().bytes(Files.readAllBytes(disco.evidencia(id, "producto.zip"))));
+        inventario.indexar();
+        inventario.indexar();
+        String inventarios = "/api/inventario";
+        String sbom = inventarios + "/sbom/" + id + "/sbom.workspace.cdx.json";
+        mvc.perform(get(inventarios)).andExpect(status().isUnauthorized());
+        mvc.perform(get(inventarios).param("ambito","historico").session(sesion(76)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.versiones").value(0));
+        mvc.perform(get(inventarios).param("ambito","historico").session(titular))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.versiones").isNumber());
+        mvc.perform(get(sbom).session(sesion(76))).andExpect(status().isNotFound());
+        mvc.perform(get(sbom).session(titular)).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PENDIENTE"));
+        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM inv_documento WHERE entrega=?", Integer.class,id));
         Path caso = disco.carpeta(id).resolve("caso-sintetico.json");
         ObjectNode resultado = json.createObjectNode().put("id", id.toString())
             .put("inicio", vista.creadaEn.toString()).put("fin", vista.actualizadaEn.toString())

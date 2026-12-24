@@ -53,7 +53,7 @@
           [attr.aria-label]="'Abrir ficha de ' + paquete.nombre + (paquete.version ? ' ' + paquete.version : '')"
           [title]="paquete.nombre" (click)="abrir.emit(paquete)" (focus)="revelarNodo($event, nodo, lienzo)">
           <span class="truncate font-semibold">{{ paquete.nombre }}</span>
-          <span class="truncate text-xs text-muted-foreground">{{ paquete.version || paquete.ecosistema || paquete.relacion }}</span>
+          <span class="truncate text-xs text-muted-foreground"><strong *ngIf="paquete['estadoSca'] === 'Con hallazgos'" class="text-foreground">{{paquete['avisos']}} · </strong>{{ paquete.version || paquete.ecosistema || paquete.relacion }}</span>
         </button>
         <ng-template #referencia>
           <div class="grafo-nodo grafo-referencia" [title]="nodo.nombre">

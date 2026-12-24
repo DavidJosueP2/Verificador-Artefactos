@@ -30,7 +30,7 @@
   <div *ngIf="aviso(hora) as mensaje" role="status" class="mt-5 rounded-control bg-warning-surface px-3 py-2 text-sm text-warning">
     {{ mensaje }}
   </div>
-  <app-bitacora-revision *ngIf="!enBitacora && indice === 4 && registro.bitacoraDisponible"
+  <app-bitacora-revision *ngIf="!enBitacora && (indice === 3 || indice === 4) && registro.bitacoraDisponible"
     [proyecto]="proyecto" [registro]="registro" [resumen]="true"></app-bitacora-revision>
   <a *ngIf="!enBitacora && registro.bitacoraDisponible" [routerLink]="rutaRevision.concat('bitacora')"
     class="mt-5 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">

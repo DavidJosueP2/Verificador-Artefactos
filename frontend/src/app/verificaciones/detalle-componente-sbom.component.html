@@ -34,6 +34,13 @@
     </div>
   </dl>
 
+  <section *ngIf="aparicion as item" class="mb-6 space-y-2 text-sm">
+    <h3 class="font-semibold">Avisos de esta revisión</h3>
+    <p>{{detalle.componente['estadoSca']}} · {{analisis?.fecha | date:'dd/MM/yyyy HH:mm'}}</p>
+    <app-avisos [hallazgos]="item.hallazgos"></app-avisos>
+    <a routerLink="/inventario" class="block underline" [queryParams]="{ambito:'historico',variante:item.variante}">Ver proyectos y revisiones que utilizan esta versión</a>
+  </section>
+
   <section aria-labelledby="sbom-requerido-por" class="mb-6">
     <h3 id="sbom-requerido-por" class="mb-2 text-sm font-semibold">Requerido por</h3>
     <ul *ngIf="detalle.requeridoPor.length; else sinPadres" class="divide-y divide-border rounded-xl bg-card">

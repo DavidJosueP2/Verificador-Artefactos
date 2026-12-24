@@ -1,5 +1,5 @@
 <header *ngIf="!enAcceso" class="bg-card">
-  <nav class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8" aria-label="Principal">
+  <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8" aria-label="Principal">
     <a routerLink="/" class="inline-flex min-w-0 items-center gap-1.5 rounded text-base leading-tight tracking-tight text-foreground sm:gap-2 sm:text-xl">
       <lucide-icon name="layers-3" class="size-4 shrink-0" aria-hidden="true"></lucide-icon>
       <span class="whitespace-nowrap"><span class="font-sans font-extrabold">Consta</span>&ngsp;<span class="font-serif font-normal italic">Origen</span></span>
@@ -8,6 +8,8 @@
       <a *ngIf="sesion.estado()?.usuario; else iniciarSesion" routerLink="/proyectos"
         routerLinkActive="text-foreground" ariaCurrentWhenActive="page"
         class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Proyectos</a>
+      <a *ngIf="sesion.estado()?.usuario" routerLink="/inventario" routerLinkActive="text-foreground"
+        ariaCurrentWhenActive="page" class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Inventario</a>
       <ng-template #iniciarSesion>
         <a uiButton size="sm" variant="ghost" routerLink="/acceso" routerLinkActive
           ariaCurrentWhenActive="page">Iniciar sesión</a>

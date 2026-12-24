@@ -1,3 +1,4 @@
+FROM anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 AS grype
 FROM anchore/syft:v1.38.2 AS syft
 FROM ghcr.io/sigstore/cosign/cosign:v2.6.1 AS cosign
 FROM openpolicyagent/opa:1.11.0-static AS opa
@@ -8,6 +9,7 @@ COPY . .
 RUN --mount=type=cache,target=/home/gradle/.gradle,sharing=locked gradle --no-daemon bootWar
 
 FROM eclipse-temurin:17.0.17_10-jre-jammy
+COPY --from=grype /grype /usr/local/bin/grype
 COPY --from=syft /syft /usr/local/bin/syft
 COPY --from=cosign /ko-app/cosign /usr/local/bin/cosign
 COPY --from=opa /opa /usr/local/bin/opa

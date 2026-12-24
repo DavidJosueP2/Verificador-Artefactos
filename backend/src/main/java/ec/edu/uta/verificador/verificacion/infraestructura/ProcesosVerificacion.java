@@ -23,6 +23,12 @@ class ProcesosVerificacion {
         ProcessBuilder builder = new ProcessBuilder(comando)
             .redirectOutput(salida.toFile())
             .redirectError(error.toFile());
+        if (entorno.containsKey("GRYPE_DB_CACHE_DIR")) {
+            builder.directory(salida.getParent().toFile());
+            builder.environment().keySet().removeIf(k ->
+                !k.matches("(?i)PATH|SystemRoot|WINDIR|TMP|TEMP|LANG|SSL_CERT_FILE"));
+            builder.environment().put("HOME", salida.getParent().toString());
+        }
         builder.environment().put("SYFT_CHECK_FOR_APP_UPDATE", "false");
         builder.environment().remove("VERIFICADOR_CONSTRUCTOR_FIRMA_PASSWORD");
         builder.environment().remove("COSIGN_PASSWORD");

@@ -43,6 +43,7 @@ class ConstructorController {
         Construccion c = disponible.get();
         Map<String, Object> trabajo = new LinkedHashMap<>();
         trabajo.put("id", c.id);
+        trabajo.put("proyecto", c.proyecto);
         trabajo.put("reclamo", c.reclamo);
         trabajo.put("comando", c.comando);
         trabajo.put("salidas", c.salidas);

@@ -123,7 +123,7 @@ Referencias. [Prueba de webhooks en local](https://docs.github.com/en/webhooks/t
 
 En **Proyectos** selecciona **Servidor propio** y registra el comando y las rutas de salida. El botón **Compilar ahora** usa el último commit de la rama predeterminada. Los eventos de apertura, reapertura y actualización de un PR del **mismo repositorio** usan el commit de ese PR y publican un check. Para este modo añade a la GitHub App **Contents: Read** y la suscripción **Pull request**. El modo GitHub Actions sigue disponible para proyectos que ya publican artefactos.
 
-El backend descarga el ZIP de fuentes por SHA mediante la instalación de GitHub. Un worker del servidor lo recibe y ejecuta el comando en un contenedor efímero. Después empaqueta solo las rutas configuradas y las envía al verificador. El backend genera un Statement Build v1 con el commit y la huella de la entrega. Para un workspace npm con `package-lock.json` en la raíz, el worker ejecuta Syft sobre el lockfile del commit antes de compilar y envía `sbom.workspace.cdx.json`. El Statement vincula el SBOM como subproducto con su SHA-256. El escaneo de la entrega produce por separado `sbom.cdx.json`. La lista del workspace puede contener dependencias de desarrollo y opcionales.
+El backend descarga el ZIP de fuentes por SHA mediante la instalación de GitHub. Un worker del servidor lo recibe y ejecuta el comando en un contenedor efímero. Después empaqueta solo las rutas configuradas y las envía al verificador. El backend genera un Statement Build v1 con el commit y la huella de la entrega. El worker ejecuta Syft sobre los lockfiles npm, POM y bloqueos Gradle disponibles en el commit antes de compilar y envía `sbom.workspace.cdx.json`. El Statement vincula el SBOM como subproducto con su SHA-256. El escaneo de la entrega produce por separado `sbom.cdx.json`. La lista del workspace puede contener dependencias de desarrollo y opcionales.
 
 Desde la raíz del monorepo:
 
@@ -156,9 +156,9 @@ En el servidor de verificación, el operador genera el par cifrado con `cosign g
 
 El perfil firma construcciones que coinciden con esa autorización. Cosign usa la clave cifrada local y genera una firma separada sin publicar en Rekor. El verificador comprueba la huella autorizada de la clave y verifica ECDSA-SHA256 sobre los bytes exactos de la procedencia. Con estructura admitida y firma válida, OPA compara el constructor, el tipo y los parámetros esperados, y publica `evaluacion-opa.json`. El expediente conserva la firma, la clave pública, el perfil y ambos SBOM. Este perfil depende de la custodia interna de la clave y requiere el SBOM npm como evidencia. El piloto de FORIS emplea una clave local de prueba. El perfil de GitHub Actions puede seguir usando autenticación keyless.
 
-La imagen contiene Java 17, Gradle 8.3, Maven 3.9.11, Node 18.20.8 y npm 10.8.2. El contenedor no recibe credenciales, tiene límites de tiempo y recursos, usa una raíz de solo lectura y un workspace separado. La red está desactivada por defecto. Con `--red none`, npm trabaja en modo offline y falla de inmediato si falta una dependencia. Para compilaciones offline con dependencias, prepara una caché de confianza con carpetas `gradle`, `npm` y/o `.m2` y pásala con `--cache RUTA`. En Windows el worker copia la fuente y la caché a un volumen Linux temporal para que la instalación y la compilación se ejecuten dentro de Docker. Usa rutas relativas a la raíz del proyecto. El worker recupera las salidas configuradas y elimina el volumen junto al contenedor. En Linux, monta la caché en solo lectura y copia lo necesario al espacio del trabajo. Por ejemplo, `cd backend && bash gradlew --offline bootWar` necesita que el wrapper y las dependencias ya estén en la caché Gradle. Un operador puede seleccionar una red de egreso dedicada `--red eeasa-egreso-NOMBRE` con acceso explícito a los registries autorizados. En un servicio multiusuario en producción, ejecuta el worker en una máquina o VM de compilación dedicada y aplica cuotas de almacenamiento y reglas de salida de red.
+La imagen contiene Java 17, Gradle 8.3, Maven 3.9.11, Node 18.20.8 y npm 10.8.2. El constructor prepara las dependencias automáticamente y ejecuta el comando del proyecto sin red, con recursos limitados y sin credenciales. La caché administrada se guarda en `~/.consta/dependencias`. Puedes cambiar su ubicación con `--dependencias RUTA` y la cuota con `--cuota-mib 4096`. El argumento `--cache` admite una semilla pública opcional de solo lectura. Consulta los [orígenes permitidos, límites, inventario y análisis de Grype](docs/inventario-sca.md).
 
-Para una entrega conjunta puedes usar un comando como el siguiente si preparaste las dos cachés. Configura las rutas según los nombres generados por el proyecto.
+Para una entrega conjunta con la distribución del wrapper ya disponible puedes usar este comando. Configura las rutas según los nombres generados por el proyecto.
 
 ```bash
 (cd backend && bash gradlew --offline bootWar)
@@ -278,6 +278,7 @@ PostgreSQL conserva la cola y los informes. El worker toma un registro con una t
 | Node.js y npm | 18.20.8 y 10.8.2 |
 | TypeScript y Tailwind CSS | 4.9.5 y 3.4.19 |
 | Syft | 1.38.2, salida CycloneDX JSON |
+| Grype | 0.124.0, análisis informativo de SBOM en el backend |
 | Cosign | 2.6.1, firma interna de archivos y perfil keyless con bundle Sigstore |
 | OPA | 1.11.0, Rego v1 |
 | Nginx del frontend | 1.28.0 |
@@ -288,6 +289,6 @@ Flyway 9.22.3 avisa que PostgreSQL 16 es posterior a la versión que declara hab
 
 Para desarrollar Angular fuera de Docker usa `npm ci` y `npm start` desde `frontend/`, dejando levantados `postgres` y `backend` mediante Compose. No levantes simultáneamente el contenedor del frontend y `ng serve` en el mismo puerto. El proxy de Angular envía las peticiones al backend local en 8080.
 
-Desde `backend/`, `.\gradlew.bat bootWar` genera `build/libs/verificador-artefactos.war` con el contexto WebLogic definido por el proyecto. Un despliegue fuera de Compose necesita configurar PostgreSQL, el directorio de evidencias y los ejecutables de Syft, Cosign y OPA. La ruta `/componentes` muestra el [kit de interfaz](frontend/UI.md).
+Desde `backend/`, `.\gradlew.bat bootWar` genera `build/libs/verificador-artefactos.war` con el contexto WebLogic definido por el proyecto. Un despliegue fuera de Compose necesita configurar PostgreSQL, el directorio de evidencias y los ejecutables de Syft, Grype, Cosign y OPA. La ruta `/componentes` muestra el [kit de interfaz](frontend/UI.md).
 
 Referencias técnicas. [SLSA Build v1](https://slsa.dev/spec/v1.2/build-provenance), [Syft y sus formatos de SBOM](https://oss.anchore.com/docs/guides/sbom/formats/), [verificación Sigstore con Cosign](https://docs.sigstore.dev/cosign/verifying/verify/) y [CLI de OPA](https://www.openpolicyagent.org/docs/cli).

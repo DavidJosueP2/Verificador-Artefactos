@@ -10,7 +10,7 @@ const etapas = [
   { nombre: 'Cola', titulo: 'Esperando un constructor' },
   { nombre: 'Fuente', titulo: 'Descargando el código de la revisión' },
   { nombre: 'Manifiestos', titulo: 'Analizando dependencias con Syft' },
-  { nombre: 'Preparación', titulo: 'Preparando el contenedor y la caché' },
+  { nombre: 'Dependencias', titulo: 'Preparando y verificando dependencias' },
   { nombre: 'Compilación', titulo: 'Ejecutando el comando del proyecto' },
   { nombre: 'Entrega', titulo: 'Recuperando los archivos generados' },
   { nombre: 'Verificación', titulo: 'Verificando la entrega' },

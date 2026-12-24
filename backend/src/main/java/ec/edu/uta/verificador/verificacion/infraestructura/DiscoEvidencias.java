@@ -124,7 +124,8 @@ class DiscoEvidencias implements ArchivosRevision {
 
     @Override
     public byte[] leerConstancia(UUID id, String nombre, String sha256) throws IOException {
-        if (!PROCEDENCIA.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre))
+        if (!PROCEDENCIA.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre)
+                && !SBOM.equals(nombre) && !SBOM_WORKSPACE.equals(nombre))
             throw new IllegalArgumentException("Constancia desconocida.");
         if (!Files.readAttributes(carpeta(id), java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS)
                 .isDirectory()) throw new IOException("Directorio de evidencia inválido.");
@@ -134,7 +135,7 @@ class DiscoEvidencias implements ArchivosRevision {
             byte[] bloque = new byte[8192];
             int leidos;
             while ((leidos = entrada.read(bloque)) != -1) {
-                if (copia.size() + leidos > LIMITE_EVIDENCIA) throw new IOException("Constancia demasiado grande.");
+                if (copia.size() + leidos > (SBOM.equals(nombre) ? 32L * 1024 * 1024 : LIMITE_EVIDENCIA)) throw new IOException("Constancia demasiado grande.");
                 digest.update(bloque, 0, leidos);
                 copia.write(bloque, 0, leidos);
             }
