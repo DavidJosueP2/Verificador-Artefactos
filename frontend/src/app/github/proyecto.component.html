@@ -1,0 +1,54 @@
+<section class="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9" *ngIf="datos | async as estado">
+  <nav class="mb-5 flex items-center gap-2 text-sm text-muted-foreground" aria-label="Ruta del proyecto">
+    <a routerLink="/proyectos" class="rounded hover:text-foreground hover:underline">Proyectos</a>
+    <ng-container *ngIf="estado.proyecto as proyecto">
+      <span aria-hidden="true">/</span><span class="min-w-0 break-words text-foreground">{{ proyecto.nombre }}</span>
+    </ng-container>
+  </nav>
+
+  <p *ngIf="aviso | async as mensaje" class="mb-4 text-sm text-muted-foreground" role="status">{{ mensaje }}</p>
+  <ng-container *ngIf="estado.proyecto as proyecto; else inaccesible">
+    <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-3 sm:gap-4">
+        <app-icono-proyecto [id]="proyecto.id" [ruta]="proyecto.rutaIcono"
+          tamano="grande"></app-icono-proyecto>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 class="min-w-0 break-words font-serif text-3xl font-medium tracking-tight">{{ proyecto.nombre }}</h1>
+            <span uiBadge [variant]="proyecto.activo ? 'success' : 'secondary'">{{ proyecto.activo ? 'Activo' : 'Pausado' }}</span>
+          </div>
+          <p class="mt-1 break-all text-sm text-muted-foreground">{{ proyecto.nombreRepositorio }}</p>
+        </div>
+      </div>
+      <a uiButton variant="secondary" size="sm" class="ml-auto" [href]="repositorio(proyecto.nombreRepositorio)"
+        target="_blank" rel="noopener noreferrer" aria-label="Abrir el código fuente en GitHub">
+        <lucide-icon [img]="github" aria-hidden="true"></lucide-icon>
+        Código fuente
+        <lucide-icon [img]="externo" class="text-muted-foreground" aria-hidden="true"></lucide-icon>
+      </a>
+    </header>
+
+    <nav aria-label="Secciones del proyecto" class="mb-6 flex flex-wrap items-center gap-1 border-b border-border pb-2 text-sm">
+      <a [routerLink]="['/proyectos', proyecto.id]" routerLinkActive="bg-secondary text-foreground"
+        [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Resumen</a>
+      <a [routerLink]="['/proyectos', proyecto.id, 'historial']" routerLinkActive="bg-secondary text-foreground"
+        ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Historial</a>
+      <a [routerLink]="['/proyectos', proyecto.id, 'pull-requests']" routerLinkActive="bg-secondary text-foreground"
+        ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Pull requests</a>
+      <a [routerLink]="['/proyectos', proyecto.id, 'configuracion']" routerLinkActive="bg-secondary text-foreground"
+        ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Configuración</a>
+      <a [routerLink]="['/proyectos', proyecto.id, 'autorizacion']" routerLinkActive="bg-secondary text-foreground"
+        ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Autorización de firma</a>
+    </nav>
+    <router-outlet></router-outlet>
+  </ng-container>
+
+  <ng-template #inaccesible>
+    <div class="rounded-xl bg-card p-6">
+      <h1 class="font-serif text-2xl font-medium">Proyecto</h1>
+      <p class="mt-2 text-sm text-muted-foreground" role="alert">{{ estado.error }}</p>
+      <a *ngIf="estado.sinSesion" uiButton class="mt-4" routerLink="/acceso"
+        [queryParams]="{ volver: volver }">Iniciar sesión</a>
+    </div>
+  </ng-template>
+</section>

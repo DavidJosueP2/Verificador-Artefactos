@@ -21,6 +21,21 @@ public final class Resultado {
         this.detalle = detalle;
     }
 
+    /** En el perfil interno /2 sólo el cotejo de fechas puede quedar fuera de alcance. */
+    public static Estado determinar(Control control, VerificacionControl[] pasos) {
+        Estado estado = Estado.ACREDITADO;
+        for (int i = 0; i < pasos.length; i++) {
+            VerificacionControl paso = pasos[i];
+            if (paso != null && paso.estado == VerificacionControl.Estado.REFUTADA) return Estado.REFUTADO;
+            if (paso != null && paso.estado == VerificacionControl.Estado.ERROR) estado = Estado.ERROR;
+            boolean opcional = control == Control.METADATOS && i == 2 && paso != null
+                && paso.estado == VerificacionControl.Estado.NO_APLICA;
+            if (!opcional && estado == Estado.ACREDITADO && (paso == null || paso.estado != VerificacionControl.Estado.ACREDITADA))
+                estado = Estado.INDETERMINADO;
+        }
+        return estado;
+    }
+
     public enum Control {
         TIPO("CV-B08.1", "FP.01 VB1.05"),
         ESTRUCTURA("CV-B07.1", "FM.01 FM.02 FM.03 FM.04"),
@@ -31,7 +46,12 @@ public final class Resultado {
         INVOCACION("CV-B17.1", "VB2.03 FE.02 VB2.04"),
         PARAMETROS("CV-B17.2", "VB2.05 VB2.06 FE.06"),
         ENVASE("LOCAL-01", "PERFIL-EEASA"),
-        INVENTARIO("LOCAL-02", "PERFIL-EEASA");
+        INVENTARIO("LOCAL-02", "PERFIL-EEASA"),
+        ORIGEN("CV-T01.2", "VB2.02"),
+        RESOLUCION("CV-B19.1", "FE.12 FE.13 FC.07 FC.06"),
+        METADATOS("CV-B21.1", "FR.03 FR.04 FR.05"),
+        PRODUCTO("CV-B04.2", "DP.01 FP.02 BC1.02"),
+        DISPONIBILIDAD("CV-B09.1", "BP3.01 BP3.02 DP.05 DL.01");
 
         public final String id;
         private final String disposiciones;

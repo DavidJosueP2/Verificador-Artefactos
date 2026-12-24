@@ -1,0 +1,84 @@
+.grafo-lienzo {
+  position: relative;
+  block-size: clamp(20rem, 54vh, 36rem);
+  overflow: hidden;
+  overflow: clip;
+  border-radius: var(--radius-surface);
+  background: var(--card) radial-gradient(circle, var(--border) 1px, transparent 1px) 0 0 / 16px 16px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.grafo-arrastrando { cursor: grabbing; }
+
+.grafo-plano {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+.grafo-posicion { position: absolute; }
+
+.grafo-aristas { color: var(--muted-foreground); }
+
+.grafo-arista {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+}
+
+.grafo-arista-contexto { opacity: .45; }
+
+.grafo-nodo {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: .125rem;
+  padding: 0 .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  font-size: .8125rem;
+  text-align: start;
+}
+
+button.grafo-nodo { pointer-events: auto; }
+button.grafo-nodo:hover { background: var(--accent); }
+.grafo-contexto { background: var(--muted); color: var(--muted-foreground); }
+.grafo-centro { border-color: var(--foreground); box-shadow: inset 0 0 0 1px var(--foreground); }
+.grafo-referencia { border-style: dashed; color: var(--muted-foreground); }
+
+.grafo-compacto .grafo-arista {
+  stroke-width: .65;
+  vector-effect: non-scaling-stroke;
+  opacity: .35;
+}
+
+.grafo-compacto .grafo-arista-contexto { opacity: .12; }
+.grafo-compacto .grafo-nodo {
+  align-items: center;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.grafo-compacto .grafo-nodo::before {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  content: '';
+}
+
+.grafo-compacto :is(.grafo-centro, button.grafo-nodo:hover)::before {
+  background: var(--foreground);
+  transform: scale(1.35);
+}
+
+.grafo-compacto .grafo-contexto { opacity: .28; }
+.grafo-compacto .grafo-nodo span { display: none; }

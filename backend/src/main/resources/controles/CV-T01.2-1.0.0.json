@@ -1,0 +1,119 @@
+{
+  "id": "CV-T01.2",
+  "version": "1.0.0",
+  "nombre": "Origen admitido para el paquete",
+  "unidad": "T01",
+  "dimension": "Procedencia",
+  "descripcion": "Comprobar la combinación autorizada de producto, repositorio canónico y constructor.",
+  "objetivo": "Comprobar la combinación autorizada de producto, repositorio canónico y constructor.",
+  "justificacion": "El proyecto, la instalación y la declaración coinciden en el origen del ZIP.",
+  "riesgo": "Aceptar el ZIP de una fuente ajena aunque la firma sea válida.",
+  "obligatoriedad": "Obligatorio para satisfacer los perfiles internos /2 de Servidor propio.",
+  "responsabilidades": "El operador autoriza el repositorio, constructor y salidas. El worker registra la transferencia y el servicio conserva la evaluación.",
+  "objeto": "Sujeto, constructor y repositorio del paquete.",
+  "aplicabilidad": "ZIP de una ejecución del constructor local con autorización de firma interna.",
+  "precondiciones": "ID del proyecto vinculado, autorización por ID de repositorio y nombre devuelto por GitHub.",
+  "momento": "Al preparar el informe, después del examen del Statement y de la comprobación de firma.",
+  "dependencias": "CV-B07.1 y CV-B14.2 sustentan el uso de la declaración. El firmante se vincula con el constructor autorizado.",
+  "limitaciones": "La identidad del origen se evalúa con independencia del commit.",
+  "metodo": "Examen del registro privado y prueba de correspondencia de los datos observados.",
+  "herramientas": "PostgreSQL y lector Jackson. Cosign autentica la declaración en CV-B14.2.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Procedencia",
+      "formato": "Statement Build v1",
+      "fuente": "Servicio de construcción",
+      "requisito": "Bytes originales asociados al expediente."
+    },
+    {
+      "id": "E2",
+      "nombre": "Registro y política de la revisión",
+      "formato": "JSON",
+      "fuente": "Cola, instalación, operador y worker privado",
+      "requisito": "ID del proyecto vinculado, autorización por ID de repositorio y nombre devuelto por GitHub."
+    }
+  ],
+  "parametros": [
+    "ID del proyecto vinculado, autorización por ID de repositorio y nombre devuelto por GitHub."
+  ],
+  "salidas": "Estado, razón, valores observados, duración y evidencias por revisión.",
+  "reevaluacion": "Corrige la causa indicada en el paso y genera una nueva revisión.",
+  "relacionados": [
+    {
+      "id": "CV-B15.3",
+      "relacion": "El firmante se vincula con el constructor autorizado."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · VB2.02 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/verifying-artifacts.md?plain=1#L151-L160",
+      "uso": "Guía Build · Verificador y ecosistema. Contrastar constructor y repositorio canónico del paquete."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Objetivo, objeto, métodos y determinaciones por paso."
+    }
+  ],
+  "evidencias": [
+    "construccion.json",
+    "procedencia.json",
+    "perfil.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "El proyecto, la instalación y la declaración coinciden en el origen del ZIP."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "Cambia la fuente o el constructor."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta política, registro o autenticación."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El perfil exige el control completo."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Falló la lectura o verificación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-T01.2.01",
+      "nombre": "Trabajo registrado",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde a la revisión y al proyecto. Se acredita la estructura y la firma del Statement Build v1.",
+      "remediacion": "Verifica la construcción, el registro y la firma.",
+      "disposiciones": [
+        "VB2.02"
+      ]
+    },
+    {
+      "id": "CV-T01.2.02",
+      "nombre": "Repositorio de la instalación",
+      "metodo": "Examen",
+      "esperado": "Coinciden el ID y el nombre de la fuente con el proyecto autorizado.",
+      "remediacion": "Revisa la vinculación del repositorio y los cambios de nombre.",
+      "disposiciones": [
+        "VB2.02"
+      ]
+    },
+    {
+      "id": "CV-T01.2.03",
+      "nombre": "Asociación del producto",
+      "metodo": "Prueba",
+      "esperado": "El sujeto, el repositorio y el constructor coinciden con la combinación autorizada.",
+      "remediacion": "Usa el origen y el constructor aprobados para el producto.",
+      "disposiciones": [
+        "VB2.02"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "version": "1.0.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El operador mantiene las expectativas autorizadas. El verificador ejecuta la política y conserva el resultado.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "dimension": "Procedencia",
+  "objeto": "Datos de la declaración Build v1 autenticada y expectativas del perfil.",
+  "precondiciones": "La estructura de Build v1 es legible y Cosign acreditó la firma y la pareja de identidad y emisor.",
+  "momento": "Después de autenticar la declaración y antes de publicar el informe.",
+  "metodo": "Prueba automatizada de la política con la declaración autenticada.",
+  "herramientas": "OPA y la política Rego incluida en el perfil.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Declaración de procedencia",
+      "formato": "Statement JSON de in-toto",
+      "fuente": "Adjunto original recibido por el verificador",
+      "requisito": "Se conserva como evidencia de entrada. Su lectura o conformidad estructural requiere comprobaciones independientes de autenticación."
+    },
+    {
+      "id": "E2",
+      "nombre": "Perfil de confianza",
+      "formato": "Identidad y expectativas de configuración",
+      "fuente": "Servicio o contexto autorizado de GitHub Actions",
+      "requisito": "Las expectativas proceden del operador o del contexto de ejecución autorizado."
+    }
+  ],
+  "parametros": [
+    "OPA se invoca con evaluación estricta y un plazo de 30 segundos.",
+    "Las expectativas proceden del perfil aplicado a la revisión."
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2, procedencia Build",
+      "url": "https://slsa.dev/spec/v1.2/build-provenance",
+      "uso": "Describe el formato Build v1 y los campos que este perfil local utiliza. La ficha documenta el subconjunto comprobado."
+    },
+    {
+      "nombre": "OPA, referencia de Rego",
+      "url": "https://www.openpolicyagent.org/docs/policy-reference",
+      "uso": "Define las operaciones de comparación de valores y conjuntos de claves usadas en la política del perfil."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "perfil.json",
+    "verificacion.rego",
+    "evaluacion-opa.json"
+  ],
+  "id": "CV-B17.1",
+  "nombre": "Tipo de construcción y parámetros esperados",
+  "descripcion": "Coteja buildType y los parámetros externos esperados del perfil.",
+  "objetivo": "Detectar cambios en el tipo de construcción y en los valores esperados para una invocación.",
+  "justificacion": "La procedencia autenticada describe la invocación. La política determina si sus valores se ajustan a las expectativas del operador.",
+  "riesgo": "Aprobar un artefacto generado mediante otra invocación del constructor.",
+  "aplicabilidad": "Procedencia Build v1 autenticada y expectativas de invocación disponibles.",
+  "dependencias": "CV-B07.1 y CV-B14.2 habilitan OPA. CV-B17.2 evalúa las claves adicionales.",
+  "limitaciones": "Se comparan valores JSON por igualdad y presencia. La cobertura se limita a la expectativa definida en el perfil.",
+  "salidas": "Veredicto, observaciones de tipo y parámetros, y evidencia de la decisión OPA.",
+  "relacionados": [
+    {
+      "id": "CV-B17.2",
+      "relacion": "Detección de claves externas adicionales."
+    }
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "El tipo coincide y todas las claves esperadas están presentes con sus valores esperados."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "OPA detecta un tipo distinto o parámetros esperados ausentes o distintos."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta procedencia autenticada o una expectativa necesaria y la política no demuestra incumplimiento."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control no emite No aplica de forma independiente."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "OPA o la publicación de la evidencia se interrumpen."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B17.1.01",
+      "nombre": "Procedencia autenticada",
+      "esperado": "La declaración tiene estructura admitida y su firma se acredita.",
+      "remediacion": "Adjunta el Statement y su bundle, y revisa el perfil de firma."
+    },
+    {
+      "id": "CV-B17.1.02",
+      "nombre": "Expectativas de invocación",
+      "esperado": "El perfil contiene el tipo esperado y un objeto de parámetros.",
+      "remediacion": "Configura el buildType y el mapa con los valores aprobados."
+    },
+    {
+      "id": "CV-B17.1.03",
+      "nombre": "Tipo de construcción",
+      "esperado": "buildType coincide con el valor esperado.",
+      "remediacion": "Usa el tipo de construcción aprobado para el perfil."
+    },
+    {
+      "id": "CV-B17.1.04",
+      "nombre": "Valores y claves esperados",
+      "esperado": "Están presentes las claves esperadas y todos sus valores coinciden.",
+      "remediacion": "Restaura los parámetros esperados o corrige el perfil con autorización."
+    },
+    {
+      "id": "CV-B17.1.05",
+      "nombre": "Decisión de invocación",
+      "esperado": "OPA acredita la regla de invocación.",
+      "remediacion": "Revisa las comparaciones individuales de tipo y parámetros."
+    },
+    {
+      "id": "CV-B17.1.06",
+      "nombre": "Publicación de evidencia",
+      "esperado": "El verificador conserva la entrada y decisión de OPA en evaluacion-opa.json.",
+      "remediacion": "Revisa el espacio y los permisos del almacenamiento del servicio."
+    }
+  ]
+}

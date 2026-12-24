@@ -1,0 +1,49 @@
+<section class="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-10" aria-labelledby="titulo-proyectos">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 id="titulo-proyectos" class="font-serif text-3xl font-medium tracking-tight">Proyectos</h1>
+      <p class="mt-1 text-sm text-muted-foreground">Repositorios vinculados al verificador.</p>
+    </div>
+    <a uiButton routerLink="/proyectos/nuevo">
+      <lucide-icon [img]="agregar" aria-hidden="true"></lucide-icon>
+      Agregar proyecto
+    </a>
+  </header>
+
+  <p *ngIf="aviso" class="mb-4 text-sm text-muted-foreground" role="status">{{ aviso }}</p>
+  <div *ngIf="error" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4" role="alert">
+    <p class="text-sm text-destructive">{{ error }}</p>
+    <button uiButton variant="secondary" size="sm" type="button" (click)="cargar()">Reintentar</button>
+  </div>
+  <p *ngIf="!proyectos && !error" class="text-sm text-muted-foreground" role="status">Cargando proyectos…</p>
+
+  <ng-container *ngIf="proyectos as lista">
+      <div *ngIf="lista.length; else sinProyectos" class="overflow-hidden rounded-xl bg-card">
+        <ul class="divide-y divide-border">
+          <li *ngFor="let proyecto of lista" class="hover:bg-accent">
+            <a [routerLink]="['/proyectos', proyecto.id]"
+              class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_10rem_5rem] sm:px-6">
+              <span class="flex min-w-0 items-center gap-3">
+                <app-icono-proyecto [id]="proyecto.id" [ruta]="proyecto.rutaIcono"></app-icono-proyecto>
+                <span class="min-w-0">
+                <span class="block break-words text-sm font-semibold">{{ proyecto.nombre }}</span>
+                <span class="mt-1 block break-all text-xs text-muted-foreground">{{ proyecto.nombreRepositorio }}</span>
+                <span class="mt-1 block text-xs text-muted-foreground sm:hidden">{{ proyecto.comando ? 'Servidor propio' : 'GitHub Actions' }}</span>
+                </span>
+              </span>
+              <span class="hidden text-sm text-muted-foreground sm:block">{{ proyecto.comando ? 'Servidor propio' : 'GitHub Actions' }}</span>
+              <span class="justify-self-end" uiBadge [variant]="proyecto.activo ? 'success' : 'secondary'">
+                {{ proyecto.activo ? 'Activo' : 'Pausado' }}
+              </span>
+            </a>
+          </li>
+        </ul>
+      </div>
+      <ng-template #sinProyectos>
+        <div class="rounded-xl bg-card p-6">
+          <h2 class="text-base font-semibold">Todavía no tienes proyectos</h2>
+          <p class="mt-1 text-sm text-muted-foreground">Agrega un repositorio para recibir sus próximas revisiones.</p>
+        </div>
+      </ng-template>
+  </ng-container>
+</section>

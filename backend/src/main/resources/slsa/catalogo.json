@@ -90,7 +90,7 @@
         {
           "id": "CV-B04.2",
           "nombre": "Correspondencia por producto y ejecución",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "DP.01",
             "FP.02",
@@ -219,7 +219,7 @@
         {
           "id": "CV-B09.1",
           "nombre": "Disponibilidad efectiva de procedencia",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "BP3.01",
             "BP3.02",
@@ -507,7 +507,7 @@
         {
           "id": "CV-B19.1",
           "nombre": "Resolución de recursos de entrada",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "FE.12",
             "FE.13",
@@ -557,7 +557,7 @@
         {
           "id": "CV-B21.1",
           "nombre": "Correlación de los metadatos de ejecución",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "FR.03",
             "FR.04",
@@ -706,7 +706,7 @@
         {
           "id": "CV-T01.2",
           "nombre": "Origen admitido para el paquete",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "VB2.02"
           ]

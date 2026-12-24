@@ -1,0 +1,45 @@
+<section class="mx-auto max-w-6xl px-4 py-6 text-sm sm:px-8 sm:py-9">
+  <header class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="font-serif text-3xl font-medium tracking-tight">Entornos de compilación</h1>
+      <p class="mt-2 max-w-2xl text-muted-foreground">Al guardar un proyecto se prepara su entorno. El constructor recupera las imágenes activas si se eliminan de Docker.</p>
+    </div>
+    <a uiButton variant="secondary" routerLink="/proyectos/nuevo">Agregar proyecto</a>
+  </header>
+  <p *ngIf="errorCarga || error" class="mt-4 text-destructive" role="alert">{{ errorCarga || error }}</p>
+  <a *ngIf="reconectar" uiButton [href]="autorizar" class="mt-2">Autorizar GitHub</a>
+  <p *ngIf="!catalogo && !errorCarga" role="status" class="mt-6">Consultando el constructor…</p>
+  <ng-container *ngIf="catalogo as c">
+    <div class="my-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-1" role="group" aria-label="Filtrar entornos">
+        <button *ngFor="let f of filtros" class="rounded-full px-3 py-1.5 font-medium hover:bg-accent"
+          [class.bg-secondary]="f === filtro" [attr.aria-pressed]="f === filtro" (click)="filtro = f">{{ f }}</button>
+      </div>
+      <span uiBadge [variant]="c.conectado ? 'success' : 'secondary'">{{ c.conectado ? 'Constructor conectado' : 'Sin contacto reciente' }}</span>
+    </div>
+    <p *ngIf="!c.conectado" class="mb-4 text-muted-foreground">Se muestra el último estado conocido. La recuperación continuará al conectarse el constructor.</p>
+    <p *ngIf="!c.operador" class="mb-4 text-muted-foreground">Solo los autorizadores pueden administrar los entornos compartidos.</p>
+    <article *ngFor="let e of visibles; trackBy: identificar" class="flex flex-wrap items-center justify-between gap-4 border-t border-border py-5">
+      <div class="min-w-0 flex-1 basis-96">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="font-semibold">{{ nombre(e) }}</h2>
+          <span uiBadge [variant]="e.activo && e.estado === 'LISTO' ? 'success' : 'secondary'">{{ e.activo ? estados[e.estado] : 'Inactivo' }}</span>
+        </div>
+        <p class="mt-1 text-muted-foreground">{{ e.usos }} {{ e.usos === 1 ? 'proyecto' : 'proyectos' }}
+          <ng-container *ngIf="e.activo && e.respaldo"> · Copia local verificada</ng-container>
+          <ng-container *ngIf="e.fecha"> · Última revisión {{ e.fecha | date:'dd/MM HH:mm:ss' }}</ng-container>
+        </p>
+        <p *ngIf="e.imagen" class="mt-2 break-all font-mono text-xs text-muted-foreground">{{ e.imagen }}</p>
+        <p *ngIf="e.activo && e.estado === 'ERROR'" class="mt-2 text-destructive">Revisa Docker, la conexión al registro y el espacio disponible. Se reintentará en un minuto.</p>
+        <p *ngIf="e.activo && e.estado === 'SIN_RESPALDO'" class="mt-2 text-destructive">Imagen disponible. No se pudo guardar la copia local. Comprueba el espacio en disco.</p>
+      </div>
+      <div *ngIf="c.operador" class="flex flex-wrap gap-2">
+        <button *ngIf="e.activo && !e.usos" uiButton size="sm" variant="ghost" [disabled]="!!enviando" (click)="gestionar(e,'pausar')">Pausar</button>
+        <button uiButton size="sm" variant="secondary" [disabled]="!!enviando || (e.activo && !['LISTO','SIN_RESPALDO','ERROR','DISTINTA'].includes(e.estado))"
+          (click)="gestionar(e,'preparar')">{{ !e.activo ? 'Preparar' : e.estado === 'LISTO' ? 'Verificar ahora' : 'Reintentar' }}</button>
+      </div>
+    </article>
+    <p *ngIf="!visibles.length" class="rounded-xl bg-card p-5">No hay entornos que coincidan con el filtro.</p>
+    <p class="mt-4 text-xs text-muted-foreground">Pausar detiene la recuperación automática y conserva la imagen y su copia. Una huella diferente requiere una nueva autorización de firma.</p>
+  </ng-container>
+</section>

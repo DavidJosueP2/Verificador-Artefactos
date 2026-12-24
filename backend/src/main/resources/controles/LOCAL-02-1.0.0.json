@@ -1,0 +1,105 @@
+{
+  "version": "1.0.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "LOCAL-02",
+  "nombre": "Generación del SBOM",
+  "dimension": "Composición",
+  "descripcion": "Genera un inventario CycloneDX con Syft para la entrega admitida.",
+  "objetivo": "Conservar un inventario de componentes legible y asociado a la entrega observada.",
+  "justificacion": "Una lista de componentes documenta qué dependencias pudo descubrir el escáner en el material recibido.",
+  "riesgo": "Falta de visibilidad sobre las dependencias presentes en la entrega.",
+  "objeto": "Archivo WAR/JAR o contenido expandido del ZIP, según el tipo de entrega.",
+  "aplicabilidad": "Se ejecuta después de que LOCAL-01 acredite el contenedor.",
+  "precondiciones": "Material de entrada disponible y ejecutable Syft configurado en el servicio.",
+  "momento": "Después del inventario de archivos, antes de los controles de procedencia.",
+  "dependencias": "LOCAL-01 condiciona el acceso al material para el escaneo.",
+  "limitaciones": "La comprobación del JSON se limita a su lectura y a bomFormat. La cobertura depende de lo que Syft puede identificar en el material escaneado.",
+  "metodo": "Prueba automatizada de generación y publicación de un SBOM.",
+  "herramientas": "Syft, lector JSON y almacenamiento de evidencias.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Material admitido",
+      "formato": "Archivo o directorio temporal",
+      "fuente": "Salida de LOCAL-01",
+      "requisito": "WAR/JAR se entregan como archivo. ZIP se entrega como directorio expandido."
+    }
+  ],
+  "parametros": [
+    "Salida solicitada cyclonedx-json.",
+    "Plazo de 150 segundos para el adaptador Syft."
+  ],
+  "salidas": "Veredicto, observaciones del escáner y SBOM CycloneDX publicado cuando se completa.",
+  "relacionados": [
+    {
+      "id": "LOCAL-01",
+      "relacion": "Admisión del contenedor y material para catalogación."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "Syft, formatos de SBOM",
+      "url": "https://oss.anchore.com/docs/guides/sbom/formats/",
+      "uso": "Describe el formato CycloneDX JSON producido por el adaptador."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "inventario.json",
+    "sbom.cdx.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "Syft finaliza correctamente, la salida es JSON con bomFormat CycloneDX y se publica el archivo."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "La implementación no emite Refutado para los fallos de Syft o su salida."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "El control no emite Indeterminado de forma independiente."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El contenedor no fue admitido por LOCAL-01."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Syft no se ejecuta correctamente, su salida es inválida o el inventario no puede conservarse."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "LOCAL-02.01",
+      "nombre": "Admisión del material",
+      "esperado": "LOCAL-01 acredita el contenedor.",
+      "remediacion": "Corrige primero el hallazgo de LOCAL-01."
+    },
+    {
+      "id": "LOCAL-02.02",
+      "nombre": "Ejecución de Syft",
+      "esperado": "Syft termina con código 0.",
+      "remediacion": "Comprueba la instalación de Syft y el acceso al material de entrada."
+    },
+    {
+      "id": "LOCAL-02.03",
+      "nombre": "Formato de la salida",
+      "esperado": "El resultado es JSON y bomFormat es CycloneDX.",
+      "remediacion": "Revisa la versión de Syft y el formato de salida solicitado."
+    },
+    {
+      "id": "LOCAL-02.04",
+      "nombre": "Publicación del SBOM",
+      "esperado": "Se conserva sbom.cdx.json.",
+      "remediacion": "Revisa permisos y espacio del directorio de evidencias."
+    }
+  ]
+}

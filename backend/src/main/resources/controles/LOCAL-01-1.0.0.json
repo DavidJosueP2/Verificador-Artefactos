@@ -1,0 +1,149 @@
+{
+  "id": "LOCAL-01",
+  "nombre": "Contenedor e inventario de archivos",
+  "version": "1.0.0",
+  "evidencias": ["inventario.json"],
+  "dimension": "Composición e integridad de lectura",
+  "descripcion": "Admite entregas WAR, JAR y ZIP que el lector puede recorrer bajo los límites del perfil y registra los archivos observados.",
+  "objetivo": "Obtener un inventario reproducible de las rutas, tamaños y huellas de los archivos leídos en una entrega admitida.",
+  "justificacion": "El inventario proporciona una base para interpretar la composición de la entrega y relacionar el objeto analizado con sus evidencias.",
+  "riesgo": "Interpretación incompleta o ambigua del contenido de un contenedor, incluidos errores de lectura y expansión fuera de los límites.",
+  "obligatoriedad": "El perfil del verificador requiere su acreditación para satisfacer el perfil. No se asignó una criticidad independiente.",
+  "objeto": "Bytes del archivo recibido y entradas que declara el contenedor ZIP.",
+  "aplicabilidad": "WAR, JAR y ZIP admitidos por el servicio de recepción. El evaluador usa un lector ZIP para los tres tipos y prepara una expansión temporal solo para ZIP.",
+  "precondiciones": "La entrega fue registrada y el servicio tiene acceso al archivo almacenado. El filtro de nombre y extensión se aplica durante la recepción, antes de LOCAL-01.",
+  "momento": "Después de la recepción y del cálculo de la huella de la entrega, antes de generar el SBOM y evaluar la procedencia.",
+  "responsabilidades": "El servicio ejecuta y conserva la evaluación. La persona operadora revisa errores del entorno. El equipo que produce el artefacto corrige los hallazgos del contenedor.",
+  "dependencias": "La acreditación de LOCAL-01 habilita la catalogación de LOCAL-02. El control no depende de que se pueda generar el SBOM.",
+  "limitaciones": "La huella se calcula sobre los bytes leídos, sin comparación con un digest externo de confianza. El inventario no autentica el artefacto, no acredita su procedencia, no valida la semántica de WAR/JAR ni abre recursivamente archivos anidados.",
+  "metodo": "Prueba automatizada de lectura y examen del inventario resultante.",
+  "herramientas": "Lector ZIP y CRC32 de Java, MessageDigest SHA-256 y serialización JSON de Jackson.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Artefacto recibido",
+      "formato": "Archivo binario WAR, JAR o ZIP",
+      "fuente": "Entrega registrada por el verificador",
+      "requisito": "Obligatorio y no vacío. Recepción limitada a 150 MiB. Su recepción no establece confianza en el origen."
+    },
+    {
+      "id": "E2",
+      "nombre": "Metadatos de entradas",
+      "formato": "Nombre, tamaño y CRC del contenedor ZIP",
+      "fuente": "Estructura del mismo artefacto",
+      "requisito": "Se contrastan con los bytes descomprimidos cuando la entrada es un archivo. Son metadatos del contenedor, no una referencia de confianza externa."
+    }
+  ],
+  "parametros": [
+    "Hasta 10 000 entradas, incluidos los directorios.",
+    "Hasta 150 MiB descomprimidos por archivo y 400 MiB acumulados por contenedor.",
+    "Rutas de hasta 512 caracteres y sin ambigüedades admitidas por el lector. Límites fijados en el evaluador."
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "El lector completa el recorrido, acepta sus entradas, obtiene al menos un archivo y escribe su inventario."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "La lectura produce un rechazo ZIP, se supera un límite, se detectan rutas inválidas o ambiguas, no coincide el tamaño o CRC, o el contenedor no contiene archivos."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "El control actual no emite este veredicto de forma independiente. Un paso iniciado pero inconcluso se presenta como indeterminado."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control se aplica a las entregas admitidas. La preparación de la expansión no aplica a WAR ni JAR."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Un fallo del entorno, lectura o escritura fuera del rechazo ZIP interrumpe la revisión. El expediente queda fallido y conserva el registro del control si se alcanzó esta fase."
+    }
+  ],
+  "salidas": "Veredicto, motivo y pasos observados. En una ejecución acreditada se registra inventario.json con ruta relativa, tamaño en bytes y SHA-256 por archivo.",
+  "reevaluacion": "Tras corregir el contenedor o recuperar la operación del servicio, ejecuta una revisión nueva para conservar la anterior.",
+  "relacionados": [
+    {
+      "id": "LOCAL-02",
+      "relacion": "Generación del SBOM a partir del material admitido."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "NIST SP 800-37 Rev. 2",
+      "url": "https://doi.org/10.6028/NIST.SP.800-37r2",
+      "uso": "El capítulo 3 orienta las entradas, salidas, responsabilidades y momento de ejecución."
+    },
+    {
+      "nombre": "NIST SP 800-53 Rev. 5",
+      "url": "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final",
+      "uso": "El catálogo orienta la identificación, el enunciado, la discusión, la parametrización y las relaciones entre controles."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "El procedimiento vincula objetivos, declaraciones evaluables, objetos y métodos de evaluación."
+    },
+    {
+      "nombre": "NIST SP 800-53B, capítulo 3",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53B",
+      "uso": "La adaptación orienta el alcance, la aplicabilidad y la documentación de los límites del perfil local."
+    },
+    {
+      "nombre": "NIST OSCAL, modelo Assessment Results",
+      "url": "https://pages.nist.gov/OSCAL/learn/concepts/layer/assessment/assessment-results/",
+      "uso": "Orienta la separación entre especificación, observaciones, hallazgos y evidencias. Esta ficha utiliza el formato del verificador."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "LOCAL-01.01",
+      "nombre": "Preparación de la expansión",
+      "esperado": "Para ZIP se crea una carpeta temporal. WAR y JAR se procesan directamente.",
+      "remediacion": "Comprueba el espacio disponible y los permisos de escritura del servicio."
+    },
+    {
+      "id": "LOCAL-01.02",
+      "nombre": "Apertura del contenedor",
+      "esperado": "El archivo se abre con el lector ZIP de Java.",
+      "remediacion": "Regenera el artefacto y comprueba que esté completo y en un formato admitido."
+    },
+    {
+      "id": "LOCAL-01.03",
+      "nombre": "Cantidad de entradas",
+      "esperado": "El directorio ZIP declara como máximo 10 000 entradas.",
+      "remediacion": "Reduce el número de entradas en el paquete y vuelve a generarlo."
+    },
+    {
+      "id": "LOCAL-01.04",
+      "nombre": "Rutas admitidas",
+      "esperado": "Las rutas cumplen las restricciones del lector, son únicas sin distinguir mayúsculas, y la expansión ZIP conserva rutas contenidas y sin colisiones.",
+      "remediacion": "Corrige las rutas inválidas, duplicadas o ambiguas del empaquetado."
+    },
+    {
+      "id": "LOCAL-01.05",
+      "nombre": "Lectura dentro de los límites",
+      "esperado": "La lectura y, cuando corresponde, la expansión completan hasta 150 MiB por archivo y 400 MiB acumulados.",
+      "remediacion": "Reduce el tamaño expandido o revisa el acceso al archivo y el almacenamiento temporal ante un error técnico."
+    },
+    {
+      "id": "LOCAL-01.06",
+      "nombre": "Cotejo del tamaño y CRC",
+      "esperado": "Los bytes leídos y el CRC32 coinciden con los valores declarados por cada archivo.",
+      "remediacion": "Vuelve a generar el contenedor desde los archivos originales y revisa su transferencia."
+    },
+    {
+      "id": "LOCAL-01.07",
+      "nombre": "Cálculo de SHA-256",
+      "esperado": "Se calcula SHA-256 para cada archivo que completó la lectura y el cotejo.",
+      "remediacion": "Si falla el cálculo, revisa el entorno Java y vuelve a ejecutar la evaluación."
+    },
+    {
+      "id": "LOCAL-01.08",
+      "nombre": "Generación del inventario",
+      "esperado": "Se inventaría al menos un archivo y se escribe el JSON de evidencia.",
+      "remediacion": "Incluye archivos en la entrega o revisa los permisos y el espacio del directorio de evidencias."
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "version": "1.0.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "CV-B07.2",
+  "nombre": "Identificación del constructor",
+  "dimension": "Procedencia",
+  "descripcion": "Comprueba que builder.id identifique al constructor mediante una URI absoluta.",
+  "objetivo": "Obtener un identificador explícito para la comparación con el perfil de confianza.",
+  "justificacion": "El identificador permite referirse al constructor de forma inequívoca en la política.",
+  "riesgo": "Atribución de una construcción a un constructor ausente o imposible de identificar.",
+  "objeto": "predicate.runDetails.builder.id.",
+  "aplicabilidad": "El predicado es Build v1 y dispone de un objeto builder.",
+  "precondiciones": "Procedencia interpretable y objeto builder presente.",
+  "momento": "Después de interpretar la declaración Build v1.",
+  "dependencias": "CV-B08.1 habilita la comprobación. CV-B15.3 evalúa si el constructor está autorizado.",
+  "limitaciones": "Examinar la sintaxis del identificador no acredita la autorización o identidad real del constructor.",
+  "metodo": "Examen automatizado de valor textual y URI absoluta.",
+  "herramientas": "Jackson y java.net.URI.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Declaración de procedencia",
+      "formato": "Statement JSON de in-toto",
+      "fuente": "Adjunto original recibido por el verificador",
+      "requisito": "Se conserva como evidencia de entrada. Su lectura o conformidad estructural requiere comprobaciones independientes de autenticación."
+    }
+  ],
+  "parametros": [
+    "URI absoluta según el lector de Java."
+  ],
+  "salidas": "Veredicto sobre la presencia y sintaxis de builder.id.",
+  "relacionados": [
+    {
+      "id": "CV-B15.3",
+      "relacion": "Cotejo del constructor con la identidad autenticada."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2, procedencia Build",
+      "url": "https://slsa.dev/spec/v1.2/build-provenance",
+      "uso": "Describe el formato Build v1 y los campos que este perfil local utiliza. La ficha documenta el subconjunto comprobado."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "builder.id es una URI absoluta."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "El identificador falta o presenta una sintaxis no admitida."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "No hay estado indeterminado para un objeto builder interpretable."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "Falta el predicado Build v1 o el objeto builder."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Un fallo técnico de la revisión puede impedir el examen."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B07.2.01",
+      "nombre": "Objeto del constructor disponible",
+      "esperado": "La declaración Build v1 contiene un objeto runDetails.builder.",
+      "remediacion": "Incluye el objeto del constructor en la declaración."
+    },
+    {
+      "id": "CV-B07.2.02",
+      "nombre": "Identificador del constructor",
+      "esperado": "builder.id es textual y representa una URI absoluta.",
+      "remediacion": "Corrige builder.id según el identificador del constructor."
+    }
+  ]
+}

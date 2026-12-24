@@ -58,7 +58,8 @@ def main():
 
 
 def guardar_evidencias(base, revision, evidencias, destino):
-    permitidos = {"procedencia.json", "firma.sigstore.json", "sbom.cdx.json", "inventario.json",
+    permitidos = {"construccion.json", "firma.constructor.sig", "clave-constructor.pem", "sbom.workspace.cdx.json",
+                  "procedencia.json", "firma.sigstore.json", "sbom.cdx.json", "inventario.json",
                   "perfil.json", "verificacion.rego", "evaluacion-opa.json"}
     destino.mkdir(parents=True, exist_ok=True)
     for nombre, huella in evidencias.items():

@@ -22,6 +22,18 @@ export class CatalogComponent {
     { value: 'ear', label: 'EAR' },
     { value: 'oci', label: 'Imagen OCI', disabled: true },
   ];
+  protected readonly evidencias = [
+    { value: 'inventario', label: 'Inventario de archivos' },
+    { value: 'sbom', label: 'SBOM CycloneDX' },
+    { value: 'origen', label: 'Procedencia SLSA' },
+    { value: 'firma', label: 'Firma Sigstore' },
+    { value: 'politica', label: 'Política Rego' },
+    { value: 'perfil', label: 'Perfil de verificación' },
+    { value: 'configuracion', label: 'Configuración de compilación' },
+    { value: 'bitacora', label: 'Bitácora de ejecución' },
+    { value: 'resumen', label: 'Resumen de controles' },
+    { value: 'huella', label: 'Huella SHA-256' },
+  ];
   protected readonly columns: UiColumn[] = [
     { key: 'archivo', label: 'Archivo', sortable: true },
     { key: 'formato', label: 'Formato', sortable: true },
@@ -57,7 +69,8 @@ export class CatalogComponent {
   protected rangoFechas: UiDateInterval | null = null;
   protected umbral: UiSliderValue = 75;
   protected intervalo: UiSliderValue = [25, 75];
-  protected format = '';
+  protected format: string | null = null;
+  protected evidenciasSeleccionadas = ['inventario', 'sbom'];
   protected selected = '';
   protected fecha: Date | null = null;
   protected examinar = false;

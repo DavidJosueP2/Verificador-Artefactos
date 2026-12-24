@@ -1,0 +1,40 @@
+<section *ngIf="ahora | async as hora" aria-label="Progreso de la construcción" class="mb-5 rounded-xl bg-card p-5 sm:p-6">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h3 role="status" class="text-base font-semibold">{{ titulo }}</h3>
+      <p *ngIf="indice === 0 && registro.progreso as datos" class="mt-1 text-sm text-muted-foreground">
+        {{ datos.delante === 0 ? 'Primera en la cola' : datos.delante === 1 ? '1 trabajo por delante' : datos.delante + ' trabajos por delante' }}
+      </p>
+      <p *ngIf="indice > 0 && registro.estado === 'COMPILANDO' && registro.progreso?.desde as desde"
+        class="mt-1 text-sm tabular-nums text-muted-foreground">{{ duracion(hora, desde) }} en esta etapa</p>
+    </div>
+    <span *ngIf="registro.fecha" class="inline-flex items-center gap-2 text-sm tabular-nums text-muted-foreground">
+      <lucide-icon [img]="reloj" [size]="16" aria-hidden="true"></lucide-icon>
+      {{ duracion(hora, registro.fecha) }} transcurridos
+    </span>
+  </div>
+
+  <ol *ngIf="indice >= 0" class="mt-6 grid gap-3 text-xs lg:grid-cols-7 lg:gap-2" aria-label="Etapas">
+    <li *ngFor="let etapa of etapas; index as i" [attr.aria-current]="i === indice ? 'step' : null"
+      class="flex min-w-0 items-center gap-2 lg:block">
+      <span aria-hidden="true" class="block h-1 w-6 rounded-full lg:mb-2.5 lg:w-full"
+        [ngClass]="i < indice ? 'bg-success' : i === indice ? 'bg-info' : 'bg-border'"></span>
+      <span class="inline-flex items-center gap-1 break-words"
+        [ngClass]="i < indice ? 'text-success' : i === indice ? 'font-semibold text-info' : 'text-muted-foreground'">
+        <lucide-icon *ngIf="i < indice" [img]="check" [size]="13" aria-hidden="true"></lucide-icon>
+        <span class="sr-only">{{ i < indice ? 'Completada' : i === indice ? 'En curso' : 'Pendiente' }}</span>
+        {{ etapa.nombre }}
+      </span>
+    </li>
+  </ol>
+  <div *ngIf="aviso(hora) as mensaje" role="status" class="mt-5 rounded-control bg-warning-surface px-3 py-2 text-sm text-warning">
+    {{ mensaje }}
+  </div>
+  <app-bitacora-revision *ngIf="!enBitacora && (indice === 3 || indice === 4) && registro.bitacoraDisponible"
+    [proyecto]="proyecto" [registro]="registro" [resumen]="true"></app-bitacora-revision>
+  <a *ngIf="!enBitacora && registro.bitacoraDisponible" [routerLink]="rutaRevision.concat('bitacora')"
+    class="mt-5 inline-flex items-center gap-2 text-sm font-semibold underline underline-offset-4">
+    <lucide-icon [img]="terminal" [size]="15" aria-hidden="true"></lucide-icon>
+    Ver bitácora en vivo
+  </a>
+</section>

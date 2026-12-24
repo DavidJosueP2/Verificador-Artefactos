@@ -35,6 +35,8 @@
   .ui-badge[data-variant='outline'] { @apply border border-border bg-transparent text-foreground; }
   .ui-badge[data-variant='destructive'] { @apply bg-destructive-surface text-destructive; }
   .ui-badge[data-variant='success'] { @apply bg-success-surface text-success; }
+  .ui-badge[data-variant='warning'] { @apply bg-warning-surface text-warning; }
+  .ui-badge[data-variant='info'] { @apply bg-info-surface text-info; }
   .ui-avatar { @apply relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-xs font-semibold text-accent-foreground; }
   .ui-avatar img { @apply absolute inset-0 size-full object-cover; }
   .ui-breadcrumb, .ui-navigation-menu, .ui-menubar { @apply flex flex-wrap items-center gap-2 text-sm; }
@@ -111,6 +113,10 @@
   }
   .ui-menu-item { @apply flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-start text-sm hover:bg-accent focus:bg-accent disabled:opacity-50; }
   .ui-menu-item:focus { outline-offset: -2px; }
+  .ui-combobox-option[aria-selected='true'] {
+    @apply border-0 bg-accent text-accent-foreground;
+    outline: none;
+  }
   .ui-command { @apply grid gap-2; }
   .ui-tooltip {
     @apply rounded-control bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground;

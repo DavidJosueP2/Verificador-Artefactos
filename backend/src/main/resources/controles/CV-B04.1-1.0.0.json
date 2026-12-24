@@ -1,0 +1,114 @@
+{
+  "version": "1.0.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "CV-B04.1",
+  "nombre": "Correspondencia del sujeto con la entrega",
+  "dimension": "Integridad",
+  "descripcion": "Busca en el Statement un único sujeto con el nombre de la entrega y coteja su SHA-256 declarado.",
+  "objetivo": "Relacionar los bytes del artefacto almacenado con el sujeto descrito por la declaración.",
+  "justificacion": "El cotejo permite detectar una declaración referida a otra entrega o una diferencia de bytes.",
+  "riesgo": "Asociar evidencia de procedencia a un artefacto ajeno o diferente.",
+  "objeto": "Nombre de la entrega, SHA-256 del artefacto almacenado y subject[].digest.sha256.",
+  "aplicabilidad": "Se requiere una estructura Build v1 admitida.",
+  "precondiciones": "Artefacto legible y SHA-256 calculado durante la revisión.",
+  "momento": "Tras comprobar la estructura de la declaración.",
+  "dependencias": "CV-B07.1 habilita el examen. CV-B14.2 evalúa la autenticidad de la declaración.",
+  "limitaciones": "Compara con un digest declarado en el Statement. La confianza en ese Statement se evalúa aparte.",
+  "metodo": "Prueba automatizada de unicidad por nombre e igualdad del digest hexadecimal.",
+  "herramientas": "Java MessageDigest y lector Jackson.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Declaración de procedencia",
+      "formato": "Statement JSON de in-toto",
+      "fuente": "Adjunto original recibido por el verificador",
+      "requisito": "Se conserva como evidencia de entrada. Su lectura o conformidad estructural requiere comprobaciones independientes de autenticación."
+    },
+    {
+      "id": "E2",
+      "nombre": "Artefacto observado",
+      "formato": "Archivo y SHA-256",
+      "fuente": "Entrega recibida y huella calculada por el verificador",
+      "requisito": "Se compara la huella de los bytes observados."
+    }
+  ],
+  "parametros": [
+    "Coincidencia exacta del nombre.",
+    "Comparación del digest sin distinguir mayúsculas."
+  ],
+  "salidas": "Veredicto, número de sujetos coincidentes y los SHA-256 comparados cuando corresponde.",
+  "relacionados": [
+    {
+      "id": "CV-B07.1",
+      "relacion": "Estructura y sujetos de Build v1."
+    },
+    {
+      "id": "CV-B14.2",
+      "relacion": "Autenticación del Statement."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2, procedencia Build",
+      "url": "https://slsa.dev/spec/v1.2/build-provenance",
+      "uso": "Describe el formato Build v1 y los campos que este perfil local utiliza. La ficha documenta el subconjunto comprobado."
+    },
+    {
+      "nombre": "in-toto Statement v1",
+      "url": "https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md",
+      "uso": "Define el tipo de Statement y el contrato del sujeto y sus digests."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "Hay exactamente un sujeto con el nombre de la entrega y su digest coincide."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "No hay coincidencia única por nombre o el SHA-256 difiere o falta."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "No se puede interpretar la estructura del Statement."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control no emite No aplica de forma independiente."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "La revisión puede interrumpirse antes de calcular la huella."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B04.1.01",
+      "nombre": "Sujetos interpretables",
+      "esperado": "El Statement Build v1 supera la estructura local.",
+      "remediacion": "Revisa la estructura de la declaración."
+    },
+    {
+      "id": "CV-B04.1.02",
+      "nombre": "Sujeto único por nombre",
+      "esperado": "Un solo sujeto coincide con el nombre exacto de la entrega.",
+      "remediacion": "Incluye exactamente una referencia al artefacto entregado."
+    },
+    {
+      "id": "CV-B04.1.03",
+      "nombre": "Coincidencia del SHA-256",
+      "esperado": "El SHA-256 declarado coincide con el SHA-256 calculado del archivo.",
+      "remediacion": "Genera nuevamente la declaración para los bytes que se entregan."
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+<section *ngIf="proyecto as p" aria-labelledby="titulo-historial">
+  <h2 id="titulo-historial" class="mb-4 text-lg font-semibold">Historial de revisiones</h2>
+
+  <div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filtros de revisiones">
+    <div *ngFor="let filtro of filtros" class="inline-flex max-w-full items-center rounded-control"
+      [ngClass]="activo(filtro.campo) ? 'bg-secondary' : 'bg-card'">
+      <button #boton #editor="uiPopover" type="button" [uiPopover]="contenido" [popoverLabel]="'Editar filtro de ' + filtro.nombre"
+        class="inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-control px-2.5 text-xs font-medium hover:bg-accent"
+        [class.pe-0]="activo(filtro.campo)">
+        <lucide-icon [img]="filtro.icono" [size]="14" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+        {{ filtro.nombre }}<ng-container *ngIf="activo(filtro.campo)">:</ng-container>
+        <ng-container *ngIf="activo(filtro.campo); else cerrado">
+          <span *ngIf="filtro.campo !== 'fechas'; else rango" class="max-w-[7.5rem] truncate font-mono sm:max-w-[13rem]"
+            [title]="consulta[filtro.campo]">{{ consulta[filtro.campo] }}</span>
+          <ng-template #rango>
+            <span class="whitespace-nowrap tabular-nums">
+              {{ consulta.desde && consulta.desde === consulta.hasta ? (consulta.desde | date:'dd/MM/yy')
+                : consulta.desde && consulta.hasta
+                ? (consulta.desde | date:'dd/MM/yy') + ' – ' + (consulta.hasta | date:'dd/MM/yy')
+                : consulta.desde ? 'Desde ' + (consulta.desde | date:'dd/MM/yy') : 'Hasta ' + (consulta.hasta | date:'dd/MM/yy') }}
+            </span>
+          </ng-template>
+        </ng-container>
+        <ng-template #cerrado>
+          <lucide-icon [img]="desplegar" [size]="12" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+        </ng-template>
+      </button>
+      <button *ngIf="activo(filtro.campo)" type="button" [attr.aria-label]="'Quitar filtro de ' + filtro.nombre"
+        class="flex size-8 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-accent hover:text-foreground"
+        (click)="quitar(filtro.campo, boton)">
+        <lucide-icon [img]="equis" [size]="13" aria-hidden="true"></lucide-icon>
+      </button>
+
+      <ng-template #contenido>
+        <div *ngIf="filtro.campo !== 'fechas'; else calendario" class="w-60 max-w-full">
+          <label class="ui-label mb-1.5 block" [for]="'historial-' + filtro.campo">{{ filtro.nombre }}</label>
+          <input [id]="'historial-' + filtro.campo" uiInput type="search" [formControl]="textos.controls[filtro.campo]"
+            [placeholder]="filtro.ejemplo" [maxLength]="filtro.maximo" spellcheck="false" autocomplete="off"
+            [attr.aria-invalid]="textos.controls[filtro.campo].invalid"
+            [attr.aria-describedby]="textos.controls[filtro.campo].invalid ? 'historial-error-texto' : null"
+            (keydown.enter)="aplicarTexto(); textos.controls[filtro.campo].valid && editor.close(true)">
+          <p *ngIf="textos.controls[filtro.campo].invalid" id="historial-error-texto" class="mt-1.5 text-xs text-destructive">
+            {{ filtro.campo === 'commit' ? 'Usa un SHA o prefijo hexadecimal.' : 'La rama admite hasta 255 caracteres.' }}
+          </p>
+        </div>
+        <ng-template #calendario>
+          <div class="w-[min(18rem,calc(100vw-2.5rem))]">
+            <ui-calendar class="!border-0 !p-0" [range]="true" [selection]="intervalo"
+              (selectionChange)="elegirFechas($event, editor)"></ui-calendar>
+          </div>
+        </ng-template>
+      </ng-template>
+    </div>
+  </div>
+
+  <p *ngIf="error" class="mb-4 rounded-xl bg-card p-4 text-sm text-destructive" role="alert">{{ error }}</p>
+  <p *ngIf="cargando" class="mb-3 text-sm text-muted-foreground" role="status">Cargando revisiones…</p>
+
+  <ng-container *ngIf="resultado as datos">
+    <ng-container *ngIf="!cargando && !error">
+      <p *ngIf="!datos.total" class="rounded-xl bg-card p-5 text-sm text-muted-foreground" role="status">
+        {{ filtrado ? 'Ninguna revisión coincide con los filtros.' : 'Aún no hay revisiones en este proyecto.' }}
+      </p>
+      <ul *ngIf="datos.registros.length" class="divide-y divide-border overflow-hidden rounded-xl bg-card" aria-label="Revisiones">
+        <li *ngFor="let r of datos.registros; trackBy: identificar">
+          <a [routerLink]="['/proyectos', p.id, 'revisiones', r.id]"
+            class="flex items-center gap-3 p-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
+            <span class="flex size-9 shrink-0 items-center justify-center self-start rounded-control bg-secondary text-muted-foreground">
+              <lucide-icon [img]="r.pr ? iconos.pr : iconos[r.tipo]" [size]="18" aria-hidden="true"></lucide-icon>
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col justify-between gap-x-5 gap-y-2 sm:flex-row sm:items-center">
+              <span class="min-w-0 space-y-1.5">
+                <span class="block text-sm font-semibold">{{ origen(r) }}</span>
+                <span *ngIf="r.rama || r.ramaDestino || r.pr" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <lucide-icon [img]="rama" [size]="14" aria-hidden="true"></lucide-icon>
+                  <span class="sr-only">Rama de origen</span>
+                  <span class="break-all font-mono text-foreground">{{ r.rama || 'Sin registro' }}</span>
+                  <ng-container *ngIf="r.pr">
+                    <lucide-icon [img]="hacia" [size]="13" aria-hidden="true"></lucide-icon>
+                    <span class="sr-only">Rama de destino</span>
+                    <span class="break-all" [class.font-mono]="r.ramaDestino" [class.text-foreground]="r.ramaDestino">{{ r.ramaDestino || 'Destino sin registro' }}</span>
+                  </ng-container>
+                </span>
+                <span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span *ngIf="r.commit" [title]="r.commit">{{ r.commitDeCheck ? 'Commit del check' : 'Commit' }} <code>{{ r.commit | slice:0:8 }}</code></span>
+                  <time *ngIf="r.fecha" [attr.datetime]="r.fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</time>
+                  <span>{{ r.tipo === 'servidor' ? 'Servidor propio' : 'GitHub Actions' }}</span>
+                  <span *ngIf="r.intento">Intento {{ r.intento }}</span>
+                </span>
+              </span>
+              <span *ngIf="estado(r) as veredicto" class="w-fit shrink-0" uiBadge [variant]="veredicto.variante">{{ veredicto.etiqueta }}</span>
+            </span>
+            <lucide-icon [img]="flechaIngreso" [size]="18" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+          </a>
+        </li>
+      </ul>
+    </ng-container>
+    <div *ngIf="!error && datos.total" class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-xs text-muted-foreground" aria-live="polite">
+        {{ (datos.pagina - 1) * datos.tamano + 1 | number }}–{{ (datos.pagina - 1) * datos.tamano + datos.registros.length | number }}
+        de {{ datos.total | number }} {{ datos.total === 1 ? 'revisión' : 'revisiones' }}
+      </p>
+      <ui-pagination *ngIf="paginas > 1" label="Páginas del historial" [page]="datos.pagina" [total]="paginas"
+        (pageChange)="cambiarPagina($event)"></ui-pagination>
+    </div>
+  </ng-container>
+</section>

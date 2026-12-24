@@ -1,0 +1,60 @@
+<div class="select-field" [class.select-chip]="variant === 'chip'" [class.select-chip-active]="variant === 'chip' && selectedLabels.length > 0">
+  <label class="ui-label" [class.sr-only]="variant === 'chip'" [id]="id + '-label'" [for]="id + '-trigger'">{{ label }}</label>
+  <button #trigger cdkOverlayOrigin #origin="cdkOverlayOrigin"
+    class="select-trigger" type="button" [id]="id + '-trigger'" [disabled]="isDisabled"
+    [attr.aria-labelledby]="variant === 'chip' ? id + '-value' : id + '-label ' + id + '-value'"
+    [attr.aria-haspopup]="hasSearch ? 'dialog' : 'listbox'" [attr.aria-expanded]="open"
+    [attr.aria-controls]="open ? id + (hasSearch ? '-panel' : '-list') : null"
+    (click)="toggle()" (keydown)="openFromKeyboard($event)" (blur)="blurTrigger()">
+    <lucide-icon *ngIf="(variant === 'chip' ? chipIcon : null) as icon" [img]="icon" [size]="14"
+      class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+    <ng-container *ngIf="selectedLabels as labels">
+      <span class="select-trigger-value" [id]="id + '-value'" [class.select-placeholder]="variant === 'field' && !labels.length"
+        [title]="labels.join(', ')">{{ variant === 'chip' ? label + (labels.length ? ': ' + labels.join(', ') : '') : (labels.join(', ') || placeholder) }}</span>
+      <span *ngIf="multiple && labels.length > 1" class="select-count" aria-hidden="true">{{ labels.length }}</span>
+    </ng-container>
+    <lucide-icon *ngIf="variant === 'field' || !selectedLabels.length" [img]="arrowIcon" class="select-arrow"
+      [size]="variant === 'chip' ? 12 : 16" aria-hidden="true"></lucide-icon>
+  </button>
+  <button *ngIf="variant === 'chip' && clearable && selectedLabels.length" type="button" class="select-chip-clear"
+    [disabled]="isDisabled" [attr.aria-label]="'Quitar filtro de ' + label" (click)="clearSelection()">
+    <lucide-icon [img]="clearIcon" [size]="13" aria-hidden="true"></lucide-icon>
+  </button>
+</div>
+
+<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open" [cdkConnectedOverlayWidth]="panelWidth"
+  [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayViewportMargin]="8"
+  [cdkConnectedOverlayFlexibleDimensions]="true" [cdkConnectedOverlayGrowAfterOpen]="true"
+  [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayDisableClose]="true"
+  [cdkConnectedOverlayScrollStrategy]="scrollStrategy"
+  (attach)="focusPopup()" (overlayOutsideClick)="outside($event)">
+  <div class="select-panel" [id]="id + '-panel'" [attr.role]="hasSearch ? 'dialog' : null"
+    [attr.aria-labelledby]="hasSearch ? id + '-heading' : null"
+    (keydown)="onPopupKey($event)" (focusout)="leavePopup($event)">
+    <div class="select-caption" [id]="id + '-heading'">{{ label }}</div>
+    <label class="select-search" *ngIf="hasSearch">
+      <lucide-icon [img]="searchIcon" [size]="16" aria-hidden="true"></lucide-icon>
+      <input [id]="id + '-query'" type="search" [value]="query" [placeholder]="searchPlaceholder"
+        autocomplete="off" spellcheck="false" [attr.aria-label]="'Filtrar ' + label"
+        role="combobox" aria-autocomplete="list" aria-expanded="true" [attr.aria-controls]="id + '-list'"
+        [attr.aria-activedescendant]="activeIndex >= 0 ? id + '-option-' + activeIndex : null"
+        (input)="filter($event)">
+    </label>
+    <ul class="select-options" role="listbox" [id]="id + '-list'" [attr.aria-labelledby]="id + '-heading'"
+      [attr.aria-multiselectable]="multiple ? 'true' : null" [attr.aria-required]="required ? 'true' : null"
+      [attr.tabindex]="hasSearch ? null : 0"
+      [attr.aria-activedescendant]="!hasSearch && activeIndex >= 0 ? id + '-option-' + activeIndex : null">
+      <li *ngFor="let option of visibleOptions; index as i" class="select-option" role="option"
+        [id]="id + '-option-' + i" [attr.aria-selected]="isSelected(option)"
+        [attr.aria-disabled]="option.disabled ? 'true' : null" [class.select-active]="i === activeIndex"
+        (mousedown)="$event.preventDefault()" (click)="choose(option)">
+        <span>{{ option.label }}</span>
+        <lucide-icon *ngIf="isSelected(option)" [img]="checkIcon" [size]="16" aria-hidden="true"></lucide-icon>
+      </li>
+    </ul>
+    <p *ngIf="!visibleOptions.length" class="select-empty" role="status">
+      {{ query.trim() ? 'Sin coincidencias.' : emptyText }}
+    </p>
+  </div>
+</ng-template>

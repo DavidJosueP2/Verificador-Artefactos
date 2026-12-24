@@ -1,0 +1,133 @@
+<section *ngIf="vista$ | async as vista" aria-labelledby="titulo-sbom" class="min-w-0">
+  <h3 id="titulo-sbom" class="mb-3 text-base font-semibold">Inventario de componentes (SBOM)</h3>
+
+  <ng-container *ngIf="vista.fuente as fuente; else sinSbom">
+    <nav *ngIf="vista.fuentes.length > 1" class="mb-4 flex flex-wrap gap-1" aria-label="Origen del SBOM">
+      <a *ngFor="let item of vista.fuentes" [routerLink]="[]" [queryParams]="{ origen: item.origen }"
+        [attr.aria-current]="item.origen === fuente.origen ? 'page' : null"
+        [class.bg-secondary]="item.origen === fuente.origen" [class.font-semibold]="item.origen === fuente.origen"
+        class="rounded-control px-3 py-2 text-sm hover:bg-accent">{{ item.nombre }}</a>
+    </nav>
+
+    <div class="mb-4 min-w-0 rounded-xl bg-card p-4 sm:p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h4 class="text-sm font-semibold">SBOM de {{ fuente.origen === 'entrega' ? 'la entrega' : 'los manifiestos del repositorio' }}</h4>
+          <p class="mt-1 max-w-prose text-sm text-muted-foreground">{{ fuente.descripcion }}</p>
+        </div>
+        <a uiButton variant="secondary" size="sm" [href]="fuente.enlace" download>
+          <lucide-icon [img]="descarga" [size]="16" aria-hidden="true"></lucide-icon> Descargar JSON
+        </a>
+      </div>
+      <dl *ngIf="vista.inventario as bom" class="mt-4 flex flex-wrap gap-x-7 gap-y-3 border-t border-border pt-4 text-sm">
+        <div>
+          <dt class="text-xs text-muted-foreground">Componentes</dt>
+          <dd class="mt-1 font-semibold tabular-nums">{{ bom.componentes.length | number }}</dd>
+        </div>
+        <div *ngIf="bom.relaciones">
+          <dt class="text-xs text-muted-foreground">Relaciones de dependencia registradas</dt>
+          <dd class="mt-1 tabular-nums">{{ bom.relaciones | number }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">Formato</dt>
+          <dd class="mt-1">CycloneDX {{ bom.version }}</dd>
+        </div>
+        <div *ngIf="bom.herramientas.length">
+          <dt class="text-xs text-muted-foreground">Herramienta</dt>
+          <dd class="mt-1">{{ bom.herramientas.join(', ') }}</dd>
+        </div>
+        <div *ngIf="bom.fecha">
+          <dt class="text-xs text-muted-foreground">Generado</dt>
+          <dd class="mt-1"><time [attr.datetime]="bom.fecha">{{ bom.fecha | date:'dd/MM/yyyy HH:mm' }}</time></dd>
+        </div>
+      </dl>
+      <p class="mt-3 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ fuente.sha256 }}</p>
+    </div>
+
+    <section *ngIf="vista.sca as sca; else sinAnalisis" class="mb-5 rounded-xl bg-card p-4 text-sm sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h4 class="font-semibold">Análisis de dependencias · {{estados[sca.estado]}}</h4>
+        <button uiButton size="sm" variant="secondary" type="button" *ngIf="sca.seleccion === sca.ultimo"
+          [disabled]="sca.estado === 'EN_ANALISIS' || sca.estado === 'PENDIENTE'" (click)="reevaluar(sca.documento)">Reevaluar SBOM</button>
+      </div>
+      <p *ngIf="errorSca || sca.error || sca.base.error" class="mt-2" role="status">{{errorSca || sca.error || sca.base.error}}</p>
+      <ng-container *ngIf="vista.analisis as a">
+        <p class="my-2 text-xs text-muted-foreground">{{a.id === sca.ultimo ? 'Último análisis' : 'Análisis histórico'}}
+          · Grype {{a.motor}} · {{a.fecha | date:'dd/MM/yyyy HH:mm'}} · Base del {{(a.construida | date:'dd/MM/yyyy HH:mm') || 'día no registrado'}}</p>
+        <ng-container *ngIf="a.sha">
+          <div class="my-3 space-y-1" *ngIf="vista.conteo as n">
+            <p *ngIf="n.evaluables && sca.estado !== 'INSUFICIENTE'; else coberturaInsuficiente">{{n.evaluables}} componentes evaluables · {{n.afectados}} con hallazgos · {{n.avisos}} avisos distintos</p>
+            <ng-template #coberturaInsuficiente><p>Faltan datos para atribuir resultados a los componentes de este SBOM.</p></ng-template>
+            <p class="text-xs" *ngIf="n.porNivel">Hallazgos por componente y aviso · {{n.porNivel}}</p>
+            <p class="text-xs" *ngIf="a.omitidos">{{a.omitidos}} coincidencias sin atribución inequívoca. Consulta el JSON original.</p>
+            <p class="text-xs text-muted-foreground">Los resultados son informativos. La ausencia de avisos conocidos no garantiza la seguridad de una versión.</p>
+          </div>
+          <details class="mb-3 text-xs">
+            <summary class="cursor-pointer">Evidencia y configuración</summary>
+            <p class="my-2 break-all">{{a.configuracion}} · {{a.duracion}} ms · Base {{a.base}}</p>
+            <p *ngIf="a.generado" class="my-2">Informe generado el {{a.generado | date:'dd/MM/yyyy HH:mm:ss'}}. Se reutiliza para el mismo SBOM, motor, base y configuración.</p>
+            <p class="my-2 break-all font-mono">SHA-256 {{a.sha}}</p>
+            <a class="underline" [href]="api+'/analisis/'+a.id+'/vulnerabilities.json'" download>Descargar vulnerabilities.json</a>
+          </details>
+        </ng-container>
+      </ng-container>
+      <details *ngIf="sca.historial.length > 1" class="text-xs">
+        <summary class="cursor-pointer">Historial de análisis ({{sca.historial.length}})</summary>
+        <a *ngFor="let a of sca.historial" [routerLink]="[]" [queryParams]="{origen:fuente.origen,analisis:a.id === sca.ultimo ? null : a.id}"
+          class="mt-2 block underline" [class.font-semibold]="a.id === sca.seleccion">{{a.fecha | date:'dd/MM/yyyy HH:mm:ss'}} · {{estados[a.estado]}}</a>
+      </details>
+    </section>
+    <ng-template #sinAnalisis>
+      <p *ngIf="vista.inventario" class="mb-3 text-sm text-muted-foreground">Aún no hay información SCA disponible para este SBOM.</p>
+    </ng-template>
+
+    <p *ngIf="vista.cargando" role="status" class="text-sm text-muted-foreground">Cargando inventario…</p>
+    <div *ngIf="vista.error" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4" role="alert">
+      <p class="text-sm text-destructive">{{ vista.error }}</p>
+      <button uiButton variant="secondary" size="sm" type="button" (click)="actualizar.next()">Reintentar</button>
+    </div>
+    <ng-container *ngIf="vista.inventario as bom">
+      <ng-container *ngIf="bom.componentes.length; else sinComponentes">
+        <div class="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div class="flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2">
+            <label class="ui-field w-full max-w-xs">
+              <span class="ui-label">Filtrar componentes del sbom</span>
+              <input type="search" class="ui-input" [(ngModel)]="busqueda">
+            </label>
+            <div *ngIf="vista.opciones as opciones" class="flex min-w-0 flex-wrap items-center gap-2 pb-1"
+              role="group" aria-label="Filtros de componentes">
+              <ui-select *ngFor="let filtro of camposFiltro" variant="chip" class="max-w-full" [label]="filtro.etiqueta" [chipIcon]="filtro.icono"
+                [options]="opciones[filtro.campo]" [clearable]="true" [multiple]="true"
+                [ngModel]="seleccion[filtro.campo] ?? null" (ngModelChange)="filtrar(filtro.campo, $event)"></ui-select>
+            </div>
+          </div>
+          <div class="inline-flex items-center gap-1 rounded-control bg-card p-1" role="group" aria-label="Vista de componentes">
+            <button uiButton type="button" size="sm" [variant]="modo === 'tabla' ? 'secondary' : 'ghost'"
+              [attr.aria-pressed]="modo === 'tabla'" (click)="modo = 'tabla'">
+              <lucide-icon [img]="iconoTabla" [size]="15" aria-hidden="true"></lucide-icon> Tabla
+            </button>
+            <button #controlGrafo uiButton type="button" size="sm" [variant]="modo === 'grafo' ? 'secondary' : 'ghost'"
+              [attr.aria-pressed]="modo === 'grafo'" (click)="mostrarGrafo()">
+              <lucide-icon [img]="iconoGrafo" [size]="15" aria-hidden="true"></lucide-icon> Grafo
+            </button>
+          </div>
+        </div>
+        <ui-data-table *ngIf="modo === 'tabla'; else vistaGrafo" label="Componentes del SBOM"
+          [rows]="bom.componentes" [columns]="columnas" [search]="busqueda" actionColumn="nombre"
+          [columnFilters]="filtros" emptyText="Ningún componente coincide con los filtros." (rowActivate)="abrirFila(bom, $event)"></ui-data-table>
+        <ng-template #vistaGrafo>
+          <app-sbom-grafo [inventario]="bom" [columnas]="columnas" [busqueda]="busqueda" [filtros]="filtros"
+            [enfoque]="enfoque" (abrir)="abrirComponente(bom, $event)"></app-sbom-grafo>
+        </ng-template>
+      </ng-container>
+      <ng-template #sinComponentes>
+        <p class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">
+          El analizador registró cero componentes en esta fuente. El resultado refleja qué pudo identificar en los archivos analizados.
+        </p>
+      </ng-template>
+    </ng-container>
+  </ng-container>
+  <ng-template #sinSbom>
+    <p class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">Esta revisión no tiene un SBOM publicado.</p>
+  </ng-template>
+</section>

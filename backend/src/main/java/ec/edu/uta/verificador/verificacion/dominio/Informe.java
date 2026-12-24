@@ -2,13 +2,18 @@ package ec.edu.uta.verificador.verificacion.dominio;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static ec.edu.uta.verificador.verificacion.dominio.Resultado.Control.*;
+
 public final class Informe {
+    public static final String INTERNO_V2 = "eeasa-build-v1/constructor-clave-interna/2";
+    public static final String SPRING_V2 = "eeasa-build-v1/spring-angular-clave-interna/2";
+
     public enum Decision {
         SATISFACE_PERFIL, NO_SATISFACE_PERFIL, NO_DETERMINADA
     }
@@ -18,24 +23,46 @@ public final class Informe {
     public final Decision decision;
     public final List<Resultado> controles;
     public final Map<String, String> evidencias;
+    private final List<EvaluacionControl> evaluaciones;
 
     public Informe(String perfil, String sha256, List<Resultado> controles, Map<String, String> evidencias) {
+        this(perfil, sha256, controles, evidencias, Collections.emptyList());
+    }
+
+    public Informe(String perfil, String sha256, List<Resultado> controles, Map<String, String> evidencias,
+                   List<EvaluacionControl> evaluaciones) {
         this.perfil = perfil;
         this.sha256 = sha256;
         this.controles = Collections.unmodifiableList(new ArrayList<>(controles));
         this.evidencias = Collections.unmodifiableMap(new LinkedHashMap<>(evidencias));
-        this.decision = decidir(controles);
+        this.evaluaciones = Collections.unmodifiableList(new ArrayList<>(evaluaciones));
+        this.decision = decidir();
     }
 
-    private static Decision decidir(List<Resultado> controles) {
-        Set<String> acreditados = new HashSet<>();
+    public List<EvaluacionControl> evaluaciones() { return evaluaciones; }
+
+    public static Set<Resultado.Control> obligatorios(String perfil) {
+        Set<Resultado.Control> controles = EnumSet.of(ENVASE, INVENTARIO, TIPO, ESTRUCTURA, IDENTIDAD_CONSTRUCTOR,
+            HUELLA, FIRMA, PAREJA, INVOCACION, PARAMETROS);
+        if (INTERNO_V2.equals(perfil) || SPRING_V2.equals(perfil)) {
+            controles.addAll(EnumSet.of(ORIGEN, RESOLUCION, METADATOS, PRODUCTO, DISPONIBILIDAD));
+        } else if (!"eeasa-build-v1/1".equals(perfil) && !"eeasa-build-v1/constructor-clave-interna/1".equals(perfil)
+                && !"eeasa-build-v1/spring-angular-clave-interna/1".equals(perfil)) {
+            return Collections.emptySet();
+        }
+        return controles;
+    }
+
+    private Decision decidir() {
+        Set<Resultado.Control> pendientes = obligatorios(perfil);
+        if (pendientes.isEmpty()) return Decision.NO_DETERMINADA;
+        boolean completo = true;
         for (Resultado r : controles) {
             if (r.estado == Resultado.Estado.REFUTADO) return Decision.NO_SATISFACE_PERFIL;
-            if (r.estado == Resultado.Estado.ACREDITADO) acreditados.add(r.id);
+            if (r.estado != Resultado.Estado.ACREDITADO || !pendientes.removeIf(c -> c.id.equals(r.id))) {
+                completo = false;
+            }
         }
-        for (Resultado.Control control : Resultado.Control.values()) {
-            if (!acreditados.contains(control.id)) return Decision.NO_DETERMINADA;
-        }
-        return controles.size() == acreditados.size() ? Decision.SATISFACE_PERFIL : Decision.NO_DETERMINADA;
+        return completo && pendientes.isEmpty() ? Decision.SATISFACE_PERFIL : Decision.NO_DETERMINADA;
     }
 }

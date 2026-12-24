@@ -1,13 +1,21 @@
 package ec.edu.uta.verificador.github.infraestructura;
 
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
+import ec.edu.uta.verificador.github.aplicacion.PaginaHistorial;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,18 +25,34 @@ class GithubPostgres implements RepositorioGithub {
         r.getObject("id", UUID.class), r.getLong("usuario_github"), r.getLong("instalacion"),
         r.getLong("repositorio"), r.getString("nombre_repositorio"), r.getString("nombre_proyecto"),
         r.getLong("workflow"), r.getString("patron_artefacto"), r.getBoolean("activo"),
-        r.getString("comando"), r.getString("salidas"));
+        r.getString("comando"), r.getString("salidas"), r.getString("ruta_icono"), r.getString("entorno"));
     private static final RowMapper<EjecucionGithub> EJECUCION = (r, n) -> new EjecucionGithub(
         r.getObject("id", UUID.class), r.getObject("proyecto", UUID.class), r.getLong("run_id"),
         r.getInt("intento"), r.getLong("workflow"), r.getString("artefacto"),
         EjecucionGithub.Estado.valueOf(r.getString("estado")), r.getObject("entrega", UUID.class),
         r.getString("commit_sha"), r.getObject("check_id", Long.class), r.getString("conclusion"),
-        r.getString("resumen"), r.getInt("errores"));
+        r.getString("resumen"), r.getInt("errores"), r.getTimestamp("creada_en").toInstant(),
+        r.getString("rama_fuente"), r.getString("revision_fuente"));
+    private static final String HISTORIAL = "WITH revisiones AS (" +
+        "SELECT id,'servidor' AS tipo,pr,NULL::bigint AS run_id,NULL::integer AS intento,revision AS commit," +
+        "CASE WHEN referencia LIKE 'refs/heads/%' THEN substr(referencia,12) ELSE referencia END AS rama," +
+        "rama_destino,false AS commit_de_check,creada_en,estado,entrega,NULL::text AS conclusion " +
+        "FROM github_construccion WHERE proyecto=:proyecto UNION ALL " +
+        "SELECT id,'actions',pr,run_id,intento,coalesce(revision_fuente,commit_sha),rama_fuente," +
+        "rama_destino,revision_fuente IS NULL AND commit_sha IS NOT NULL,creada_en,estado,entrega,conclusion " +
+        "FROM github_ejecucion WHERE proyecto=:proyecto), filtradas AS (SELECT * FROM revisiones WHERE true";
+    private static final RowMapper<PaginaHistorial.Revision> REVISION_HISTORICA = (r, n) -> new PaginaHistorial.Revision(
+        r.getObject("id", UUID.class), r.getString("tipo"), r.getObject("pr", Integer.class),
+        r.getObject("run_id", Long.class), r.getObject("intento", Integer.class), r.getString("commit"),
+        r.getString("rama"), r.getString("rama_destino"), r.getBoolean("commit_de_check"),
+        r.getTimestamp("creada_en").toInstant(), r.getString("estado"), r.getString("decision"), r.getString("conclusion"));
 
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate consultas;
 
     GithubPostgres(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        this.consultas = new NamedParameterJdbcTemplate(jdbc);
     }
 
     @Override
@@ -42,15 +66,20 @@ class GithubPostgres implements RepositorioGithub {
     }
 
     @Override
+    @Transactional
     public ProyectoGithub guardar(ProyectoGithub p) {
+        if (p.entorno != null && jdbc.update("UPDATE entorno_compilacion SET activo=true," +
+                "estado=CASE WHEN activo THEN estado ELSE 'PENDIENTE' END WHERE id=?",p.entorno)!=1)
+            throw new IllegalArgumentException("El entorno no pertenece al catálogo.");
         List<ProyectoGithub> filas = jdbc.query(
             "INSERT INTO github_proyecto(id,usuario_github,instalacion,repositorio,nombre_repositorio,nombre_proyecto," +
-            "workflow,patron_artefacto,comando,salidas) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(instalacion,repositorio) DO UPDATE " +
+            "workflow,patron_artefacto,comando,salidas,ruta_icono,entorno) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(instalacion,repositorio) DO UPDATE " +
             "SET nombre_repositorio=excluded.nombre_repositorio,nombre_proyecto=excluded.nombre_proyecto," +
-            "workflow=excluded.workflow,patron_artefacto=excluded.patron_artefacto,comando=excluded.comando,salidas=excluded.salidas,activo=true " +
+            "workflow=excluded.workflow,patron_artefacto=excluded.patron_artefacto,comando=excluded.comando," +
+            "salidas=excluded.salidas,ruta_icono=excluded.ruta_icono,entorno=excluded.entorno,activo=true " +
             "WHERE github_proyecto.usuario_github=excluded.usuario_github RETURNING *",
             PROYECTO, p.id, p.usuario, p.instalacion, p.repositorio, p.nombreRepositorio, p.nombre, p.workflow, p.patronArtefacto,
-            p.comando, p.salidas);
+            p.comando, p.salidas, p.rutaIcono, p.entorno);
         return filas.stream().findFirst().orElseThrow(() ->
             new IllegalStateException("El repositorio está vinculado por otro usuario."));
     }
@@ -84,6 +113,46 @@ class GithubPostgres implements RepositorioGithub {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PaginaHistorial historial(UUID proyecto, int pagina, int tamano, String commit, String rama,
+                                     Instant desde, Instant antesDe) {
+        MapSqlParameterSource parametros = new MapSqlParameterSource("proyecto", proyecto);
+        StringBuilder filtradas = new StringBuilder(HISTORIAL);
+        if (!commit.isEmpty()) {
+            filtradas.append(" AND lower(commit) LIKE :commit");
+            parametros.addValue("commit", commit.toLowerCase(Locale.ROOT) + "%");
+        }
+        if (!rama.isEmpty()) {
+            filtradas.append(" AND (strpos(lower(rama),lower(:rama))>0 OR strpos(lower(rama_destino),lower(:rama))>0)");
+            parametros.addValue("rama", rama);
+        }
+        if (desde != null) {
+            filtradas.append(" AND creada_en>=:desde");
+            parametros.addValue("desde", Timestamp.from(desde));
+        }
+        if (antesDe != null) {
+            filtradas.append(" AND creada_en<:antesDe");
+            parametros.addValue("antesDe", Timestamp.from(antesDe));
+        }
+        filtradas.append(") ");
+        long total = consultas.queryForObject(filtradas + "SELECT count(*) FROM filtradas", parametros, Long.class);
+        int actual = (int) Math.min(pagina, Math.max(1, (total + tamano - 1) / tamano));
+        parametros.addValue("limite", tamano).addValue("desplazamiento", ((long) actual - 1) * tamano);
+        List<PaginaHistorial.Revision> registros = consultas.query(filtradas +
+            "SELECT f.*,v.informe->>'decision' AS decision FROM (SELECT * FROM filtradas " +
+            "ORDER BY creada_en DESC,id DESC,tipo LIMIT :limite OFFSET :desplazamiento) f " +
+            "LEFT JOIN verificacion_entrega v ON v.id=f.entrega ORDER BY f.creada_en DESC,f.id DESC,f.tipo",
+            parametros, REVISION_HISTORICA);
+        return new PaginaHistorial(actual, tamano, total, registros);
+    }
+
+    @Override
+    public Optional<EjecucionGithub> ejecucion(UUID proyecto, UUID revision) {
+        return jdbc.query("SELECT * FROM github_ejecucion WHERE proyecto=? AND id=?", EJECUCION, proyecto, revision)
+            .stream().findFirst();
+    }
+
+    @Override
     public Optional<Long> usuarioDeEntrega(UUID entrega) {
         return jdbc.query("SELECT p.usuario_github FROM github_proyecto p " +
             "JOIN github_ejecucion e ON e.proyecto=p.id WHERE e.id=?", (r, n) -> r.getLong(1), entrega)
@@ -105,6 +174,12 @@ class GithubPostgres implements RepositorioGithub {
     }
 
     @Override
+    public void registrarOrigen(UUID id, String rama, String revision, Integer pr, String ramaDestino) {
+        jdbc.update("UPDATE github_ejecucion SET rama_fuente=?,revision_fuente=?,pr=coalesce(pr,?)," +
+            "rama_destino=coalesce(rama_destino,?) WHERE id=?", rama, revision, pr, ramaDestino, id);
+    }
+
+    @Override
     public void esperarRevision(UUID id, UUID entrega) {
         jdbc.update("UPDATE github_ejecucion SET estado='ESPERA_REVISION',entrega=?,errores=0," +
             "reclamada_hasta=NULL,disponible_en=now() WHERE id=?", entrega, id);
@@ -123,7 +198,9 @@ class GithubPostgres implements RepositorioGithub {
 
     @Override
     public void terminar(UUID id) {
-        jdbc.update("UPDATE github_ejecucion SET estado='TERMINADA',reclamada_hasta=NULL WHERE id=?", id);
+        jdbc.update("WITH finalizada AS (UPDATE github_ejecucion SET estado='TERMINADA',reclamada_hasta=NULL WHERE id=? AND estado='PUBLICAR' " +
+            "RETURNING proyecto,pr,id,commit_sha AS sha,entrega,creada_en,coalesce(conclusion,'neutral') AS conclusion)" +
+            ComentariosPrPostgres.ENCOLAR, id);
     }
 
     @Override

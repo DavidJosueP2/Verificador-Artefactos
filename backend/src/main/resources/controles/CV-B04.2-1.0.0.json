@@ -1,0 +1,144 @@
+{
+  "id": "CV-B04.2",
+  "version": "1.0.0",
+  "nombre": "Correspondencia por producto y ejecución",
+  "unidad": "B04",
+  "dimension": "Integridad y procedencia",
+  "descripcion": "Asociar el ZIP y sus raíces de salida al trabajo emisor.",
+  "objetivo": "Asociar el ZIP y sus raíces de salida al trabajo emisor.",
+  "justificacion": "Se identifica un ZIP del trabajo y se observan las salidas autorizadas.",
+  "riesgo": "Atribuir a otra ejecución archivos con el mismo nombre o contenido.",
+  "obligatoriedad": "Obligatorio para satisfacer los perfiles internos /2 de Servidor propio.",
+  "responsabilidades": "El operador autoriza el repositorio, constructor y salidas. El worker registra la transferencia y el servicio conserva la evaluación.",
+  "objeto": "Sujeto, recibo, ZIP e inventario de rutas.",
+  "aplicabilidad": "ZIP de una ejecución del constructor local con autorización de firma interna.",
+  "precondiciones": "Salidas autorizadas por el operador y recibo del empaquetado para el trabajo.",
+  "momento": "Al preparar el informe, después del examen del Statement y de la comprobación de firma.",
+  "dependencias": "CV-B07.1 y CV-B14.2 sustentan el uso de la declaración. Contrasta el SHA-256 del sujeto con el archivo.",
+  "limitaciones": "La cobertura se limita al ZIP y sus raíces. La versión conjunta requiere manifiestos independientes por archivo, producto y trabajo.",
+  "metodo": "Examen del registro privado y prueba de correspondencia de los datos observados.",
+  "herramientas": "PostgreSQL y lector Jackson. Cosign autentica la declaración en CV-B14.2.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Procedencia",
+      "formato": "Statement Build v1",
+      "fuente": "Servicio de construcción",
+      "requisito": "Bytes originales asociados al expediente."
+    },
+    {
+      "id": "E2",
+      "nombre": "Registro y política de la revisión",
+      "formato": "JSON",
+      "fuente": "Cola, instalación, operador y worker privado",
+      "requisito": "Salidas autorizadas por el operador y recibo del empaquetado para el trabajo."
+    }
+  ],
+  "parametros": [
+    "Salidas autorizadas por el operador y recibo del empaquetado para el trabajo."
+  ],
+  "salidas": "Estado, razón, valores observados, duración y evidencias por revisión.",
+  "reevaluacion": "Corrige la causa indicada en el paso y genera una nueva revisión.",
+  "relacionados": [
+    {
+      "id": "CV-B04.1",
+      "relacion": "Contrasta el SHA-256 del sujeto con el archivo."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · DP.01 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L34-L41",
+      "uso": "Transversal · Productor y ecosistema. Mantener el enlace por producto aunque varias ejecuciones compartan versión."
+    },
+    {
+      "nombre": "SLSA v1.2 · FP.02 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L29-L39",
+      "uso": "Formato Build · Emisor y consumidor. Una declaración de varias salidas se refiere a una misma construcción."
+    },
+    {
+      "nombre": "SLSA v1.2 · BC1.02 · Obligación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L161-L164",
+      "uso": "L1–L3 · Plataforma. Determinar si la salida queda identificada sin ambigüedad por una huella."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Objetivo, objeto, métodos y determinaciones por paso."
+    }
+  ],
+  "evidencias": [
+    "construccion.json",
+    "procedencia.json",
+    "perfil.json",
+    "inventario.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "Se identifica un ZIP del trabajo y se observan las salidas autorizadas."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "Referencia ambigua, trabajo o digest distinto, salida faltante o adicional."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Faltan salidas autorizadas, recibo o inventario legible."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El perfil exige el control completo."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Falló la lectura o verificación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B04.2.01",
+      "nombre": "Trabajo registrado",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde a la revisión y al proyecto. Se acredita la estructura y la firma del Statement Build v1.",
+      "remediacion": "Verifica la construcción, el registro y la firma.",
+      "disposiciones": [
+        "DP.01",
+        "FP.02",
+        "BC1.02"
+      ]
+    },
+    {
+      "id": "CV-B04.2.02",
+      "nombre": "Vínculo de ejecución",
+      "metodo": "Examen",
+      "esperado": "Un sujeto entrega.zip con la misma invocación que el recibo y el registro.",
+      "remediacion": "Separa los productos por ejecución y verifica su invocación.",
+      "disposiciones": [
+        "DP.01",
+        "FP.02"
+      ]
+    },
+    {
+      "id": "CV-B04.2.03",
+      "nombre": "Huella de emisión",
+      "metodo": "Prueba",
+      "esperado": "El SHA-256 emitido coincide con la recepción, el sujeto y el ZIP conservado.",
+      "remediacion": "Repite la transferencia desde el trabajo registrado.",
+      "disposiciones": [
+        "BC1.02"
+      ]
+    },
+    {
+      "id": "CV-B04.2.04",
+      "nombre": "Salidas autorizadas",
+      "metodo": "Prueba",
+      "esperado": "La lista empaquetada coincide con la autorizada. Cada raíz aporta archivos y cada archivo pertenece a una sola raíz.",
+      "remediacion": "Revisa la autorización, las rutas incluidas y las raíces solapadas.",
+      "disposiciones": [
+        "DP.01",
+        "FP.02"
+      ]
+    }
+  ]
+}

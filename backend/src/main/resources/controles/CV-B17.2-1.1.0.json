@@ -1,0 +1,119 @@
+{
+  "version": "1.1.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El operador mantiene las expectativas autorizadas. El verificador ejecuta la política y conserva el resultado.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "dimension": "Procedencia",
+  "objeto": "Datos de la declaración Build v1 autenticada y expectativas del perfil.",
+  "precondiciones": "La procedencia tiene estructura Build v1 y su firma fue verificada con la clave interna autorizada.",
+  "momento": "Después de autenticar la declaración y antes de publicar el informe.",
+  "metodo": "Prueba automatizada de la política con la declaración autenticada.",
+  "herramientas": "OPA y la política Rego incluida en el perfil.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Declaración de procedencia",
+      "formato": "Statement JSON de in-toto",
+      "fuente": "Adjunto original recibido por el verificador",
+      "requisito": "Se conserva como evidencia de entrada. Su lectura o conformidad estructural requiere comprobaciones independientes de autenticación."
+    },
+    {
+      "id": "E2",
+      "nombre": "Perfil de confianza",
+      "formato": "Huella de la clave autorizada y expectativas de construcción",
+      "fuente": "Configuración del operador e invocación registrada por el servidor",
+      "requisito": "Las expectativas proceden del operador o del contexto de ejecución autorizado."
+    }
+  ],
+  "parametros": [
+    "OPA se invoca con evaluación estricta y un plazo de 30 segundos.",
+    "Las expectativas proceden del perfil aplicado a la revisión."
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2, procedencia Build",
+      "url": "https://slsa.dev/spec/v1.2/build-provenance",
+      "uso": "Describe el formato Build v1 y los campos que este perfil local utiliza. La ficha documenta el subconjunto comprobado."
+    },
+    {
+      "nombre": "OPA, referencia de Rego",
+      "url": "https://www.openpolicyagent.org/docs/policy-reference",
+      "uso": "Define las operaciones de comparación de valores y conjuntos de claves usadas en la política del perfil."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "perfil.json",
+    "verificacion.rego",
+    "evaluacion-opa.json"
+  ],
+  "id": "CV-B17.2",
+  "nombre": "Detección de parámetros imprevistos",
+  "descripcion": "Compara el conjunto de claves externas observadas con las claves que permite el perfil.",
+  "objetivo": "Detectar parámetros declarados que quedan fuera del conjunto autorizado.",
+  "justificacion": "Validar los valores esperados deja abierta la posibilidad de claves adicionales. Esta regla cierra ese conjunto.",
+  "riesgo": "Aceptar una invocación con opciones externas no contempladas en el perfil.",
+  "aplicabilidad": "Procedencia Build v1 autenticada y un objeto de claves permitidas.",
+  "dependencias": "CV-B07.1 y CV-B14.2 habilitan OPA. CV-B17.1 cubre la presencia y los valores esperados.",
+  "limitaciones": "Solo compara nombres de claves del objeto externo. Los valores se evalúan en CV-B17.1.",
+  "salidas": "Veredicto de la regla imprevistos, cantidad de claves adicionales y evidencia OPA.",
+  "relacionados": [
+    {
+      "id": "CV-B17.1",
+      "relacion": "Tipo y valores esperados de la invocación."
+    }
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "La diferencia del conjunto observado respecto del permitido está vacía."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "Hay una o más claves observadas fuera del perfil."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta la procedencia autenticada o el objeto de claves permitidas."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control no emite No aplica de forma independiente."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "OPA o la publicación de la evidencia se interrumpen."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B17.2.01",
+      "nombre": "Procedencia autenticada",
+      "esperado": "La declaración tiene estructura admitida y su firma se acredita.",
+      "remediacion": "Revisa el Statement, la firma separada, la clave pública y el perfil interno."
+    },
+    {
+      "id": "CV-B17.2.02",
+      "nombre": "Conjunto permitido",
+      "esperado": "El perfil dispone de un objeto de parámetros esperados.",
+      "remediacion": "Configura el conjunto de claves admitidas."
+    },
+    {
+      "id": "CV-B17.2.03",
+      "nombre": "Claves externas adicionales",
+      "esperado": "OPA encuentra cero claves adicionales.",
+      "remediacion": "Elimina los parámetros imprevistos o revisa el perfil con el operador."
+    },
+    {
+      "id": "CV-B17.2.04",
+      "nombre": "Publicación de evidencia",
+      "esperado": "El verificador conserva la entrada y decisión de OPA en evaluacion-opa.json.",
+      "remediacion": "Revisa el espacio y los permisos del almacenamiento del servicio."
+    }
+  ]
+}

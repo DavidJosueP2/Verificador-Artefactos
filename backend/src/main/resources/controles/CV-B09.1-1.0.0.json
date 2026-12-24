@@ -1,0 +1,150 @@
+{
+  "id": "CV-B09.1",
+  "version": "1.0.0",
+  "nombre": "Disponibilidad efectiva de procedencia",
+  "unidad": "B09",
+  "dimension": "Procedencia",
+  "descripcion": "Recuperar la procedencia del producto por el canal del propietario.",
+  "objetivo": "Recuperar la procedencia del producto por el canal del propietario.",
+  "justificacion": "La copia asociada es recuperable y se incluye al publicar el expediente.",
+  "riesgo": "Publicar una referencia rota o una declaración de otra entrega.",
+  "obligatoriedad": "Obligatorio para satisfacer los perfiles internos /2 de Servidor propio.",
+  "responsabilidades": "El operador autoriza el repositorio, constructor y salidas. El worker registra la transferencia y el servicio conserva la evaluación.",
+  "objeto": "Índice de la revisión y copia recuperada de procedencia.json.",
+  "aplicabilidad": "ZIP de una ejecución del constructor local con autorización de firma interna.",
+  "precondiciones": "Titular del proyecto y registro de revisión con las huellas del ZIP y del Statement original.",
+  "momento": "Al preparar el informe, después del examen del Statement y de la comprobación de firma.",
+  "dependencias": "CV-B07.1 y CV-B14.2 sustentan el uso de la declaración. Identifica el producto que debe acompañar a la declaración.",
+  "limitaciones": "Disponibilidad en la prueba de publicación local. Excluye delegación, continuidad futura y fecha de liberación externa.",
+  "metodo": "Examen del registro privado y prueba de correspondencia de los datos observados.",
+  "herramientas": "PostgreSQL y lector Jackson. Cosign autentica la declaración en CV-B14.2.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Procedencia",
+      "formato": "Statement Build v1",
+      "fuente": "Servicio de construcción",
+      "requisito": "Bytes originales asociados al expediente."
+    },
+    {
+      "id": "E2",
+      "nombre": "Registro y política de la revisión",
+      "formato": "JSON",
+      "fuente": "Cola, instalación, operador y worker privado",
+      "requisito": "Titular del proyecto y registro de revisión con las huellas del ZIP y del Statement original."
+    }
+  ],
+  "parametros": [
+    "Titular del proyecto y registro de revisión con las huellas del ZIP y del Statement original."
+  ],
+  "salidas": "Estado, razón, valores observados, duración y evidencias por revisión.",
+  "reevaluacion": "Corrige la causa indicada en el paso y genera una nueva revisión.",
+  "relacionados": [
+    {
+      "id": "CV-B04.1",
+      "relacion": "Identifica el producto que debe acompañar a la declaración."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · BP3.01 · Obligación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L115-L120",
+      "uso": "L1–L3 · Productor. Identificar quién debe hacer llegar la evidencia a los consumidores."
+    },
+    {
+      "nombre": "SLSA v1.2 · BP3.02 · Permiso u opción",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L117-L120",
+      "uso": "L1–L3 · Productor. Si se delega, comprobar capacidad y alcance de la delegación."
+    },
+    {
+      "nombre": "SLSA v1.2 · DP.05 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L72-L78",
+      "uso": "Transversal · Productor y ecosistema. Evaluar disponibilidad al publicar y mecanismo de correspondencia por salida."
+    },
+    {
+      "nombre": "SLSA v1.2 · DL.01 · Obligación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/distributing-provenance.md?plain=1#L84-L88",
+      "uso": "Transversal · Productor y registro. Comprobar al menos una ubicación de publicación."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Objetivo, objeto, métodos y determinaciones por paso."
+    }
+  ],
+  "evidencias": [
+    "construccion.json",
+    "procedencia.json",
+    "perfil.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "La copia asociada es recuperable y se incluye al publicar el expediente."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "Referencia ajena, archivo comprometido ausente o digest diferente."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta referencia, titular o sujeto autenticado."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El perfil exige el control completo."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Falló la lectura o verificación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B09.1.01",
+      "nombre": "Trabajo registrado",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde a la revisión y al proyecto.",
+      "remediacion": "Verifica la construcción, el registro y la firma.",
+      "disposiciones": [
+        "BP3.01",
+        "BP3.02",
+        "DP.05",
+        "DL.01"
+      ]
+    },
+    {
+      "id": "CV-B09.1.02",
+      "nombre": "Referencia del producto",
+      "metodo": "Examen",
+      "esperado": "La revisión, el nombre y la huella identifican el ZIP recibido.",
+      "remediacion": "Revisa el índice del expediente y su producto.",
+      "disposiciones": [
+        "DP.05"
+      ]
+    },
+    {
+      "id": "CV-B09.1.03",
+      "nombre": "Recuperación para el titular",
+      "metodo": "Prueba",
+      "esperado": "La lectura del canal privado entrega la copia exacta según el SHA-256 registrado.",
+      "remediacion": "Restablece el acceso del titular y la copia original de esta revisión.",
+      "disposiciones": [
+        "BP3.01",
+        "BP3.02",
+        "DL.01"
+      ]
+    },
+    {
+      "id": "CV-B09.1.04",
+      "nombre": "Publicación conjunta",
+      "metodo": "Examen",
+      "esperado": "El mismo informe incluye la huella de la copia recuperada y la del producto autenticado al habilitar ambas descargas.",
+      "remediacion": "Verifica el sujeto y el índice antes de publicar.",
+      "disposiciones": [
+        "DP.05",
+        "DL.01"
+      ]
+    }
+  ]
+}

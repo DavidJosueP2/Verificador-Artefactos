@@ -46,11 +46,35 @@ export class UiPagination {
 }
 
 type Cell = string | number | null;
-export type UiTableRow = Readonly<Record<string, Cell>>;
+export type UiTableRow = Readonly<Record<string, Cell | readonly Cell[]>>;
 export interface UiColumn {
   label: string;
   key: string;
   sortable?: boolean;
+}
+
+export interface UiColumnFilter {
+  key: string;
+  value: Cell | readonly Cell[];
+}
+
+export function filterTableRows<T extends UiTableRow>(
+  rows: readonly T[], columns: readonly UiColumn[], filters: readonly UiColumnFilter[], search: string,
+): readonly T[] {
+  const normalize = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const term = normalize(search.trim());
+  if (!term && !filters.length) return rows;
+  return rows.filter(row => {
+    const matches = filters.every(filter => {
+      const value = row[filter.key];
+      const options = Array.isArray(filter.value) ? filter.value : [filter.value];
+      return options.some((option: Cell) => {
+        if (!Array.isArray(value)) return value === option;
+        return option === null ? value.length === 0 : value.includes(option);
+      });
+    });
+    return matches && (!term || columns.some(column => normalize(String(row[column.key] ?? '')).includes(term)));
+  });
 }
 
 @Component({
@@ -58,10 +82,13 @@ export interface UiColumn {
   standalone: true,
   imports: [CommonModule, UiPagination],
   template: `
-    <label *ngIf="filterable" class="ui-field mb-3 max-w-xs">
-      <span class="ui-label">Filtrar {{ label.toLocaleLowerCase() }}</span>
-      <input type="search" class="ui-input" [value]="filter" (input)="applyFilter($event)">
-    </label>
+    <div class="flex flex-wrap items-end gap-x-3">
+      <label *ngIf="filterable" class="ui-field mb-3 w-full max-w-xs">
+        <span class="ui-label">Filtrar {{ label.toLocaleLowerCase() }}</span>
+        <input type="search" class="ui-input" [value]="filter" (input)="applyFilter($event)">
+      </label>
+      <ng-content select="[uiTableFilter]"></ng-content>
+    </div>
     <div class="ui-table-wrapper">
       <table class="ui-table" [attr.aria-label]="label">
         <thead><tr>
@@ -80,7 +107,12 @@ export interface UiColumn {
           <tr *ngFor="let row of visibleRows" [class.bg-muted]="selection.has(row)">
             <td *ngIf="selectable"><input type="checkbox" class="ui-checkbox" [checked]="selection.has(row)"
               [attr.aria-label]="'Seleccionar ' + rowLabel(row)" (change)="toggleRow(row)"></td>
-            <td *ngFor="let column of columns">{{ row[column.key] ?? '—' }}</td>
+            <td *ngFor="let column of columns">
+              <button *ngIf="column.key === actionColumn; else value" type="button" aria-haspopup="dialog"
+                class="rounded text-start font-semibold underline-offset-4 hover:underline focus-visible:underline"
+                (click)="rowActivate.emit(row)">{{ row[column.key] ?? '—' }}</button>
+              <ng-template #value>{{ row[column.key] ?? '—' }}</ng-template>
+            </td>
           </tr>
           <tr *ngIf="!visibleRows.length"><td [attr.colspan]="columnSpan" class="text-muted-foreground">{{ emptyText }}</td></tr>
         </tbody>
@@ -99,8 +131,12 @@ export class UiDataTable implements OnChanges {
   @Input() pageSize = 10;
   @Input() emptyText = 'No hay registros.';
   @Input() filterable = false;
+  @Input() search?: string;
+  @Input() columnFilters: readonly UiColumnFilter[] = [];
   @Input() selectable = false;
+  @Input() actionColumn?: string;
   @Output() readonly selectionChange = new EventEmitter<readonly UiTableRow[]>();
+  @Output() readonly rowActivate = new EventEmitter<UiTableRow>();
   protected visibleRows: readonly UiTableRow[] = [];
   protected filter = '';
   protected readonly selection = new Set<UiTableRow>();
@@ -127,7 +163,7 @@ export class UiDataTable implements OnChanges {
       if (before !== this.selection.size) this.selectionChange.emit([...this.selection]);
     }
     this.refreshFilter();
-    this.showPage(Math.min(this.page, this.totalPages));
+    this.showPage(changes['columnFilters'] || changes['search'] ? 1 : Math.min(this.page, this.totalPages));
   }
 
   protected trackColumn(_: number, column: UiColumn): string { return column.key; }
@@ -180,12 +216,6 @@ export class UiDataTable implements OnChanges {
   }
 
   private refreshFilter(): void {
-    const term = this.filterable ? this.normalize(this.filter.trim()) : '';
-    this.filteredRows = term ? this.rows.filter((row) =>
-      this.columns.some((column) => this.normalize(String(row[column.key] ?? '')).includes(term))) : this.rows;
-  }
-
-  private normalize(value: string): string {
-    return value.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    this.filteredRows = filterTableRows(this.rows, this.columns, this.columnFilters, this.search ?? (this.filterable ? this.filter : ''));
   }
 }

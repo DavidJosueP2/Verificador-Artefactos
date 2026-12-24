@@ -1,0 +1,185 @@
+<p *ngIf="!revision && !error" role="status" class="text-sm text-muted-foreground">Cargando expediente…</p>
+<div *ngIf="error" class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4" role="alert">
+  <p class="text-sm text-destructive">{{ error }}</p>
+  <button uiButton variant="secondary" size="sm" type="button" (click)="consultar()">Reintentar</button>
+</div>
+
+<ng-container *ngIf="revision as r">
+  <p *ngIf="r.error" class="rounded-xl bg-card p-4 text-sm text-destructive" role="alert">{{ r.error }}</p>
+  <section *ngIf="!r.informe && !r.error" class="rounded-xl bg-card p-5 sm:p-6" aria-label="Progreso de la verificación">
+    <ng-container *ngIf="r.progreso as progreso; else preparando">
+      <div class="flex flex-wrap items-center justify-between gap-2" role="status">
+        <h3 class="text-base font-semibold">{{ progreso.actual ? 'Verificando la entrega' : 'Guardando el informe' }}</h3>
+        <span class="text-sm tabular-nums text-muted-foreground">{{ progreso.evaluados }} de {{ progreso.total }} controles evaluados</span>
+      </div>
+      <div class="my-4 h-2 overflow-hidden rounded-full bg-border" role="progressbar" aria-label="Controles evaluados"
+        [attr.aria-valuenow]="progreso.evaluados" [attr.aria-valuemax]="progreso.total">
+        <div class="h-full rounded-full bg-info" [style.width.%]="100 * progreso.evaluados / progreso.total"></div>
+      </div>
+      <p *ngIf="progreso.actual as actual" class="text-sm">
+        <ng-container *ngIf="actual === 'CV-B15.3'; else controlActual">OPA · Autorización del constructor y parámetros de construcción</ng-container>
+        <ng-template #controlActual><code class="text-xs">{{ actual }}</code><span *ngIf="nombre(actual) !== actual"> · {{ nombre(actual) }}</span></ng-template>
+      </p>
+    </ng-container>
+    <ng-template #preparando>
+      <p role="status" class="text-sm">{{ r.estado === 'EN_COLA' ? 'Entrega recibida. Esperando turno de verificación.' : 'Preparando la verificación de la entrega…' }}</p>
+    </ng-template>
+  </section>
+  <ng-container *ngIf="!r.informe && vista === 'resultado' && rutaRevision.length">
+    <ng-container *ngFor="let control of r.controlesDetallados">
+      <a [routerLink]="rutaRevision.concat('controles', control)"
+        class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm font-semibold hover:bg-accent">
+        <span>{{ control }} · {{ nombre(control) }}</span>
+        <lucide-icon [img]="flechaIngreso" [size]="18" aria-hidden="true"></lucide-icon>
+      </a>
+    </ng-container>
+  </ng-container>
+
+  <ng-container *ngIf="r.informe as informe">
+    <ng-template #artefacto>
+      <div *ngIf="r.estado === 'COMPLETADA' && informe.sha256" class="flex flex-wrap items-center justify-between gap-3 p-5">
+        <div class="min-w-0 flex-1 basis-60">
+          <p class="text-sm font-semibold">Artefacto evaluado</p>
+          <p class="mt-1 break-all text-sm text-muted-foreground">{{ r.archivo }} · {{ r.bytes | number }} bytes</p>
+          <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ informe.sha256 }}</p>
+        </div>
+        <a uiButton variant="secondary" [href]="api + '/' + r.id + '/artefacto'">
+          <lucide-icon [img]="iconoDescarga" [size]="16" aria-hidden="true"></lucide-icon>
+          Descargar artefacto
+        </a>
+      </div>
+    </ng-template>
+
+    <div *ngIf="vista === 'resultado'" class="grid gap-6">
+      <section class="min-w-0 divide-y divide-border rounded-xl bg-card" aria-labelledby="veredicto-revision">
+        <div class="flex items-start gap-3 p-5" *ngIf="decisiones[informe.decision] as decision">
+          <span uiBadge class="!p-2" [variant]="decision.variante" aria-hidden="true">
+            <lucide-icon [img]="iconosDecision[informe.decision]" [size]="19"></lucide-icon>
+          </span>
+          <div class="min-w-0 flex-1">
+            <h3 id="veredicto-revision" class="text-lg font-semibold">{{ decision.etiqueta }}</h3>
+            <p class="mt-1 break-all text-sm text-muted-foreground">{{ informe.perfil }}</p>
+          </div>
+          <dl *ngIf="r.creadaEn && r.actualizadaEn"
+            class="flex max-w-[45%] shrink-0 flex-wrap justify-end gap-x-6 gap-y-2 self-center text-right text-sm tabular-nums">
+            <div *ngIf="encoladaEn && construccion?.inicio as inicio">
+              <dt class="text-xs text-muted-foreground">En cola</dt>
+              <dd class="mt-1 whitespace-nowrap font-semibold">{{ duracion(encoladaEn!, inicio) }}</dd>
+            </div>
+            <div *ngIf="construccion?.inicio && construccion?.fin as fin">
+              <dt class="text-xs text-muted-foreground">Construcción</dt>
+              <dd class="mt-1 whitespace-nowrap font-semibold">{{ duracion(construccion!.inicio!, fin) }}</dd>
+            </div>
+            <div *ngIf="construccion?.fin as fin">
+              <dt class="text-xs text-muted-foreground">Registro</dt>
+              <dd class="mt-1 whitespace-nowrap font-semibold">{{ duracion(fin, r.creadaEn) }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-muted-foreground">Verificación</dt>
+              <dd class="mt-1 whitespace-nowrap font-semibold">{{ duracion(r.creadaEn, r.actualizadaEn) }}</dd>
+            </div>
+          </dl>
+        </div>
+        <ng-container *ngTemplateOutlet="artefacto"></ng-container>
+      </section>
+
+      <section class="min-w-0" aria-labelledby="controles-evaluados">
+        <header class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="controles-evaluados" class="text-base font-semibold">Controles evaluados</h3>
+          <span class="text-sm tabular-nums text-muted-foreground">{{ acreditados }} de {{ informe.controles.length }} acreditados</span>
+        </header>
+        <div *ngIf="informe.controles.length" class="mb-3 flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2">
+          <label class="ui-field w-full max-w-xs">
+            <span class="ui-label">Buscar controles</span>
+            <input type="search" class="ui-input" placeholder="Código, nombre o descripción"
+              [ngModel]="busquedaControl" (ngModelChange)="busquedaControl = $event; paginaControl = 1">
+          </label>
+          <div class="flex min-w-0 flex-wrap items-center gap-2 pb-1" role="group" aria-label="Filtros de controles">
+            <ng-container *ngFor="let filtro of filtrosControl">
+              <ui-select *ngIf="filtro.campo === 'estado' || catalogo" variant="chip" class="max-w-full"
+                [label]="filtro.etiqueta" [chipIcon]="filtro.icono" [options]="opcionesControl[filtro.campo]"
+                [clearable]="true" [multiple]="true" [ngModel]="seleccionControl[filtro.campo] ?? null"
+                (ngModelChange)="filtrarControles(filtro.campo, $event)"></ui-select>
+            </ng-container>
+          </div>
+        </div>
+        <ng-container *ngIf="controlesFiltrados as filtrados">
+          <ul *ngIf="filtrados.length; else sinControles" class="divide-y divide-border overflow-hidden rounded-xl bg-card">
+            <li *ngFor="let control of filtrados | slice:inicioPaginaControl:finPaginaControl(filtrados.length)">
+              <a *ngIf="rutaRevision.length && fichas.includes(control.id); else resumenControl"
+                [routerLink]="rutaRevision.concat('controles', control.id)"
+                class="flex items-center gap-3 px-5 py-3.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <div class="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
+                  <div class="min-w-0">
+                    <p class="break-words text-sm font-semibold">{{ control.id }} · {{ control.nombre }}</p>
+                    <p class="mt-1 break-words text-sm text-muted-foreground">{{ control.detalle }}</p>
+                  </div>
+                  <span uiBadge class="shrink-0" [variant]="variantes[control.estado]">{{ estados[control.estado] }}</span>
+                </div>
+                <lucide-icon [img]="flechaIngreso" [size]="18" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+              </a>
+              <ng-template #resumenControl>
+                <div class="grid gap-2 px-5 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <div class="min-w-0">
+                    <p class="break-words text-sm font-semibold">{{ control.id }} · {{ control.nombre }}</p>
+                    <p class="mt-1 break-words text-sm text-muted-foreground">{{ control.detalle }}</p>
+                    <div *ngIf="catalogo as c" class="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                      <ng-container *ngFor="let disposicion of control.disposiciones">
+                        <a *ngIf="c.referencias[disposicion] as url" [href]="url" target="_blank" rel="noopener noreferrer"
+                          class="underline underline-offset-2">{{ disposicion }}</a>
+                      </ng-container>
+                    </div>
+                  </div>
+                  <span class="justify-self-start" uiBadge [variant]="variantes[control.estado]">{{ estados[control.estado] }}</span>
+                </div>
+              </ng-template>
+            </li>
+          </ul>
+          <ng-template #sinControles>
+            <p class="rounded-xl bg-card p-4 text-sm text-muted-foreground" role="status">
+              {{ informe.controles.length ? 'Ningún control coincide con los filtros.' : 'El informe no contiene controles evaluados.' }}
+            </p>
+          </ng-template>
+          <div *ngIf="filtrados.length" class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p class="text-sm tabular-nums text-muted-foreground" role="status">
+              {{ inicioPaginaControl + 1 }}–{{ finPaginaControl(filtrados.length) }} de {{ filtrados.length }} controles
+            </p>
+            <ui-pagination *ngIf="paginasControl(filtrados.length) > 1" label="Paginación de controles"
+              [page]="paginaControl" [total]="paginasControl(filtrados.length)" (pageChange)="paginaControl = $event"></ui-pagination>
+          </div>
+        </ng-container>
+      </section>
+    </div>
+
+    <app-sbom-revision *ngIf="vista === 'sbom'" [id]="r.id" [evidencias]="informe.evidencias"></app-sbom-revision>
+
+    <ng-container *ngIf="vista === 'evidencias'">
+      <h3 class="mb-3 text-base font-semibold">Archivos de evidencia</h3>
+      <ng-container *ngIf="informe.evidencias | keyvalue as archivos">
+        <ul *ngIf="archivos.length; else sinEvidencias" class="divide-y divide-border overflow-hidden rounded-xl bg-card">
+          <li *ngFor="let archivo of archivos" class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+            <div class="min-w-0">
+              <p class="break-all text-sm font-semibold">{{ nombresArchivo[archivo.key] || archivo.key }}</p>
+              <p class="mt-1 break-all text-xs text-muted-foreground">{{ archivo.key }}</p>
+              <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ archivo.value }}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <ng-container *ngIf="rutaRevision.length">
+                <a *ngIf="origenesSbom[archivo.key] as origen" uiButton variant="ghost" size="sm"
+                  [routerLink]="rutaRevision.concat('sbom')" [queryParams]="{ origen: origen }"
+                  [attr.aria-label]="'Consultar ' + nombresArchivo[archivo.key]">Consultar inventario</a>
+              </ng-container>
+              <a uiButton variant="secondary" size="sm" [href]="enlace(r.id, archivo.key)" download
+                [attr.aria-label]="'Descargar ' + archivo.key">Descargar</a>
+            </div>
+          </li>
+        </ul>
+        <ng-template #sinEvidencias><p class="rounded-xl bg-card p-5 text-sm text-muted-foreground">La revisión quedó sin archivos de evidencia.</p></ng-template>
+      </ng-container>
+      <section *ngIf="r.estado === 'COMPLETADA' && informe.sha256" class="mt-4 min-w-0 rounded-xl bg-card"
+        aria-label="Artefacto evaluado">
+        <ng-container *ngTemplateOutlet="artefacto"></ng-container>
+      </section>
+    </ng-container>
+  </ng-container>
+</ng-container>

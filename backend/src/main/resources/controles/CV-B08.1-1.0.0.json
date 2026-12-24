@@ -1,0 +1,103 @@
+{
+  "version": "1.0.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "CV-B08.1",
+  "nombre": "Identificador del predicado Build",
+  "dimension": "Procedencia",
+  "descripcion": "Comprueba que la declaración pueda leerse y que predicateType identifique el contrato Build v1 de SLSA.",
+  "objetivo": "Seleccionar el formato de procedencia que los otros controles esperan interpretar.",
+  "justificacion": "Un literal inequívoco evita aplicar comprobaciones de Build v1 a predicados de otra versión o propósito.",
+  "riesgo": "Interpretación de declaraciones de procedencia bajo un contrato incorrecto.",
+  "objeto": "Archivo procedencia.json y su campo predicateType.",
+  "aplicabilidad": "La entrega puede contener una declaración de procedencia.",
+  "precondiciones": "La declaración está disponible para el lector JSON.",
+  "momento": "Primer control de procedencia, antes de verificar su estructura.",
+  "dependencias": "La identificación de Build v1 habilita CV-B07.1 y CV-B07.2.",
+  "limitaciones": "Identificar el contrato no valida la estructura completa ni autentica el Statement.",
+  "metodo": "Examen automatizado de la profundidad, la lectura JSON y la igualdad literal.",
+  "herramientas": "Jackson con detección de claves duplicadas y rechazo de tokens posteriores.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Declaración de procedencia",
+      "formato": "Statement JSON de in-toto",
+      "fuente": "Adjunto original recibido por el verificador",
+      "requisito": "Se conserva como evidencia de entrada. Su lectura o conformidad estructural requiere comprobaciones independientes de autenticación."
+    }
+  ],
+  "parametros": [
+    "Profundidad máxima de 128 niveles JSON.",
+    "Literal admitido https://slsa.dev/provenance/v1."
+  ],
+  "salidas": "Veredicto de identificación y vínculo a la declaración conservada.",
+  "relacionados": [
+    {
+      "id": "CV-B07.1",
+      "relacion": "Estructura de la declaración Build v1."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2, procedencia Build",
+      "url": "https://slsa.dev/spec/v1.2/build-provenance",
+      "uso": "Describe el formato Build v1 y los campos que este perfil local utiliza. La ficha documenta el subconjunto comprobado."
+    },
+    {
+      "nombre": "in-toto Statement v1",
+      "url": "https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md",
+      "uso": "Define el tipo de Statement y el contrato del sujeto y sus digests."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "El lector permite la declaración y el literal coincide exactamente."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "El lector rechaza el JSON o el identificador falta o difiere."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta la declaración."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control se espera para toda entrega que requiera procedencia."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "La lectura desde el almacenamiento se interrumpe y la revisión termina con error."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B08.1.01",
+      "nombre": "Disponibilidad de la declaración",
+      "esperado": "Existe el adjunto de procedencia.",
+      "remediacion": "Adjunta procedencia.json generado para la entrega."
+    },
+    {
+      "id": "CV-B08.1.02",
+      "nombre": "Lectura inequívoca del JSON",
+      "esperado": "El documento respeta el límite de profundidad, no repite claves y contiene una sola raíz de JSON.",
+      "remediacion": "Genera nuevamente el Statement como JSON válido y evita duplicados o datos posteriores."
+    },
+    {
+      "id": "CV-B08.1.03",
+      "nombre": "Literal del predicado",
+      "esperado": "predicateType es https://slsa.dev/provenance/v1.",
+      "remediacion": "Genera una declaración de procedencia SLSA Build v1."
+    }
+  ]
+}

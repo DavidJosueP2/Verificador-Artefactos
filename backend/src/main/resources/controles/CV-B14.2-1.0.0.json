@@ -1,0 +1,119 @@
+{
+  "version": "1.0.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "CV-B14.2",
+  "nombre": "Autenticación de la procedencia",
+  "dimension": "Procedencia",
+  "descripcion": "Verifica el bundle Sigstore contra los bytes originales de la declaración y el firmante esperado.",
+  "objetivo": "Acreditar la identidad y el emisor OIDC del firmante de la declaración de procedencia.",
+  "justificacion": "La autenticación vincula los bytes declarados con la identidad elegida por el operador para el perfil.",
+  "riesgo": "Aceptar evidencia de procedencia modificada o firmada por otra identidad.",
+  "objeto": "Bytes originales de procedencia.json, bundle Sigstore y restricciones de identidad y emisor.",
+  "aplicabilidad": "Se evalúa cuando se reciben tanto la declaración como su firma y existe un perfil del firmante.",
+  "precondiciones": "Cosign disponible y acceso a los servicios de confianza que su verificación requiera.",
+  "momento": "Antes de evaluar las reglas que requieren procedencia autenticada.",
+  "dependencias": "CV-B15.3, CV-B17.1 y CV-B17.2 requieren también estructura Build v1 admitida.",
+  "limitaciones": "Una salida distinta de cero puede corresponder a firma, identidad, emisor o conectividad. El adaptador no asigna una causa más específica.",
+  "metodo": "Prueba automatizada con verify-blob y el formato de bundle configurado.",
+  "herramientas": "Sigstore Cosign.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Declaración de procedencia",
+      "formato": "Statement JSON de in-toto",
+      "fuente": "Adjunto original recibido por el verificador",
+      "requisito": "Se conserva como evidencia de entrada. Su lectura o conformidad estructural requiere comprobaciones independientes de autenticación."
+    },
+    {
+      "id": "E2",
+      "nombre": "Bundle Sigstore",
+      "formato": "firma.sigstore.json",
+      "fuente": "Evidencia adjunta a la entrega",
+      "requisito": "Se evalúa contra los bytes originales de procedencia.json."
+    },
+    {
+      "id": "E3",
+      "nombre": "Perfil de confianza",
+      "formato": "Identidad y expectativas de configuración",
+      "fuente": "Servicio o contexto autorizado de GitHub Actions",
+      "requisito": "Las expectativas proceden del operador o del contexto de ejecución autorizado."
+    }
+  ],
+  "parametros": [
+    "Identidad del certificado y emisor OIDC exactos.",
+    "Plazo de 90 segundos."
+  ],
+  "salidas": "Veredicto y código de salida cuando Cosign finaliza.",
+  "relacionados": [
+    {
+      "id": "CV-B15.3",
+      "relacion": "Autorización de la pareja de firmante y constructor."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2, procedencia Build",
+      "url": "https://slsa.dev/spec/v1.2/build-provenance",
+      "uso": "Describe el formato Build v1 y los campos que este perfil local utiliza. La ficha documenta el subconjunto comprobado."
+    },
+    {
+      "nombre": "Sigstore, verificación con Cosign",
+      "url": "https://docs.sigstore.dev/cosign/verifying/verify/",
+      "uso": "Referencia del adaptador de verificación de archivos y configuración de identidad y emisor esperados."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "firma.sigstore.json",
+    "perfil.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "Cosign devuelve código 0 con las restricciones del perfil."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "El adaptador no emite Refutado al recibir un código distinto de cero."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta evidencia o configuración, o Cosign no acredita con su código de salida."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control no emite No aplica como resultado independiente."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Cosign no se puede iniciar, completar o ejecutar dentro del plazo."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B14.2.01",
+      "nombre": "Declaración y bundle disponibles",
+      "esperado": "Están presentes el documento original y el bundle Sigstore.",
+      "remediacion": "Adjunta ambos archivos del mismo proceso de firma."
+    },
+    {
+      "id": "CV-B14.2.02",
+      "nombre": "Expectativa de identidad y emisor",
+      "esperado": "El perfil tiene identidad exacta y emisor OIDC configurados.",
+      "remediacion": "Configura valores obtenidos del proceso de construcción autorizado."
+    },
+    {
+      "id": "CV-B14.2.03",
+      "nombre": "Verificación de la firma",
+      "esperado": "Cosign devuelve cero al verificar los bytes y las condiciones del firmante.",
+      "remediacion": "Revisa el bundle, los bytes originales, la identidad, el emisor y la conectividad del servicio."
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "id": "CV-B21.1",
+  "version": "1.0.0",
+  "nombre": "Correlación de los metadatos de ejecución",
+  "unidad": "B21",
+  "dimension": "Procedencia",
+  "descripcion": "Correlacionar los metadatos con el evento de construcción local.",
+  "objetivo": "Correlacionar los metadatos con el evento de construcción local.",
+  "justificacion": "La invocación y las marcas presentes corresponden al trabajo.",
+  "riesgo": "Confundir dos trabajos que comparten commit o PR.",
+  "obligatoriedad": "Obligatorio para satisfacer los perfiles internos /2 de Servidor propio.",
+  "responsabilidades": "El operador autoriza el repositorio, constructor y salidas. El worker registra la transferencia y el servicio conserva la evaluación.",
+  "objeto": "invocationId, startedOn y finishedOn.",
+  "aplicabilidad": "ZIP de una ejecución del constructor local con autorización de firma interna.",
+  "precondiciones": "Clave primaria de github_construccion y reloj de PostgreSQL.",
+  "momento": "Al preparar el informe, después del examen del Statement y de la comprobación de firma.",
+  "dependencias": "CV-B07.1 y CV-B14.2 sustentan el uso de la declaración. La identidad del constructor determina el significado de los metadatos.",
+  "limitaciones": "Unicidad en esta base de datos. La creación del trabajo precede al inicio y queda fuera del intervalo de ejecución.",
+  "metodo": "Examen del registro privado y prueba de correspondencia de los datos observados.",
+  "herramientas": "PostgreSQL y lector Jackson. Cosign autentica la declaración en CV-B14.2.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Procedencia",
+      "formato": "Statement Build v1",
+      "fuente": "Servicio de construcción",
+      "requisito": "Bytes originales asociados al expediente."
+    },
+    {
+      "id": "E2",
+      "nombre": "Registro y política de la revisión",
+      "formato": "JSON",
+      "fuente": "Cola, instalación, operador y worker privado",
+      "requisito": "Clave primaria de github_construccion y reloj de PostgreSQL."
+    }
+  ],
+  "parametros": [
+    "Clave primaria de github_construccion y reloj de PostgreSQL."
+  ],
+  "salidas": "Estado, razón, valores observados, duración y evidencias por revisión.",
+  "reevaluacion": "Corrige la causa indicada en el paso y genera una nueva revisión.",
+  "relacionados": [
+    {
+      "id": "CV-B07.2",
+      "relacion": "La identidad del constructor determina el significado de los metadatos."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · FR.03 · Permiso u opción",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L411-L426",
+      "uso": "Formato Build · Plataforma. Conservar el identificador de invocación según la semántica del constructor."
+    },
+    {
+      "nombre": "SLSA v1.2 · FR.04 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L426-L426",
+      "uso": "Formato Build · Plataforma. Examinar la unicidad global recomendada con un alcance de evidencia explícito."
+    },
+    {
+      "nombre": "SLSA v1.2 · FR.05 · Permiso u opción",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L428-L438",
+      "uso": "Formato Build · Plataforma. Usar inicio y finalización cuando se registren."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Objetivo, objeto, métodos y determinaciones por paso."
+    }
+  ],
+  "evidencias": [
+    "construccion.json",
+    "procedencia.json",
+    "perfil.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "La invocación y las marcas presentes corresponden al trabajo."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "ID distinto o mal formado, fecha contradictoria o fin anterior al inicio."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta el identificador exigido o la referencia de una fecha presente."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "Paso de fechas cuando ambas se omiten."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Falló la lectura o verificación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B21.1.01",
+      "nombre": "Trabajo registrado",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde a la revisión y al proyecto. Se acredita la estructura y la firma del Statement Build v1.",
+      "remediacion": "Verifica la construcción, el registro y la firma.",
+      "disposiciones": [
+        "FR.03",
+        "FR.04",
+        "FR.05"
+      ]
+    },
+    {
+      "id": "CV-B21.1.02",
+      "nombre": "Identificador local",
+      "metodo": "Prueba",
+      "esperado": "Coincide exactamente con urn:uuid: seguido del UUID del trabajo.",
+      "remediacion": "Comprueba el ID de construcción empleado al emitir la declaración.",
+      "disposiciones": [
+        "FR.03",
+        "FR.04"
+      ]
+    },
+    {
+      "id": "CV-B21.1.03",
+      "nombre": "Fechas registradas",
+      "metodo": "Prueba",
+      "esperado": "Las marcas presentes concuerdan con el reclamo y la recepción del resultado, en orden cronológico.",
+      "remediacion": "Revisa los eventos de inicio y fin en la cola.",
+      "disposiciones": [
+        "FR.05"
+      ]
+    }
+  ]
+}

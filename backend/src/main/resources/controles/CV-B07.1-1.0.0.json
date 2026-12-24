@@ -1,0 +1,137 @@
+{
+  "version": "1.0.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "CV-B07.1",
+  "nombre": "Estructura de la declaración Build v1",
+  "dimension": "Procedencia",
+  "descripcion": "Examina los campos del Statement que el perfil necesita para interpretar sujetos, invocación y constructor.",
+  "objetivo": "Asegurar que los objetos utilizados por las comprobaciones posteriores tengan la forma esperada.",
+  "justificacion": "Los campos ausentes o de tipo incorrecto impiden una atribución fiable de los resultados.",
+  "riesgo": "Evaluar un sujeto o parámetros a partir de un Statement incompleto o mal formado.",
+  "objeto": "Campos _type, subject y los objetos del predicado Build.",
+  "aplicabilidad": "Se ejecuta si la declaración declara el predicado Build v1.",
+  "precondiciones": "El lector produjo una declaración interpretable y CV-B08.1 identificó el predicado.",
+  "momento": "Después de identificar el predicado y antes del cotejo del sujeto y la política.",
+  "dependencias": "CV-B08.1 habilita la evaluación. CV-B04.1 y la evaluación de OPA usan su resultado.",
+  "limitaciones": "El procedimiento comprueba los campos enumerados en la ficha. El perfil local no valida todo el esquema de SLSA.",
+  "metodo": "Examen automatizado de tipos, presencia y URI con rechazo en el primer incumplimiento.",
+  "herramientas": "Jackson y java.net.URI.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Declaración de procedencia",
+      "formato": "Statement JSON de in-toto",
+      "fuente": "Adjunto original recibido por el verificador",
+      "requisito": "Se conserva como evidencia de entrada. Su lectura o conformidad estructural requiere comprobaciones independientes de autenticación."
+    }
+  ],
+  "parametros": [
+    "Tipo de Statement https://in-toto.io/Statement/v1.",
+    "buildType debe ser textual y una URI absoluta."
+  ],
+  "salidas": "Veredicto estructural y primer campo rechazado, si existe.",
+  "relacionados": [
+    {
+      "id": "CV-B08.1",
+      "relacion": "Identificación del predicado."
+    },
+    {
+      "id": "CV-B04.1",
+      "relacion": "Cotejo del objeto entregado."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2, procedencia Build",
+      "url": "https://slsa.dev/spec/v1.2/build-provenance",
+      "uso": "Describe el formato Build v1 y los campos que este perfil local utiliza. La ficha documenta el subconjunto comprobado."
+    },
+    {
+      "nombre": "in-toto Statement v1",
+      "url": "https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md",
+      "uso": "Define el tipo de Statement y el contrato del sujeto y sus digests."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "Se verifica la estructura de todos los campos comprobados."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "Alguno de los campos comprobados falta o incumple su condición."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "La estructura no emite por sí misma un estado indeterminado."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El predicado Build v1 no fue identificado."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Un fallo técnico externo al examen puede interrumpir la revisión."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B07.1.01",
+      "nombre": "Predicado utilizable",
+      "esperado": "La declaración identifica SLSA Build v1.",
+      "remediacion": "Revisa CV-B08.1."
+    },
+    {
+      "id": "CV-B07.1.02",
+      "nombre": "Tipo de Statement",
+      "esperado": "_type coincide con https://in-toto.io/Statement/v1.",
+      "remediacion": "Genera un Statement in-toto v1."
+    },
+    {
+      "id": "CV-B07.1.03",
+      "nombre": "Array de sujetos",
+      "esperado": "subject es un arreglo con al menos un elemento.",
+      "remediacion": "Incluye el sujeto del artefacto entregado."
+    },
+    {
+      "id": "CV-B07.1.04",
+      "nombre": "Definición de construcción",
+      "esperado": "predicate.buildDefinition es un objeto.",
+      "remediacion": "Genera el objeto buildDefinition según el contrato."
+    },
+    {
+      "id": "CV-B07.1.05",
+      "nombre": "Tipo de construcción interpretable",
+      "esperado": "buildType contiene una URI absoluta.",
+      "remediacion": "Corrige buildDefinition.buildType."
+    },
+    {
+      "id": "CV-B07.1.06",
+      "nombre": "Parámetros externos",
+      "esperado": "externalParameters es un objeto JSON.",
+      "remediacion": "Representa los parámetros externos como objeto."
+    },
+    {
+      "id": "CV-B07.1.07",
+      "nombre": "Objeto del constructor",
+      "esperado": "predicate.runDetails.builder es un objeto.",
+      "remediacion": "Incluye la información del constructor."
+    },
+    {
+      "id": "CV-B07.1.08",
+      "nombre": "Digests declarados de los sujetos",
+      "esperado": "Cada sujeto es un objeto y tiene un objeto digest no vacío.",
+      "remediacion": "Incluye un mapa digest válido para cada sujeto."
+    }
+  ]
+}

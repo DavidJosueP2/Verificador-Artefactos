@@ -1,0 +1,138 @@
+{
+  "version": "1.2.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "LOCAL-02",
+  "nombre": "Generación del SBOM",
+  "dimension": "Composición",
+  "descripcion": "Genera el SBOM de la entrega y coteja el SBOM de los manifiestos para una construcción Spring Boot y Angular.",
+  "objetivo": "Conservar evidencia de Spring Boot en los archivos entregados y de Angular en las dependencias declaradas del repositorio.",
+  "justificacion": "Una lista de componentes documenta qué dependencias pudo descubrir el escáner en el material recibido.",
+  "riesgo": "Falta de visibilidad sobre las dependencias presentes en la entrega.",
+  "objeto": "Entrega admitida, SBOM de manifiestos y huella de ese SBOM en la procedencia.",
+  "aplicabilidad": "Se ejecuta después de que LOCAL-01 acredite el contenedor.",
+  "precondiciones": "Syft, entrega admitida por LOCAL-01 y archivos de dependencias del repositorio.",
+  "momento": "Después del inventario de archivos, antes de los controles de procedencia.",
+  "dependencias": "LOCAL-01 condiciona el acceso al material para el escaneo.",
+  "limitaciones": "Los POM y lockfiles describen dependencias declaradas y pueden incluir dependencias de desarrollo u opcionales. El escaneo del JAR o WAR observa las bibliotecas detectables en la entrega. Los dos inventarios no certifican cobertura exhaustiva.",
+  "metodo": "Prueba automatizada de generación y publicación de un SBOM.",
+  "herramientas": "Syft, lector JSON y almacenamiento de evidencias.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Material admitido",
+      "formato": "Archivo o directorio temporal",
+      "fuente": "Salida de LOCAL-01",
+      "requisito": "WAR/JAR se entregan como archivo. ZIP se entrega como directorio expandido."
+    },
+    {
+      "id": "E2",
+      "nombre": "SBOM de los manifiestos",
+      "formato": "CycloneDX JSON",
+      "fuente": "Syft sobre lockfiles de npm y Gradle y POM disponibles en el commit, antes de compilar",
+      "requisito": "Su huella aparece una sola vez en la declaración y su lista de componentes incluye @angular/core."
+    }
+  ],
+  "parametros": [
+    "Salida solicitada cyclonedx-json.",
+    "Plazo de 150 segundos para el adaptador Syft."
+  ],
+  "salidas": "Dos inventarios CycloneDX, su cotejo y los resultados observados para Spring Boot y Angular.",
+  "relacionados": [
+    {
+      "id": "LOCAL-01",
+      "relacion": "Admisión del contenedor y material para catalogación."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "Syft, formatos de SBOM",
+      "url": "https://oss.anchore.com/docs/guides/sbom/formats/",
+      "uso": "Describe el formato CycloneDX JSON producido por el adaptador."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "inventario.json",
+    "sbom.cdx.json",
+    "sbom.workspace.cdx.json",
+    "procedencia.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "El SBOM de la entrega contiene Spring Boot, el SBOM de los manifiestos contiene Angular y la huella del segundo coincide con la procedencia."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "El SBOM del workspace es inválido o su referencia en la declaración no coincide."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta el SBOM de los manifiestos o falta evidencia de alguno de los dos componentes esperados."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El contenedor no fue admitido por LOCAL-01."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Syft no se ejecuta correctamente, su salida es inválida o el inventario no puede conservarse."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "LOCAL-02.01",
+      "nombre": "Admisión del material",
+      "esperado": "LOCAL-01 acredita el contenedor.",
+      "remediacion": "Corrige primero el hallazgo de LOCAL-01."
+    },
+    {
+      "id": "LOCAL-02.02",
+      "nombre": "Ejecución de Syft",
+      "esperado": "Syft termina con código 0.",
+      "remediacion": "Comprueba la instalación de Syft y el acceso al material de entrada."
+    },
+    {
+      "id": "LOCAL-02.03",
+      "nombre": "Formato de la salida",
+      "esperado": "El resultado es JSON y bomFormat es CycloneDX.",
+      "remediacion": "Revisa la versión de Syft y el formato de salida solicitado."
+    },
+    {
+      "id": "LOCAL-02.04",
+      "nombre": "Publicación del SBOM",
+      "esperado": "Se conserva sbom.cdx.json.",
+      "remediacion": "Revisa permisos y espacio del directorio de evidencias."
+    },
+    {
+      "id": "LOCAL-02.05",
+      "nombre": "Componentes del workspace",
+      "esperado": "El SBOM declara CycloneDX y contiene componentes.",
+      "remediacion": "Revisa el package-lock.json y el escaneo en el constructor."
+    },
+    {
+      "id": "LOCAL-02.06",
+      "nombre": "Vínculo con procedencia",
+      "esperado": "La declaración contiene una referencia al SBOM con su SHA-256 exacto.",
+      "remediacion": "Regenera la pareja de evidencias en la misma construcción."
+    },
+    {
+      "id": "LOCAL-02.07",
+      "nombre": "Spring Boot en la entrega",
+      "esperado": "El SBOM de la entrega identifica la dependencia org.springframework.boot:spring-boot.",
+      "remediacion": "Comprueba que la salida configurada incluya el JAR o WAR de Spring Boot con sus bibliotecas."
+    },
+    {
+      "id": "LOCAL-02.08",
+      "nombre": "Angular en los manifiestos",
+      "esperado": "El SBOM de los manifiestos identifica @angular/core en el lockfile npm.",
+      "remediacion": "Comprueba que el commit contenga el lockfile npm de la aplicación Angular."
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "version": "2.0.0",
+  "obligatoriedad": "Su acreditación es necesaria para satisfacer el perfil de verificación local. No se asigna criticidad independiente.",
+  "responsabilidades": "El servicio ejecuta y registra la evaluación. El operador mantiene las expectativas y el equipo de construcción corrige la entrada.",
+  "reevaluacion": "Corrige la evidencia o el entorno y genera una nueva revisión para conservar el historial.",
+  "id": "CV-B14.2",
+  "nombre": "Autenticación de la procedencia",
+  "dimension": "Procedencia",
+  "descripcion": "Autentica los bytes originales de la declaración con la firma de Cosign y la clave pública autorizada por el operador.",
+  "objetivo": "Verificar la firma ECDSA-SHA256 de la procedencia con una clave institucional configurada.",
+  "justificacion": "La huella SHA-256 de la clave pública fija la identidad del firmante en el perfil de confianza local.",
+  "riesgo": "Aceptar una declaración modificada o firmada con otra clave.",
+  "objeto": "Bytes de procedencia.json, firma separada de Cosign, clave pública PEM y huella SPKI configurada.",
+  "aplicabilidad": "Construcciones del servidor incluidas en la autorización de firma del operador.",
+  "precondiciones": "Clave de firma cifrada disponible al servicio, clave pública y huella autorizada configuradas.",
+  "momento": "Antes de evaluar las reglas que requieren procedencia autenticada.",
+  "dependencias": "CV-B15.3, CV-B17.1 y CV-B17.2 requieren también estructura Build v1 admitida.",
+  "limitaciones": "La atribución depende de la custodia de la clave del constructor. El perfil funciona sin un registro público de transparencia.",
+  "metodo": "Compara SHA-256 del DER de SubjectPublicKeyInfo y verifica ECDSA-SHA256 sobre los bytes exactos.",
+  "herramientas": "Cosign para firmar y Java Cryptography Architecture para verificar.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "Declaración de procedencia",
+      "formato": "Statement JSON de in-toto",
+      "fuente": "Declaración generada por el servidor al recibir la entrega",
+      "requisito": "Se conserva como evidencia de entrada. Su lectura o conformidad estructural requiere comprobaciones independientes de autenticación."
+    },
+    {
+      "id": "E2",
+      "nombre": "Firma y clave pública",
+      "formato": "firma.constructor.sig y clave-constructor.pem",
+      "fuente": "Firmante del constructor",
+      "requisito": "La firma autentica los bytes originales y la clave coincide con la huella autorizada."
+    },
+    {
+      "id": "E3",
+      "nombre": "Perfil de confianza",
+      "formato": "SHA-256 de la clave pública y expectativas de construcción",
+      "fuente": "Configuración autorizada del operador",
+      "requisito": "Alcance del repositorio, referencia, comando y rutas de salida."
+    }
+  ],
+  "parametros": [
+    "ECDSA-SHA256 con clave de 256 bits generada por Cosign.",
+    "Pin SHA-256 del DER de la clave pública."
+  ],
+  "salidas": "Resultado de autenticación, comprobación del pin y resultado de la verificación de firma.",
+  "relacionados": [
+    {
+      "id": "CV-B15.3",
+      "relacion": "Autorización de la pareja de firmante y constructor."
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2, procedencia Build",
+      "url": "https://slsa.dev/spec/v1.2/build-provenance",
+      "uso": "Describe el formato Build v1 y los campos que este perfil local utiliza. La ficha documenta el subconjunto comprobado."
+    },
+    {
+      "nombre": "Cosign, firma con claves administradas por el operador",
+      "url": "https://docs.sigstore.dev/cosign/key_management/signing_with_self-managed_keys/",
+      "uso": "Fundamenta la gestión de claves propia del perfil interno."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5, sección 2.4",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Estructura de los objetos, métodos, condiciones evaluables y observaciones del procedimiento."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "firma.constructor.sig",
+    "clave-constructor.pem",
+    "perfil.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "La clave pública coincide con la huella autorizada y valida la firma de los bytes originales."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "La huella de la clave difiere o la firma no verifica."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Falta la declaración, la firma o la clave pública del expediente."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control no emite No aplica como resultado independiente."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "La evidencia no se puede leer o procesar."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B14.2.01",
+      "nombre": "Evidencia de firma presente",
+      "esperado": "Se conserva la declaración original junto con la firma y la clave pública.",
+      "remediacion": "Revisa la ejecución de Cosign y la configuración de firma."
+    },
+    {
+      "id": "CV-B14.2.02",
+      "nombre": "Huella de clave autorizada",
+      "esperado": "El SHA-256 de la clave pública PEM decodificada coincide con el perfil.",
+      "remediacion": "Comprueba la clave pública registrada por el operador."
+    },
+    {
+      "id": "CV-B14.2.03",
+      "nombre": "Firma ECDSA-SHA256",
+      "esperado": "La clave autorizada verifica los bytes originales de la declaración.",
+      "remediacion": "Regenera la procedencia y su firma en la misma revisión."
+    }
+  ]
+}

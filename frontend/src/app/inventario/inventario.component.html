@@ -1,0 +1,98 @@
+<section class="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-10" *ngIf="vista | async as v; else esperando">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="font-serif text-3xl font-medium tracking-tight">Inventario</h1>
+      <p class="mt-1 text-sm text-muted-foreground">Componentes registrados en las evidencias de tus proyectos.</p>
+    </div>
+    <nav aria-label="Ámbito del inventario" class="flex flex-wrap gap-1 rounded-xl bg-card p-1">
+      <a *ngFor="let a of ambitos" uiButton size="sm" [variant]="a.value === ambito ? 'secondary' : 'ghost'"
+         [attr.aria-current]="a.value === ambito ? 'page' : null" routerLink="/inventario" [queryParams]="{ambito:a.value}">{{ a.label }}</a>
+    </nav>
+  </header>
+  <p *ngIf="v.error" role="alert">No se pudo consultar esta vista. <a routerLink="/inventario" class="underline">Volver al inventario</a></p>
+  <ng-container *ngIf="v.datos as d">
+    <p class="mb-4 text-sm" *ngIf="ambito === 'actual'">Última compilación de referencia completada por proyecto activo. Los cambios de PR se consultan por separado.</p>
+    <div class="mb-5 rounded-xl bg-card p-5">
+      <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <div *ngFor="let m of [['Familias', d.familias], ['Versiones',d.versiones], ['Apariciones',d.apariciones],
+          ['Proyectos',d.proyectos], ['Versiones afectadas',d.evaluadas ? d.afectadas : null], ['Avisos distintos',d.evaluadas ? d.avisos : null]]">
+          <dt class="text-xs text-muted-foreground">{{m[0]}}</dt><dd class="mt-1 text-xl font-semibold tabular-nums">{{m[1] === null ? '—' : (m[1] | number)}}</dd>
+        </div>
+      </dl>
+      <p class="mt-3 text-xs text-muted-foreground">{{d.evaluadas}} de {{d.versiones}} versiones con resultado SCA
+        <span *ngIf="d.evaluadas"> · {{d.proyectosAfectados}} proyectos con avisos</span></p>
+      <div *ngIf="d.niveles as severidad" class="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-3 text-xs">
+        <span>Avisos por severidad máxima</span>
+        <ng-container *ngFor="let n of niveles; index as i"><strong *ngIf="severidad[i]">{{n}} · {{severidad[i]}}</strong></ng-container>
+      </div>
+      <p class="mt-3 text-xs text-muted-foreground">Última evidencia {{(d.fecha | date:'dd/MM/yyyy HH:mm') || 'sin registrar'}}
+        · Base de Grype {{(d.base.construida | date:'dd/MM/yyyy HH:mm') || 'pendiente'}} · Última actualización {{(d.base.actualizada | date:'dd/MM/yyyy HH:mm') || 'pendiente'}}</p>
+      <p class="mt-2 text-sm" *ngIf="d.base.error">{{d.base.error}}</p>
+      <p class="mt-2 text-sm" *ngIf="d.errores">SBOM que no se pudieron validar en este ámbito · {{d.errores}}</p>
+    </div>
+    <form (ngSubmit)="buscar(termino.value,version.value)" class="mb-3 flex flex-wrap items-end gap-2">
+      <label class="ui-field w-full max-w-xs"><span class="ui-label">Componente o PURL</span>
+        <input type="search" class="ui-input" #termino [value]="filtros['q'] || ''"></label>
+      <label class="ui-field w-32"><span class="ui-label">Versión exacta</span>
+        <input type="search" class="ui-input" [value]="filtros['version'] || ''" #version></label>
+      <button uiButton size="sm" type="submit">Buscar</button>
+      <a uiButton size="sm" variant="ghost" routerLink="/inventario" [queryParams]="{ambito}">Limpiar filtros</a>
+      <ui-select class="sm:ms-auto" variant="chip" label="Orden" [options]="ordenes" [ngModel]="filtros['orden'] || 'nombre'"
+        [ngModelOptions]="{standalone:true}" (ngModelChange)="cambiar('orden',$event)"></ui-select>
+    </form>
+    <div class="mb-4 flex flex-wrap gap-2">
+      <ui-select *ngFor="let filtro of v.chips" variant="chip" [label]="filtro.label" [options]="filtro.opciones"
+        [clearable]="true" [searchable]="filtro.opciones.length > 7" [ngModel]="filtros[filtro.clave]"
+        (ngModelChange)="cambiar(filtro.clave,$event)"></ui-select>
+    </div>
+    <div class="ui-table-wrapper" *ngIf="d.filas.length; else vacio">
+      <table class="ui-table" aria-label="Versiones de componentes">
+        <thead><tr><th>Componente</th><th>Versión</th><th>Licencias</th><th>Proyectos</th><th>Avisos · máxima</th><th>Última aparición</th></tr></thead>
+        <tbody><tr *ngFor="let f of d.filas">
+          <td class="max-w-xs"><a class="break-all font-semibold hover:underline" [routerLink]="[]" queryParamsHandling="merge"
+             [queryParams]="{variante:f.variante,pagina:null}">{{ f.nombre }}</a><div class="text-xs text-muted-foreground">{{f.ecosistema}}</div></td>
+          <td class="font-mono text-xs">{{f.version || 'Sin versión'}}</td>
+          <td>{{f.licencias || '—'}}</td><td>{{f.proyectos}}</td>
+          <td><span [class.text-destructive]="(f.nivel ?? 0) >= 4">{{resumen(f)}}</span>
+            <div class="text-xs" *ngIf="f.cantidad && f.estados.includes('DESACTUALIZADO')">Desactualizado</div></td>
+          <td [title]="'Primera aparición · '+(f.primera | date:'dd/MM/yyyy HH:mm')">{{ f.ultima | date:'dd/MM/yyyy' }}</td>
+        </tr></tbody>
+      </table>
+    </div>
+    <ng-template #vacio><p class="rounded-xl bg-card p-5 text-sm">No hay componentes para esta selección.
+      <span *ngIf="ambito === 'actual'">Los proyectos que solo tienen PR aún no tienen una compilación de referencia.</span>
+      <a routerLink="/inventario" [queryParams]="{ambito:'historico'}" class="underline">Ver todas las evidencias históricas</a></p></ng-template>
+    <ui-pagination class="mt-4 block" *ngIf="d.versiones > 25" [page]="pagina" [total]="paginas(d.versiones)" (pageChange)="cambiar('pagina',''+$event)"></ui-pagination>
+  </ng-container>
+  <ng-container *ngIf="v.usos as usos">
+    <a class="text-sm underline" [routerLink]="[]" queryParamsHandling="merge" [queryParams]="{variante:null,pagina:null}">Volver a las versiones</a>
+    <header class="my-5 rounded-xl bg-card p-5" *ngIf="usos[0] as u">
+      <h2 class="break-words text-xl font-semibold">{{u.datos.group ? u.datos.group + '/' : ''}}{{u.datos.name}} {{u.datos.version}}</h2>
+      <p class="mt-1 break-all font-mono text-xs">{{u.datos.purl || 'Sin PURL'}} · {{u.datos.type}} {{u.datos.cpe}}</p>
+      <p *ngFor="let h of u.datos.hashes" class="mt-1 break-all font-mono text-xs">{{h.alg}} {{h.content}}</p>
+      <div class="mt-3 flex flex-wrap gap-4 text-sm">
+        <a class="underline" routerLink="/inventario" [queryParams]="{familia:u.familia,ambito:'historico'}">Todas las versiones observadas</a>
+        <a *ngFor="let ref of u.datos.externalReferences" class="underline" [href]="ref.url" target="_blank" rel="noopener noreferrer">{{ref.type}}</a>
+      </div>
+    </header>
+    <h3 class="mb-2 font-semibold">Apariciones en este ámbito · {{usos[0].total}}</h3>
+    <article *ngFor="let u of usos" class="mb-3 rounded-xl bg-card p-5 text-sm">
+      <div class="flex flex-wrap justify-between gap-2">
+        <a *ngIf="u.proyecto" class="font-semibold hover:underline" [routerLink]="['/proyectos',u.proyecto]">{{u.proyecto_nombre}} · {{u.repositorio}}</a>
+        <span>{{u.fecha | date:'dd/MM/yyyy HH:mm'}} · {{u.actual ? 'Referencia actual' : (u.pr ? 'PR #'+u.pr : 'Histórico')}}</span>
+      </div>
+      <p class="my-2 break-all">{{u.relacion}} · {{u.rama}} {{u.commit_sha | slice:0:10}} · {{u.artefacto}}</p>
+      <div class="mb-4 flex flex-wrap gap-4 text-xs underline" *ngIf="u.proyecto">
+        <a [routerLink]="['/proyectos',u.proyecto,'revisiones',u.revision]">Revisión</a>
+        <a [routerLink]="['/proyectos',u.proyecto,'revisiones',u.revision,'evidencias']">Artefacto y evidencias</a>
+        <a [routerLink]="['/proyectos',u.proyecto,'revisiones',u.revision,'sbom']"
+          [queryParams]="{origen:u.archivo.includes('workspace')?'repositorio':'entrega',componente:u.datos.name}">{{u.archivo}}</a>
+      </div>
+      <p class="mb-2 text-xs text-muted-foreground">{{estado(u,u.estado)}} · {{u.analizado | date:'dd/MM/yyyy HH:mm'}}
+        <span *ngIf="u.construida"> · Base del {{u.construida | date:'dd/MM/yyyy'}}</span></p>
+      <app-avisos [hallazgos]="u.hallazgos"></app-avisos>
+    </article>
+    <ui-pagination *ngIf="usos[0].total > 25" [page]="pagina" [total]="paginas(usos[0].total)" (pageChange)="cambiar('pagina',''+$event)"></ui-pagination>
+  </ng-container>
+</section>
+<ng-template #esperando><p role="status" class="mx-auto max-w-6xl p-8">Consultando el inventario…</p></ng-template>

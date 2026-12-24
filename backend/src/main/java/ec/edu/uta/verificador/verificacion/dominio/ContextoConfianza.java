@@ -13,16 +13,43 @@ public final class ContextoConfianza {
     public final String constructor;
     public final String tipo;
     public final Map<String, String> parametros;
+    public final String huellaClave;
+    public final boolean springAngular;
+    public final String huellaRegistro;
+
+    public ContextoConfianza(String identidad, String emisor, String constructor, String tipo, Map<String, String> parametros) {
+        this(identidad, emisor, constructor, tipo, parametros, null);
+    }
+
+    public ContextoConfianza(String identidad, String emisor, String constructor, String tipo,
+                             Map<String, String> parametros, String huellaClave) {
+        this(identidad, emisor, constructor, tipo, parametros, huellaClave, false);
+    }
+
+    public ContextoConfianza(String identidad, String emisor, String constructor, String tipo,
+                             Map<String, String> parametros, String huellaClave, boolean springAngular) {
+        this(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular, null);
+    }
+
+    public ContextoConfianza conRegistro(String huella) {
+        return new ContextoConfianza(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular, huella);
+    }
 
     @JsonCreator
     public ContextoConfianza(@JsonProperty("identidad") String identidad, @JsonProperty("emisor") String emisor,
                              @JsonProperty("constructor") String constructor, @JsonProperty("tipo") String tipo,
-                             @JsonProperty("parametros") Map<String, String> parametros) {
+                             @JsonProperty("parametros") Map<String, String> parametros,
+                             @JsonProperty("huellaClave") String huellaClave,
+                             @JsonProperty("springAngular") boolean springAngular,
+                             @JsonProperty("huellaRegistro") String huellaRegistro) {
+        this.huellaRegistro = huellaRegistro;
         this.identidad = identidad;
         this.emisor = emisor;
         this.constructor = constructor;
         this.tipo = tipo;
         this.parametros = Collections.unmodifiableMap(new LinkedHashMap<>(parametros));
+        this.huellaClave = huellaClave;
+        this.springAngular = springAngular;
     }
 
     public static ContextoConfianza preliminar() {
