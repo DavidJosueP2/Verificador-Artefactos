@@ -1,5 +1,6 @@
 package ec.edu.uta.verificador.autorizaciones;
 
+import ec.edu.uta.verificador.entornos.CatalogoEntornos;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -24,9 +25,11 @@ public class PoliticasFirma {
     private final Autoridad autoridad;
     private final RepositorioGithub proyectos;
     private final String constructor;
+    private final CatalogoEntornos catalogo;
 
     public PoliticasFirma(JdbcTemplate db,ObjectMapper json,Autoridad autoridad,RepositorioGithub proyectos,
-                          @Value("${verificador.constructor.firma.huella:}") String constructor) {
+                          CatalogoEntornos catalogo, @Value("${verificador.constructor.firma.huella:}") String constructor) {
+        this.catalogo=catalogo;
         this.db=db;
         this.json=json;
         this.autoridad=autoridad;
@@ -61,7 +64,10 @@ public class PoliticasFirma {
         return valor!=null && valor.matches("sha256:[a-f0-9]{64}");
     }
 
-    private ObjectNode imagenes() {
+    private ObjectNode imagenes(ProyectoGithub p) {
+        if (p.entorno != null) return json.createObjectNode()
+            .put("npm",catalogo.imagen(p.entorno,"npm",true))
+            .put("spring-angular",catalogo.imagen(p.entorno,"spring-angular",true));
         Map<String,Object> fila=db.queryForMap("SELECT imagen_npm,imagen_java FROM constructor_contacto");
         return json.createObjectNode().put("npm",(String)fila.get("imagen_npm"))
             .put("spring-angular",(String)fila.get("imagen_java"));
@@ -103,7 +109,8 @@ public class PoliticasFirma {
         exigir("APROBAR".equals(s.accion) && p.activo && p.comando!=null,"Se requiere una construcción activa de servidor propio.");
         exigir(constructor.matches("[a-f0-9]{64}"),"Falta configurar la clave del constructor.");
         exigir("npm".equals(s.perfil)||"spring-angular".equals(s.perfil),"Perfil desconocido.");
-        String imagen=imagenes().path(s.perfil).asText("");
+        if (p.entorno!=null) d.put("entorno",p.entorno);
+        String imagen=imagenes(p).path(s.perfil).asText("");
         exigir(digest(imagen),"El worker aún no comunicó la imagen de este perfil. Comprueba que esté actualizado.");
         exigir(s.dias>=1 && s.dias<=365,"La vigencia debe ser de 1 a 365 días.");
         exigir(s.ramas!=null && s.ramas.length()<=5000,"Indica las ramas de la autorización.");
@@ -164,7 +171,10 @@ public class PoliticasFirma {
                 || !autoridad.operador(p.usuario) || !ConstruirEnServidor.BUILDER_ID.equals(d.path("constructor").asText())
                 || !ConstruirEnServidor.BUILD_TYPE.equals(d.path("tipo").asText())) return "CAMBIOS";
         if (!Instant.parse(d.path("vence").asText()).isAfter(Instant.now())) return "VENCIDA";
-        if (!d.path("imagen").equals(imagenes().path(d.path("perfil").asText()))) return "IMAGEN_CAMBIADA";
+        if (!Objects.equals(p.entorno,d.path("entorno").asText(null))) return "CAMBIOS";
+        String perfil=d.path("perfil").asText();
+        String imagen = p.entorno==null ? imagenes(p).path(perfil).asText() : catalogo.imagen(p.entorno,perfil,false);
+        if (!d.path("imagen").asText().equals(imagen)) return "IMAGEN_CAMBIADA";
         return "VIGENTE";
     }
 
@@ -174,7 +184,7 @@ public class PoliticasFirma {
         ObjectNode respuesta=json.createObjectNode().put("estado",vigencia(p,configuracion(p.id,false),ultima(lista)))
             .put("operador",autoridad.operador(p.usuario)).put("conectado",conectado)
             .put("pin",autoridad.pin(p.usuario)).put("cuenta",p.usuario).put("claveConstructor",constructor);
-        respuesta.set("imagenes",imagenes());
+        respuesta.set("imagenes",imagenes(p));
         respuesta.set("historial",json.valueToTree(lista));
         return respuesta;
     }
@@ -216,7 +226,8 @@ public class PoliticasFirma {
         ProyectoGithub p=proyectos.proyecto(c.proyecto).orElseThrow(IllegalStateException::new);
         JsonNode d=ultima(historial(p.id));
         if (!"VIGENTE".equals(vigencia(p,config,d)) || !incluye(d,c.referencia)
-            || !c.comando.equals(p.comando) || !c.salidas.equals(p.salidas)) return null;
+            || !c.comando.equals(p.comando) || !c.salidas.equals(p.salidas)
+            || !Objects.equals(p.entorno,catalogo.delTrabajo(c.id))) return null;
         String huella=d.path("huella").asText();
         if (reclamar) {
             if (db.update("UPDATE github_construccion SET autorizacion=? WHERE id=? AND reclamo=? AND estado='COMPILANDO'",

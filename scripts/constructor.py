@@ -2,6 +2,7 @@
 import argparse
 import shlex
 import dependencias
+import entornos
 import hashlib
 import json
 import os
@@ -558,13 +559,32 @@ def procesar(servicio, job, args):
                 except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
                     bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
                 progreso.etapa("PREPARACION", "Preparación de dependencias sin scripts npm.")
-                if job.get("autorizacion"):
+                if not job.get("autorizacion") and not job.get("entorno") and not spring_angular and re.search(r"\b(?:gradlew?|mvnw?)\b", job["comando"]):
+                    imagen = args.imagen_java
+                    cache = args.cache_java or args.cache
+                gestor = getattr(args, "gestor", None)
+                # Las vinculaciones anteriores conservan el perfil y la etiqueta del lanzador.
+                id_entorno = job.get("entorno") or (gestor and next(
+                    (i for i in gestor.plan if entornos.etiqueta(i) == imagen), None))
+                if id_entorno:
+                    imagen = entornos.etiqueta(id_entorno)
+                    digest = entornos.identificar(imagen)
+                    if not digest:
+                        item = gestor.plan.get(id_entorno)
+                        if not item:
+                            gestor.sincronizar()
+                            item = gestor.plan.get(id_entorno)
+                        if not item:
+                            raise ValueError("Entorno no disponible en el catálogo.")
+                        digest = gestor.asegurar(item, lambda estado: progreso.etapa(
+                            "PREPARACION", f"Entorno {id_entorno} · {estado.lower()}"))
+                    if job.get("autorizacion") and digest != job.get("imagenAutorizada"):
+                        raise ValueError("La imagen recuperada cambió. Revisa la autorización antes de firmar.")
+                    imagen = digest
+                elif job.get("autorizacion"):
                     if not job.get("imagenAutorizada") or imagen_id(imagen) != job["imagenAutorizada"]:
                         raise ValueError("La imagen del constructor cambió. Revisa la autorización.")
                     imagen = job["imagenAutorizada"]
-                elif not spring_angular and re.search(r"\b(?:gradlew?|mvnw?)\b", job["comando"]):
-                    imagen = args.imagen_java
-                    cache = args.cache_java or args.cache
                 raiz = getattr(args, "dependencias", Path.home() / ".consta" / "dependencias")
                 cache = dependencias.preparar(
                     espacio, job, imagen, cache, raiz, getattr(args, "cuota_mib", 4096) * 1024 ** 2,
@@ -618,6 +638,8 @@ def main():
     if args.trabajo is not None:
         args.trabajo.mkdir(parents=True, exist_ok=True)
     servicio = Servicio(args.api, os.environ.get("VERIFICADOR_CONSTRUCTOR_TOKEN", ""))
+    args.gestor = entornos.Gestor(servicio)
+    threading.Thread(target=args.gestor.ejecutar, name="catalogo", daemon=True).start()
     print(f"Constructor EEASA preparado con {args.imagen}.", flush=True)
     while True:
         try:

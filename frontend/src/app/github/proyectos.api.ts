@@ -1,4 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import type { Catalogo, Requisitos } from './entornos';
 import { Injectable, inject } from '@angular/core';
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
@@ -32,6 +33,7 @@ export interface Proyecto {
   activo: boolean;
   comando: string | null;
   salidas: string | null;
+  entorno?: string | null;
   rutaIcono?: string | null;
 }
 
@@ -112,6 +114,7 @@ export interface Vinculo {
   patronArtefacto: string;
   comando: string | null;
   salidas: string | null;
+  entorno?: string | null;
   rutaIcono: string | null;
 }
 
@@ -125,6 +128,17 @@ export class ProyectosApi {
   listar() { return this.http.get<Proyecto[]>(githubApi + '/proyectos'); }
   obtener(id: string) { return this.http.get<Proyecto>(this.ruta(id)); }
   administrarInstalacion(id: string) { return this.ruta(id) + '/instalacion'; }
+  entornos() { return this.http.get<Catalogo>(githubApi + '/entornos'); }
+
+  gestionarEntorno(id: string, accion: 'preparar' | 'pausar') {
+    return this.http.post<void>(githubApi + '/entornos/' + id + '/' + accion, null, this.operacion);
+  }
+
+  requisitos(repo: RepositorioGithub) {
+    return this.http.get<Requisitos>(githubApi + '/repositorios/' + repo.id + '/requisitos',
+      {params: { instalacion: repo.instalacion }});
+  }
+
   repositorios() { return this.http.get<RepositorioGithub[]>(githubApi + '/repositorios'); }
 
   workflows(repo: RepositorioGithub) {

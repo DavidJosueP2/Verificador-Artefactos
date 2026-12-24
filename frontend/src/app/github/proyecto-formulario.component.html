@@ -67,8 +67,34 @@
     </fieldset>
 
     <ng-container *ngIf="modo === 'servidor'; else actions">
+      <div class="grid min-w-0 gap-2 sm:col-span-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="entorno" class="text-sm font-semibold">Entorno de compilación</label>
+          <a class="text-sm underline underline-offset-4" routerLink="/entornos" target="_blank" rel="noopener">Ver catálogo</a>
+        </div>
+        <select id="entorno" uiNativeSelect name="entorno" [ngModel]="entorno" (ngModelChange)="elegirEntorno($event)" required>
+          <option value="" disabled>Selecciona un entorno</option>
+          <option *ngFor="let e of entornos" [value]="e.id">{{ nombreEntorno(e) }}{{ !detectando && recomendacion.id === e.id ? ' · Recomendado' : '' }}</option>
+        </select>
+        <div *ngIf="repositorio" class="text-xs text-muted-foreground" aria-live="polite">
+          <p *ngIf="detectando">Consultando los manifiestos de la rama predeterminada…</p>
+          <ng-container *ngIf="!detectando && entornos.length">
+            <p *ngIf="recomendacion.resumen" class="mb-1">{{ recomendacion.resumen }}</p>
+            <p *ngIf="recomendacion.aviso">{{ recomendacion.aviso }}</p>
+            <p *ngIf="entorno && recomendacion.id && !recomendacion.compatibles.includes(entorno)" class="text-destructive">La selección no coincide con los requisitos detectados.</p>
+            <button type="button" *ngIf="recomendacion.id && entorno !== recomendacion.id" (click)="elegirEntorno('')" class="my-1 underline">Usar recomendación</button>
+            <details *ngIf="requisitos.archivos.length" class="mt-1">
+              <summary class="cursor-pointer">Archivos consultados ({{ requisitos.archivos.length }})</summary>
+              <p class="mt-1 break-all font-mono" *ngFor="let a of requisitos.archivos">{{ a.ruta }}</p>
+            </details>
+          </ng-container>
+          <ng-container *ngFor="let e of entornos">
+            <p class="mt-2" *ngIf="e.id === entorno">{{ e.activo ? estadosEntorno[e.estado] : 'Se preparará automáticamente al guardar el proyecto.' }}</p>
+          </ng-container>
+        </div>
+      </div>
       <label class="grid min-w-0 content-start gap-2 text-sm font-semibold">Comando de compilación
-        <textarea uiTextarea class="font-mono" name="comando" rows="3" [(ngModel)]="comando" maxlength="2000"
+        <textarea uiTextarea class="font-mono" name="comando" rows="3" [(ngModel)]="comando" (ngModelChange)="recomendar($event)" maxlength="2000"
           placeholder="npm ci --offline && npm run build" required></textarea>
         <span class="text-xs font-normal text-muted-foreground">Se ejecuta desde la raíz del repositorio.</span>
       </label>

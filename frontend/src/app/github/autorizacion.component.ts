@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timer, filter, exhaustMap, catchError, EMPTY } from 'rxjs';
+import { Component, OnInit, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UiButton, UiInput } from '../ui/primitives';
 import { autorizarGithub, errorProyecto, githubApi, proyectoActivo } from './proyectos.api';
@@ -53,7 +55,7 @@ interface Revision {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, UiInput, UiButton],
+  imports: [CommonModule, RouterLink, FormsModule, UiInput, UiButton],
   templateUrl: './autorizacion.component.html',
 })
 export class AutorizacionComponent implements OnInit {
@@ -80,7 +82,24 @@ export class AutorizacionComponent implements OnInit {
   protected ocupado = false;
   protected readonly seguro = !!globalThis.crypto?.subtle;
 
-  ngOnInit(): void { void this.cargar(); }
+  private readonly fin = inject(DestroyRef);
+
+  ngOnInit(): void {
+    void this.cargar();
+    if (this.proyecto.entorno) {
+      this.perfil = this.proyecto.entorno.startsWith('node') ? 'npm' : 'spring-angular';
+      timer(4000,4000).pipe(
+        filter(() => !!this.estado && !this.estado.imagenes[this.perfil] && !this.ocupado && !this.revision),
+        exhaustMap(() => this.http.get<Estado>(this.url).pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(this.fin)
+      ).subscribe(e => {
+        if (this.estado && !this.revision && !this.ocupado) {
+          this.estado.imagenes = e.imagenes;
+          this.estado.estado = e.estado;
+        }
+      });
+    }
+  }
 
   private get almacenamiento(): string { return 'consta.autorizacion.v1.' + this.estado?.cuenta; }
 
@@ -104,7 +123,7 @@ export class AutorizacionComponent implements OnInit {
     this.estado = estado;
     const anterior = estado.historial.find(e => e.accion === 'APROBAR');
     if (anterior?.perfil && anterior.referencias) {
-      this.perfil = anterior.perfil;
+      if (!this.proyecto.entorno) this.perfil = anterior.perfil;
       this.ramas = anterior.referencias.map(r => r.replace(/^refs\/heads\//, '')).join('\n');
     }
     if (!estado.operador || !this.seguro) return;

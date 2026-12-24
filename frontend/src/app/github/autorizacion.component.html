@@ -63,7 +63,7 @@
               </div>
               <div class="grid gap-4 sm:grid-cols-2">
                 <label class="grid gap-2 font-semibold">Perfil del constructor
-                  <select uiNativeSelect [(ngModel)]="perfil">
+                  <select uiNativeSelect [(ngModel)]="perfil" [disabled]="!!proyecto.entorno">
                     <option value="npm">Node.js y npm</option>
                     <option value="spring-angular">Spring Boot y Angular</option>
                   </select>
@@ -72,8 +72,9 @@
                   <input uiInput type="number" min="1" max="365" [(ngModel)]="dias">
                 </label>
               </div>
+              <p *ngIf="proyecto.entorno">Entorno <strong>{{ proyecto.entorno }}</strong> · <a class="underline" [routerLink]="['/proyectos', proyecto.id, 'configuracion']">Cambiar en Configuración</a></p>
               <p *ngIf="e.imagenes[perfil] as imagen; else sinImagen" class="break-all font-mono text-xs text-muted-foreground">Docker · {{ imagen }}</p>
-              <ng-template #sinImagen><p role="status">El constructor aún no ha informado esta imagen. Comprueba el worker y pulsa Actualizar.</p></ng-template>
+              <ng-template #sinImagen><p role="status">La imagen aún no está lista. <a routerLink="/entornos" target="_blank" rel="noopener" class="underline">Consultar preparación</a></p></ng-template>
               <p *ngIf="!e.claveConstructor" role="alert">El servidor aún no tiene configurada la huella de Cosign.</p>
               <label class="grid gap-2 font-semibold">Ramas autorizadas
                 <textarea uiTextarea rows="3" class="font-mono" maxlength="5000" [(ngModel)]="ramas"></textarea>

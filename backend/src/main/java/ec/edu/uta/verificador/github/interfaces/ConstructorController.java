@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import ec.edu.uta.verificador.entornos.CatalogoEntornos;
 import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.*;
@@ -30,13 +31,29 @@ import java.util.*;
 @RequestMapping("/api/constructor")
 class ConstructorController {
     private final PoliticasFirma politicas;
+    private final CatalogoEntornos catalogo;
     private final ConstruirEnServidor servicio;
     private final byte[] secreto;
 
-    ConstructorController(ConstruirEnServidor servicio, PoliticasFirma politicas, @Value("${verificador.constructor.token:}") String secreto) {
+    ConstructorController(ConstruirEnServidor servicio, PoliticasFirma politicas, CatalogoEntornos catalogo, @Value("${verificador.constructor.token:}") String secreto) {
+        this.catalogo = catalogo;
         this.servicio = servicio;
         this.politicas = politicas;
         this.secreto = resumen(secreto);
+    }
+
+    @GetMapping("/entornos")
+    ResponseEntity<List<Map<String,Object>>> entornos(@RequestHeader(value="Authorization",required=false) String token) {
+        autorizar(token);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(catalogo.plan());
+    }
+
+    @PostMapping("/entornos/{id}")
+    ResponseEntity<Void> informarEntorno(@RequestHeader(value="Authorization",required=false) String token,
+                                        @PathVariable String id, @RequestBody CatalogoEntornos.Informe informe) {
+        autorizar(token);
+        catalogo.informar(id,informe);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/reclamar")
@@ -53,6 +70,11 @@ class ConstructorController {
         trabajo.put("reclamo", c.reclamo);
         trabajo.put("comando", c.comando);
         trabajo.put("salidas", c.salidas);
+        String entorno = catalogo.delTrabajo(c.id);
+        if (entorno != null) {
+            trabajo.put("entorno", entorno);
+            trabajo.put("perfil", entorno.startsWith("node") ? "npm" : "spring-angular");
+        }
         try {
             JsonNode regla = politicas.aplicar(c, true);
             if (regla != null) {

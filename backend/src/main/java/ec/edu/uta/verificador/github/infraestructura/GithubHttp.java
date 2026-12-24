@@ -1,6 +1,7 @@
 package ec.edu.uta.verificador.github.infraestructura;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import ec.edu.uta.verificador.entornos.Requisitos;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
@@ -160,6 +161,38 @@ class GithubHttp implements GithubRemoto {
             }
         }
         throw new IOException("La instalación ya no tiene acceso al repositorio.");
+    }
+
+    @Override
+    public JsonNode requisitos(String repositorio, String token) throws IOException {
+        String base = ruta(repositorio) + "/git/";
+        JsonNode arbol = get(base + "trees/HEAD?recursive=1", token);
+        Requisitos resultado = new Requisitos(json);
+        resultado.datos.put("parcial",arbol.path("truncated").asBoolean());
+        List<JsonNode> archivos = new ArrayList<>();
+        for (JsonNode nodo : arbol.path("tree")) {
+            if ("blob".equals(nodo.path("type").asText()) && resultado.admite(nodo.path("path").asText()))
+                archivos.add(nodo);
+        }
+        archivos.sort(java.util.Comparator.comparingInt(n -> n.path("path").asText().length()));
+        int leidos = 0;
+        for (JsonNode nodo : archivos) {
+            String sha = nodo.path("sha").asText();
+            if (leidos >= 12 || nodo.path("size").asLong() > 128*1024 || !sha.matches("[0-9a-f]{40}")) {
+                resultado.datos.put("parcial",true);
+                continue;
+            }
+            leidos++;
+            JsonNode blob = get(base+"blobs/"+sha,token);
+            if (!"base64".equals(blob.path("encoding").asText())) {
+                resultado.datos.put("parcial",true);
+                continue;
+            }
+            String texto = new String(Base64.getMimeDecoder().decode(blob.path("content").asText()),
+                java.nio.charset.StandardCharsets.UTF_8);
+            resultado.leer(nodo.path("path").asText(), texto);
+        }
+        return resultado.datos;
     }
 
     @Override

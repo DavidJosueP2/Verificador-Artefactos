@@ -9,6 +9,9 @@ import java.util.*;
 
 @Service
 public class CatalogoEntornos {
+    // Proyectos anteriores al catálogo que usan los dos perfiles predeterminados del piloto.
+    private static final String ENTORNO_PROYECTO = "COALESCE(p.entorno, CASE WHEN p.comando IS NULL THEN NULL " +
+        "WHEN p.comando ~ '(gradle|mvn)' THEN 'java21-node22' ELSE 'node22' END)";
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final Autoridad autoridad;
@@ -27,7 +30,7 @@ public class CatalogoEntornos {
             "SELECT consultado_en>now()-interval '60 seconds' OR EXISTS(SELECT FROM github_construccion " +
             "WHERE estado='COMPILANDO' AND actividad_en>now()-interval '60 seconds') FROM constructor_contacto",Boolean.class)));
         datos.set("entornos", json.valueToTree(db.queryForList(
-            "SELECT e.*,e.actualizado::text AS fecha,(SELECT count(*) FROM github_proyecto p WHERE p.entorno=e.id AND p.activo) AS usos " +
+            "SELECT e.*,e.actualizado::text AS fecha,(SELECT count(*) FROM github_proyecto p WHERE " + ENTORNO_PROYECTO + "=e.id AND p.activo) AS usos " +
             "FROM entorno_compilacion e ORDER BY activo DESC,jdk,nodo DESC,id DESC")));
         return datos;
     }
@@ -36,7 +39,7 @@ public class CatalogoEntornos {
         if (!autoridad.operador(usuario)) throw new SecurityException("Se necesita el rol de autorizador.");
         if ("pausar".equals(accion)) {
             if (db.update("UPDATE entorno_compilacion SET activo=false, solicitud=solicitud+1 " +
-                    "WHERE id=? AND NOT EXISTS(SELECT FROM github_proyecto WHERE entorno=? AND activo) " +
+                    "WHERE id=? AND NOT EXISTS(SELECT FROM github_proyecto p WHERE " + ENTORNO_PROYECTO + "=? AND p.activo) " +
                     "AND NOT EXISTS(SELECT FROM github_construccion WHERE entorno=? AND estado IN ('EN_COLA','COMPILANDO'))",id,id,id)==0)
                 throw new IllegalStateException("El entorno está en uso. Cambia primero los proyectos que lo utilizan.");
         } else if ("preparar".equals(accion)) {

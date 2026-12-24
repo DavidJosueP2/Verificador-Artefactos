@@ -1,5 +1,6 @@
 package ec.edu.uta.verificador.github.interfaces;
 
+import ec.edu.uta.verificador.entornos.CatalogoEntornos;
 import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
 import com.fasterxml.jackson.databind.JsonNode;
 import ec.edu.uta.verificador.cuentas.aplicacion.Acceder;
@@ -45,6 +46,7 @@ import java.util.UUID;
 @RequestMapping("/api/github")
 class GithubController {
     private final PoliticasFirma politicas;
+    private final CatalogoEntornos catalogo;
     private static final String SOLICITUD = "github.oauth";
     private static final String ACCION = "X-Verificador-Operacion";
     private final SecureRandom azar = new SecureRandom();
@@ -56,7 +58,8 @@ class GithubController {
     private final IconosProyectos iconos;
 
     GithubController(GithubRemoto github, IntegracionGithub integracion, RepositorioGithub repositorio,
-                     ConstruirEnServidor constructor, Acceder acceder, IconosProyectos iconos, PoliticasFirma politicas) {
+                     ConstruirEnServidor constructor, Acceder acceder, IconosProyectos iconos, PoliticasFirma politicas, CatalogoEntornos catalogo) {
+        this.catalogo = catalogo;
         this.politicas = politicas;
         this.github = github;
         this.integracion = integracion;
@@ -147,6 +150,24 @@ class GithubController {
         HttpSession sesion = req.getSession(false);
         if (sesion != null) sesion.invalidate();
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/entornos")
+    ResponseEntity<JsonNode> entornos(HttpServletRequest req) {
+        return sinCache(catalogo.consultar(exigirIdentidadGithub(req)));
+    }
+
+    @PostMapping("/entornos/{id}/{accion:preparar|pausar}")
+    ResponseEntity<Void> gestionarEntorno(@PathVariable String id, @PathVariable String accion, HttpServletRequest req) {
+        exigirOperacion(req);
+        catalogo.gestionar(exigirUsuario(req).id,id,accion);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/repositorios/{id}/requisitos")
+    ResponseEntity<JsonNode> requisitos(@PathVariable long id, @RequestParam long instalacion,
+                                       HttpServletRequest req) throws IOException {
+        return sinCache(integracion.detectar(exigirUsuario(req).token,instalacion,id));
     }
 
     @GetMapping("/repositorios")
@@ -265,7 +286,7 @@ class GithubController {
         Usuario usuario = exigirUsuario(req);
         if (entrada.comando != null) {
             return sinCache(integracion.vincularServidor(usuario.id, usuario.token, entrada.instalacion,
-                entrada.repositorio, entrada.nombre, entrada.comando, entrada.salidas, entrada.rutaIcono));
+                entrada.repositorio, entrada.nombre, entrada.comando, entrada.salidas, entrada.rutaIcono, entrada.entorno));
         }
         return sinCache(integracion.vincular(usuario.id, usuario.token, entrada.instalacion, entrada.repositorio,
             entrada.nombre, entrada.workflow, entrada.patronArtefacto, entrada.rutaIcono));
@@ -309,7 +330,7 @@ class GithubController {
 
     private static String rutaInterna(String ruta) {
         if (ruta != null && ruta.length() <= 240
-                && ruta.matches("/(?:perfil/?|proyectos(?:/[a-zA-Z0-9-]+)*/?)")) return ruta;
+                && ruta.matches("/(?:perfil/?|entornos/?|proyectos(?:/[a-zA-Z0-9-]+)*/?)")) return ruta;
         return "/proyectos";
     }
 
@@ -386,6 +407,7 @@ class GithubController {
         public String nombre;
         public String patronArtefacto;
         public String comando;
+        public String entorno;
         public String salidas;
         public String rutaIcono;
     }

@@ -25,7 +25,7 @@ class GithubPostgres implements RepositorioGithub {
         r.getObject("id", UUID.class), r.getLong("usuario_github"), r.getLong("instalacion"),
         r.getLong("repositorio"), r.getString("nombre_repositorio"), r.getString("nombre_proyecto"),
         r.getLong("workflow"), r.getString("patron_artefacto"), r.getBoolean("activo"),
-        r.getString("comando"), r.getString("salidas"), r.getString("ruta_icono"));
+        r.getString("comando"), r.getString("salidas"), r.getString("ruta_icono"), r.getString("entorno"));
     private static final RowMapper<EjecucionGithub> EJECUCION = (r, n) -> new EjecucionGithub(
         r.getObject("id", UUID.class), r.getObject("proyecto", UUID.class), r.getLong("run_id"),
         r.getInt("intento"), r.getLong("workflow"), r.getString("artefacto"),
@@ -66,16 +66,20 @@ class GithubPostgres implements RepositorioGithub {
     }
 
     @Override
+    @Transactional
     public ProyectoGithub guardar(ProyectoGithub p) {
+        if (p.entorno != null && jdbc.update("UPDATE entorno_compilacion SET activo=true," +
+                "estado=CASE WHEN activo THEN estado ELSE 'PENDIENTE' END WHERE id=?",p.entorno)!=1)
+            throw new IllegalArgumentException("El entorno no pertenece al catálogo.");
         List<ProyectoGithub> filas = jdbc.query(
             "INSERT INTO github_proyecto(id,usuario_github,instalacion,repositorio,nombre_repositorio,nombre_proyecto," +
-            "workflow,patron_artefacto,comando,salidas,ruta_icono) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(instalacion,repositorio) DO UPDATE " +
+            "workflow,patron_artefacto,comando,salidas,ruta_icono,entorno) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(instalacion,repositorio) DO UPDATE " +
             "SET nombre_repositorio=excluded.nombre_repositorio,nombre_proyecto=excluded.nombre_proyecto," +
             "workflow=excluded.workflow,patron_artefacto=excluded.patron_artefacto,comando=excluded.comando," +
-            "salidas=excluded.salidas,ruta_icono=excluded.ruta_icono,activo=true " +
+            "salidas=excluded.salidas,ruta_icono=excluded.ruta_icono,entorno=excluded.entorno,activo=true " +
             "WHERE github_proyecto.usuario_github=excluded.usuario_github RETURNING *",
             PROYECTO, p.id, p.usuario, p.instalacion, p.repositorio, p.nombreRepositorio, p.nombre, p.workflow, p.patronArtefacto,
-            p.comando, p.salidas, p.rutaIcono);
+            p.comando, p.salidas, p.rutaIcono, p.entorno);
         return filas.stream().findFirst().orElseThrow(() ->
             new IllegalStateException("El repositorio está vinculado por otro usuario."));
     }

@@ -35,10 +35,15 @@ public class IntegracionGithub {
     }
 
     public ProyectoGithub vincularServidor(long usuario, String token, long instalacion, long id, String nombre,
-                                            String comando, String salidas, String rutaIcono) throws IOException {
+                                            String comando, String salidas, String rutaIcono, String entorno) throws IOException {
         JsonNode repo = permitido(token, instalacion, id);
         return repositorio.guardar(new ProyectoGithub(UUID.randomUUID(), usuario, instalacion, id,
-            repo.path("nombre").asText(), nombre, 0, "eeasa-entrega-{intento}", true, comando, salidas, rutaIcono));
+            repo.path("nombre").asText(), nombre, 0, "eeasa-entrega-{intento}", true, comando, salidas, rutaIcono, entorno));
+    }
+
+    public JsonNode detectar(String token, long instalacion, long id) throws IOException {
+        JsonNode repo = permitido(token,instalacion,id);
+        return github.requisitos(repo.path("nombre").asText(), token);
     }
 
     private JsonNode permitido(String token, long instalacion, long id) throws IOException {

@@ -20,6 +20,7 @@ import ec.edu.uta.verificador.verificacion.dominio.Informe;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.flywaydb.core.Flyway;
 import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
+import ec.edu.uta.verificador.entornos.CatalogoEntornos;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
@@ -68,6 +69,7 @@ class CanalConstructorTest {
     @LocalServerPort int puerto;
     @Autowired ConstruirEnServidor constructor;
     @Autowired PoliticasFirma politicas;
+    @Autowired CatalogoEntornos catalogo;
     @Autowired RepositorioGithub proyectos;
     @Autowired RevisarEntrega revisiones;
     @Autowired RepositorioRevisiones expedientes;
@@ -275,7 +277,25 @@ class CanalConstructorTest {
     void desdeLaSolicitudManualHastaLaDescargaDelTitular() throws Exception {
         comprobarMigracion();
         ProyectoGithub proyecto = proyectos.guardar(new ProyectoGithub(UUID.randomUUID(), 75, 1, 321,
-            "sintetico/lote2", "Prueba sintética", 0, "entrega-{intento}", true, "node construir.js", "dist/api\ndist/web"));
+            "sintetico/lote2", "Prueba sintética", 0, "entrega-{intento}", true, "node construir.js", "dist/api\ndist/web",null,"node18"));
+        assertEquals("node18",proyecto.entorno);
+        mvc.perform(get("/api/github/entornos").session(sesion(75))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.operador").value(true)).andExpect(jsonPath("$.entornos.length()").value(13));
+        mvc.perform(get("/api/constructor/entornos")).andExpect(status().isUnauthorized());
+        assertThrows(SecurityException.class, () -> catalogo.gestionar(99,"node18","preparar"));
+        assertThrows(IllegalStateException.class, () -> catalogo.gestionar(75,"node18","pausar"));
+        assertTrue(catalogo.plan().stream().anyMatch(fila -> "node18".equals(fila.get("id"))));
+        CatalogoEntornos.Informe parte = new CatalogoEntornos.Informe();
+        parte.solicitud = 1;
+        parte.estado = "LISTO";
+        parte.imagen = System.getenv("LOTE_DOS_IMAGEN");
+        catalogo.gestionar(75,"node18","preparar");
+        catalogo.informar("node18",parte);
+        assertNull(catalogo.imagen("node18","npm",true));
+        parte.solicitud = 2;
+        catalogo.informar("node18",parte);
+        assertNull(catalogo.imagen("node18","spring-angular",true));
+        assertEquals(parte.imagen,catalogo.imagen("node18","npm",true));
         when(github.tokenInstalacion(any())).thenReturn("prueba");
         when(github.repositorioInstalado(any(), anyString())).thenReturn(json.createObjectNode()
             .put("id", 321).put("full_name", proyecto.nombreRepositorio).put("default_branch", "main"));
@@ -303,6 +323,7 @@ class CanalConstructorTest {
         s.accion = "APROBAR";
         s.publica = Base64.getEncoder().encodeToString(clave.getPublic().getEncoded());
         s.documento = politicas.gestionar(proyecto,"prueba",s,false).path("documento").asText();
+        assertEquals("node18",json.readTree(s.documento).path("entorno").asText());
         String originalPreparado = s.documento;
         s.documento = originalPreparado.replace("node construir.js","node distinto.js");
         s.firma = firmar(s.documento, clave);
@@ -391,9 +412,17 @@ class CanalConstructorTest {
         mvc.perform(get(urlPolitica + "/1").session(titular)).andExpect(status().isOk())
             .andExpect(content().bytes(evidencia));
         mvc.perform(get(urlPolitica + "/1").session(sesion(76))).andExpect(status().isNotFound());
-        politicas.informarImagenes("sha256:" + String.join("", java.util.Collections.nCopies(64,"0")), null);
+        parte.estado = "RESTAURANDO";
+        catalogo.informar("node18",parte);
+        assertEquals("VIGENTE",politicas.consultar(proyecto,true).path("estado").asText());
+        assertNull(catalogo.imagen("node18","npm",true));
+        parte.estado = "LISTO";
+        parte.imagen = "sha256:" + String.join("", java.util.Collections.nCopies(64,"0"));
+        catalogo.informar("node18",parte);
         assertEquals("IMAGEN_CAMBIADA", politicas.consultar(proyecto,true).path("estado").asText());
-        politicas.informarImagenes(System.getenv("LOTE_DOS_IMAGEN"), null);
+        parte.imagen = System.getenv("LOTE_DOS_IMAGEN");
+        catalogo.informar("node18",parte);
+        assertEquals("VIGENTE",politicas.consultar(proyecto,true).path("estado").asText());
         jdbc.update("UPDATE github_proyecto SET comando='node otra.js' WHERE id=?", proyecto.id);
         jdbc.update("UPDATE github_proyecto SET comando=? WHERE id=?", proyecto.comando, proyecto.id);
         assertEquals("CAMBIOS", politicas.consultar(proyecto,true).path("estado").asText());

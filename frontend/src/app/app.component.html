@@ -10,6 +10,8 @@
         class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Proyectos</a>
       <a *ngIf="sesion.estado()?.usuario" routerLink="/inventario" routerLinkActive="text-foreground"
         ariaCurrentWhenActive="page" class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Inventario</a>
+      <a *ngIf="sesion.estado()?.usuario" routerLink="/entornos" routerLinkActive="text-foreground"
+        ariaCurrentWhenActive="page" class="rounded text-sm font-semibold text-muted-foreground underline-offset-4 hover:underline">Entornos</a>
       <ng-template #iniciarSesion>
         <a uiButton size="sm" variant="ghost" routerLink="/acceso" routerLinkActive
           ariaCurrentWhenActive="page">Iniciar sesión</a>

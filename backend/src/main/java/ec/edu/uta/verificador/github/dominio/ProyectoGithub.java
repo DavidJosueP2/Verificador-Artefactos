@@ -19,6 +19,7 @@ public final class ProyectoGithub {
     public final String comando;
     public final String salidas;
     public final String rutaIcono;
+    public final String entorno;
     private static final Map<String, String> FORMATOS_ICONO;
 
     static {
@@ -45,6 +46,13 @@ public final class ProyectoGithub {
     public ProyectoGithub(UUID id, long usuario, long instalacion, long repositorio, String nombreRepositorio,
                           String nombre, long workflow, String patronArtefacto, boolean activo,
                           String comando, String salidas, String rutaIcono) {
+        this(id,usuario,instalacion,repositorio,nombreRepositorio,nombre,workflow,patronArtefacto,activo,comando,salidas,rutaIcono,null);
+    }
+
+    public ProyectoGithub(UUID id, long usuario, long instalacion, long repositorio, String nombreRepositorio,
+                          String nombre, long workflow, String patronArtefacto, boolean activo,
+                          String comando, String salidas, String rutaIcono, String entorno) {
+        this.entorno = comando==null ? null : entorno;
         if (usuario <= 0 || instalacion <= 0 || repositorio <= 0 || (workflow <= 0 && comando == null)
                 || !nombreRepositorio.matches("[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+")) {
             throw new IllegalArgumentException("Repositorio o workflow inválido.");

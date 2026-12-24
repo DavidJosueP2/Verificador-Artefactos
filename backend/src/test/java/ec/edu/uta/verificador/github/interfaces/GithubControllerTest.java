@@ -43,7 +43,7 @@ class GithubControllerTest {
     private final PoliticasFirma politicas = mock(PoliticasFirma.class);
     private final Acceder acceso = mock(Acceder.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new GithubController(
-        github, new IntegracionGithub(github, repo), repo, constructor, acceso, new IconosProyectos(github), politicas)).build();
+        github, new IntegracionGithub(github, repo), repo, constructor, acceso, new IconosProyectos(github), politicas, mock(ec.edu.uta.verificador.entornos.CatalogoEntornos.class))).build();
 
     @Test
     void oauthVinculaSesionYConsumeEstadoUnaSolaVez() throws Exception {
@@ -86,7 +86,7 @@ class GithubControllerTest {
         ConstruirEnServidor construir = new ConstruirEnServidor(construcciones, repo, github,
             entregas, new ObjectMapper());
         MockMvc api = MockMvcBuilders.standaloneSetup(new GithubController(
-            github, new IntegracionGithub(github, repo), repo, construir, acceso, new IconosProyectos(github), politicas)).build();
+            github, new IntegracionGithub(github, repo), repo, construir, acceso, new IconosProyectos(github), politicas, mock(ec.edu.uta.verificador.entornos.CatalogoEntornos.class))).build();
         MockHttpSession otraCuenta = sesion(new Cuenta(50, "otra-cuenta", 50L));
         String ruta = "/api/github/proyectos/" + proyecto + "/revisiones/" + revision;
 
