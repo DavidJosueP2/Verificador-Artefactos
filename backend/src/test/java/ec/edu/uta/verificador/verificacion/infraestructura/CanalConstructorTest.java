@@ -19,6 +19,11 @@ import ec.edu.uta.verificador.verificacion.dominio.Estado;
 import ec.edu.uta.verificador.verificacion.dominio.Informe;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.flywaydb.core.Flyway;
+import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,15 +60,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // src/test/python/lote_dos.py crea la base desechable y la clave de prueba.
 @EnabledIfEnvironmentVariable(named = "LOTE_DOS_JDBC", matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "verificador.evidencias.directorio=build/lote2", "verificador.sca.automatico=false",
-    "verificador.constructor.firma.repositorio=321", "verificador.constructor.firma.referencia=refs/heads/main",
-    "verificador.constructor.firma.comando=node construir.js", "verificador.constructor.firma.salidas=dist/api\\ndist/web"
+    "verificador.evidencias.directorio=build/lote2", "verificador.sca.automatico=false"
 })
 @AutoConfigureMockMvc
 class CanalConstructorTest {
     private static final String SHA = "1234567890abcdef1234567890abcdef12345678";
     @LocalServerPort int puerto;
     @Autowired ConstruirEnServidor constructor;
+    @Autowired PoliticasFirma politicas;
     @Autowired RepositorioGithub proyectos;
     @Autowired RevisarEntrega revisiones;
     @Autowired RepositorioRevisiones expedientes;
@@ -75,12 +79,16 @@ class CanalConstructorTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired TrabajoInventario inventario;
     @MockBean MotorGrype grype;
+    private static Path autoridadPrueba;
     private static final UUID ANTERIOR = UUID.randomUUID();
     private static final UUID PARCIAL = UUID.randomUUID();
     private static final UUID PENDIENTE = UUID.randomUUID();
 
     @DynamicPropertySource
     static void prepararVersionAnterior(DynamicPropertyRegistry propiedades) throws Exception {
+        Path directorio = autoridadPrueba = Files.createTempDirectory("consta-prueba-");
+        Files.write(directorio.resolve("operadores"), "75".getBytes(StandardCharsets.UTF_8));
+        propiedades.add("verificador.autoridad.directorio", directorio::toString);
         propiedades.add("spring.datasource.url", () -> System.getenv("LOTE_DOS_JDBC"));
         Flyway anterior = Flyway.configure().dataSource(System.getenv("LOTE_DOS_JDBC"), "postgres",
             System.getenv("SPRING_DATASOURCE_PASSWORD")).target("8").load();
@@ -256,6 +264,13 @@ class CanalConstructorTest {
         cola.fallar(trabajo.id, "Fin de prueba sintética", null);
     }
 
+    private static String firmar(String documento, KeyPair clave) throws Exception {
+        Signature firma = Signature.getInstance("SHA256withECDSAinP1363Format");
+        firma.initSign(clave.getPrivate());
+        firma.update(documento.getBytes(StandardCharsets.UTF_8));
+        return Base64.getEncoder().encodeToString(firma.sign());
+    }
+
     @Test
     void desdeLaSolicitudManualHastaLaDescargaDelTitular() throws Exception {
         comprobarMigracion();
@@ -271,6 +286,39 @@ class CanalConstructorTest {
             return null;
         }).when(github).descargarFuente(eq(proyecto.nombreRepositorio), anyString(), eq(SHA), any());
 
+        politicas.informarImagenes(System.getenv("LOTE_DOS_IMAGEN"), null);
+        assertEquals("PENDIENTE", politicas.consultar(proyecto,true).path("estado").asText());
+        ProyectoGithub sinRol = new ProyectoGithub(UUID.randomUUID(), 87, 2, 22, "org/otro", "Otro",
+            0, "entrega-{intento}", true, "npm run build", "dist");
+        assertThrows(SecurityException.class,
+            () -> politicas.gestionar(sinRol,"otro",new PoliticasFirma.Solicitud(),false));
+        KeyPairGenerator generador = KeyPairGenerator.getInstance("EC");
+        generador.initialize(256);
+        KeyPair clave = generador.generateKeyPair();
+        PoliticasFirma.Solicitud s = new PoliticasFirma.Solicitud();
+        s.perfil = "npm";
+        s.ramas = "main\nprueba/*";
+        s.motivo = "Prueba de aprobación";
+        s.dias = 7;
+        s.accion = "APROBAR";
+        s.publica = Base64.getEncoder().encodeToString(clave.getPublic().getEncoded());
+        s.documento = politicas.gestionar(proyecto,"prueba",s,false).path("documento").asText();
+        String originalPreparado = s.documento;
+        s.documento = originalPreparado.replace("node construir.js","node distinto.js");
+        s.firma = firmar(s.documento, clave);
+        assertThrows(SecurityException.class, () -> politicas.gestionar(proyecto,"prueba",s,true));
+        s.documento = originalPreparado;
+        s.firma = "falsa";
+        assertThrows(SecurityException.class, () -> politicas.gestionar(proyecto,"prueba",s,true));
+        s.firma = firmar(s.documento, clave);
+        String huella = politicas.gestionar(proyecto,"prueba",s,true).path("huella").asText();
+        assertThrows(IllegalStateException.class, () -> politicas.gestionar(proyecto,"prueba",s,true));
+        assertEquals("VIGENTE", politicas.consultar(proyecto,true).path("estado").asText());
+        Path ancla = autoridadPrueba.resolve(proyecto.id+".sha256");
+        byte[] cabeza = Files.readAllBytes(ancla);
+        Files.write(ancla,new byte[64]);
+        assertThrows(IllegalStateException.class, () -> politicas.consultar(proyecto,true));
+        Files.write(ancla,cabeza);
         constructor.iniciar(proyecto.id, 75, "prueba");
         UUID id = constructor.listar(proyecto.id, 75).get(0).id;
         assertEquals(0, cola.buscar(proyecto.id, id).get().progreso.delante);
@@ -325,6 +373,44 @@ class CanalConstructorTest {
         mvc.perform(get(sbom).session(sesion(76))).andExpect(status().isNotFound());
         mvc.perform(get(sbom).session(titular)).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PENDIENTE"));
         assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM inv_documento WHERE entrega=?", Integer.class,id));
+        String autorizacion = ruta + "/evidencias/autorizacion.json";
+        mvc.perform(get(autorizacion).session(sesion(76))).andExpect(status().isNotFound());
+        mvc.perform(get(autorizacion).session(titular)).andExpect(status().isOk());
+        JsonNode declaracion = json.readTree(disco.evidencia(id,"procedencia.json").toFile());
+        assertEquals(huella, declaracion.at("/predicate/buildDefinition/externalParameters/authorizationSha256").asText());
+        String claveConstructor = politicas.consultar(proyecto,true).path("claveConstructor").asText();
+        byte[] evidencia = politicas.evidencia(huella);
+        assertFalse(politicas.comprobarHistorica(evidencia,declaracion,claveConstructor,true));
+        ObjectNode otraRama = declaracion.deepCopy();
+        ((ObjectNode)otraRama.at("/predicate/buildDefinition/externalParameters")).put("ref","refs/heads/pruebas/otra");
+        assertFalse(politicas.comprobarHistorica(evidencia,otraRama,claveConstructor,false));
+        ObjectNode sobreAlterado = (ObjectNode) json.readTree(evidencia);
+        sobreAlterado.put("firma","AA==");
+        assertFalse(politicas.comprobarHistorica(json.writeValueAsBytes(sobreAlterado),declaracion,claveConstructor,false));
+        String urlPolitica = "/api/github/proyectos/" + proyecto.id + "/autorizacion";
+        mvc.perform(get(urlPolitica + "/1").session(titular)).andExpect(status().isOk())
+            .andExpect(content().bytes(evidencia));
+        mvc.perform(get(urlPolitica + "/1").session(sesion(76))).andExpect(status().isNotFound());
+        politicas.informarImagenes("sha256:" + String.join("", java.util.Collections.nCopies(64,"0")), null);
+        assertEquals("IMAGEN_CAMBIADA", politicas.consultar(proyecto,true).path("estado").asText());
+        politicas.informarImagenes(System.getenv("LOTE_DOS_IMAGEN"), null);
+        jdbc.update("UPDATE github_proyecto SET comando='node otra.js' WHERE id=?", proyecto.id);
+        jdbc.update("UPDATE github_proyecto SET comando=? WHERE id=?", proyecto.comando, proyecto.id);
+        assertEquals("CAMBIOS", politicas.consultar(proyecto,true).path("estado").asText());
+        assertThrows(org.springframework.dao.DataAccessException.class,
+            () -> jdbc.update("DELETE FROM autorizacion_firma WHERE proyecto=?",proyecto.id));
+        s.version = 1;
+        s.accion = "REVOCAR";
+        s.documento = politicas.gestionar(proyecto,"prueba",s,false).path("documento").asText();
+        s.firma = firmar(s.documento, clave);
+        politicas.gestionar(proyecto,"prueba",s,true);
+        assertEquals("REVOCADA", politicas.consultar(proyecto,true).path("estado").asText());
+        assertTrue(politicas.comprobarHistorica(evidencia,declaracion,claveConstructor,false));
+        assertNull(politicas.aplicar(cola.buscar(proyecto.id,id).get(),false));
+        s.version = 2;
+        s.publica = Base64.getEncoder().encodeToString(generador.generateKeyPair().getPublic().getEncoded());
+        s.accion = "APROBAR";
+        assertThrows(SecurityException.class, () -> politicas.gestionar(proyecto,"prueba",s,false));
         Path caso = disco.carpeta(id).resolve("caso-sintetico.json");
         ObjectNode resultado = json.createObjectNode().put("id", id.toString())
             .put("inicio", vista.creadaEn.toString()).put("fin", vista.actualizadaEn.toString())

@@ -15,6 +15,8 @@ BINARIOS = BACKEND / "data" / "herramientas-piloto"
 
 def ejecutar():
     entorno = os.environ.copy()
+    entorno["LOTE_DOS_IMAGEN"] = subprocess.check_output(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", "node:18.20.8-bookworm-slim"], text=True).strip()
     entorno["POSTGRES_PASSWORD"] = secrets.token_hex(24)
     entorno["COSIGN_PASSWORD"] = secrets.token_hex(24)
     entorno["VERIFICADOR_CONSTRUCTOR_TOKEN"] = secrets.token_hex(32)

@@ -124,7 +124,8 @@ export class ProyectoFormularioComponent implements OnInit {
       salidas: this.modo === 'servidor' ? this.salidas : null,
       rutaIcono: this.rutaIcono.trim() || null,
     }).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.guardando = false)).subscribe({
-      next: proyecto => void this.router.navigate(['/proyectos', proyecto.id]),
+      next: proyecto => void this.router.navigate(proyecto.comando
+        ? ['/proyectos', proyecto.id, 'autorizacion'] : ['/proyectos', proyecto.id]),
       error: e => this.error = errorProyecto(e, 'No se pudo guardar el proyecto.'),
     });
   }

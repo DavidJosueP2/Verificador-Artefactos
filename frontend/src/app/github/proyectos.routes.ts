@@ -15,6 +15,7 @@ export const proyectosRutas: Routes = [
     runGuardsAndResolvers: 'always',
     children: [
       { path: '', pathMatch: 'full', loadComponent: actividad, data: { vista: 'resumen' } },
+      { path: 'autorizacion', loadComponent: () => import('./autorizacion.component').then(x => x.AutorizacionComponent) },
       { path: 'configuracion', loadComponent: formulario },
       { path: 'historial', loadComponent: () => import('./proyecto-historial.component').then(x => x.ProyectoHistorialComponent) },
       { path: 'pull-requests', pathMatch: 'full', loadComponent: actividad, data: { vista: 'prs' } },

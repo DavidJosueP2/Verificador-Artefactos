@@ -3,6 +3,7 @@ package ec.edu.uta.verificador.verificacion.infraestructura;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioConstrucciones;
 import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import com.fasterxml.jackson.core.JsonParser;
+import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -50,6 +51,7 @@ import static ec.edu.uta.verificador.github.aplicacion.FirmaDeConstruccion.*;
 
 @Component
 class EvaluadorSlsa implements EvaluadorEntrega {
+    private final PoliticasFirma politicas;
     private static final Logger LOG = LoggerFactory.getLogger(EvaluadorSlsa.class);
     private static final String BUILD_V1 = "https://slsa.dev/provenance/v1";
     private static final String STATEMENT_V1 = "https://in-toto.io/Statement/v1";
@@ -67,7 +69,8 @@ class EvaluadorSlsa implements EvaluadorEntrega {
                  @Value("${verificador.herramientas.syft:syft}") String syft,
                  @Value("${verificador.herramientas.cosign:cosign}") String cosign,
                  @Value("${verificador.herramientas.opa:opa}") String opa,
-                 RepositorioConstrucciones construcciones) {
+                 RepositorioConstrucciones construcciones, PoliticasFirma politicas) {
+        this.politicas = politicas;
         this.construcciones = construcciones;
         this.disco = disco;
         this.procesos = procesos;
@@ -132,7 +135,7 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             evaluarPolitica(carpeta, temporal, definicion, builder.path("id").asText(),
                 firma.estado == ACREDITADO && estructuraValida, resultados, confianza, registro);
             for (String evidencia : Arrays.asList(ARCHIVO_INVENTARIO, SBOM, SBOM_WORKSPACE, PROCEDENCIA,
-                    ARCHIVO_FIRMA, FIRMA_INTERNA, CLAVE_PUBLICA, PERFIL, REGLAS, POLITICA)) {
+                    ARCHIVO_FIRMA, FIRMA_INTERNA, CLAVE_PUBLICA, AUTORIZACION, PERFIL, REGLAS, POLITICA)) {
                 Path ruta = carpeta.resolve(evidencia);
                 if (Files.isRegularFile(ruta)) evidencias.put(evidencia, DiscoEvidencias.sha256(ruta));
             }
@@ -408,6 +411,18 @@ class EvaluadorSlsa implements EvaluadorEntrega {
             paso = 3;
             boolean valida = ClaveDeConstruccion.verifica(clave, Files.readAllBytes(entrada), ClaveDeConstruccion.leer(firma));
             if (valida && perfil.huellaRegistro != null) {
+                JsonNode declaracion = lectura.readTree(Files.readAllBytes(entrada));
+                Path autorizacion = carpeta.resolve(AUTORIZACION);
+                if (perfil.parametros.has("authorizationSha256") || Files.exists(autorizacion)
+                        || declaracion.at("/predicate/buildDefinition/externalParameters").has("authorizationSha256")) {
+                    if (!Files.isRegularFile(autorizacion, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                            || !politicas.comprobarHistorica(Files.readAllBytes(autorizacion), declaracion,
+                                perfil.huellaClave, perfil.springAngular)) {
+                        medida.comprobar(3, false, "La autorización de firma falta o no corresponde a esta construcción.",
+                            "AUTORIZACION_INVALIDA", AUTORIZACION);
+                        return medida.terminar(REFUTADO, "No se pudo acreditar la autorización firmada.");
+                    }
+                }
                 int codigo = procesos.ejecutar(Arrays.asList(cosign, "verify-blob", "--offline",
                     "--insecure-ignore-tlog", "--key", publica.toString(), "--signature", firma.toString(),
                     entrada.toString()), temporal.resolve("cosign.salida"), temporal.resolve("cosign.log"), 45);

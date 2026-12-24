@@ -1,6 +1,7 @@
 package ec.edu.uta.verificador.github.interfaces;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
 import ec.edu.uta.verificador.cuentas.aplicacion.Acceder;
 import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
 import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
@@ -39,9 +40,10 @@ class GithubControllerTest {
     private final GithubRemoto github = mock(GithubRemoto.class);
     private final RepositorioGithub repo = mock(RepositorioGithub.class);
     private final ConstruirEnServidor constructor = mock(ConstruirEnServidor.class);
+    private final PoliticasFirma politicas = mock(PoliticasFirma.class);
     private final Acceder acceso = mock(Acceder.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new GithubController(
-        github, new IntegracionGithub(github, repo), repo, constructor, acceso, new IconosProyectos(github))).build();
+        github, new IntegracionGithub(github, repo), repo, constructor, acceso, new IconosProyectos(github), politicas)).build();
 
     @Test
     void oauthVinculaSesionYConsumeEstadoUnaSolaVez() throws Exception {
@@ -84,7 +86,7 @@ class GithubControllerTest {
         ConstruirEnServidor construir = new ConstruirEnServidor(construcciones, repo, github,
             entregas, new ObjectMapper());
         MockMvc api = MockMvcBuilders.standaloneSetup(new GithubController(
-            github, new IntegracionGithub(github, repo), repo, construir, acceso, new IconosProyectos(github))).build();
+            github, new IntegracionGithub(github, repo), repo, construir, acceso, new IconosProyectos(github), politicas)).build();
         MockHttpSession otraCuenta = sesion(new Cuenta(50, "otra-cuenta", 50L));
         String ruta = "/api/github/proyectos/" + proyecto + "/revisiones/" + revision;
 
@@ -172,6 +174,31 @@ class GithubControllerTest {
             .andExpect(content().bytes(svg));
         mvc.perform(get("/api/github/proyectos/{id}/icono", id).session(titular)).andExpect(status().isOk());
         verify(github, times(1)).leerIcono("eeasa/portal", ruta, "token");
+    }
+
+    @Test
+    void autorizarExigeTitularSesionGithubAccionExplicitaYAdministradorEnCadaPaso() throws Exception {
+        UUID id = UUID.randomUUID();
+        ProyectoGithub p = new ProyectoGithub(id, 9, 10, 20, "org/proyecto", "Proyecto",
+            0, "entrega-{intento}", true, "npm run build", "dist");
+        when(repo.proyecto(id)).thenReturn(Optional.of(p));
+        when(github.habilitado()).thenReturn(true);
+        MockHttpSession titular = sesion(new Cuenta(51, "Titular", 9L));
+        String ruta = "/api/github/proyectos/" + id + "/autorizacion";
+        mvc.perform(get(ruta)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ruta).session(sesion(new Cuenta(22,"Otro",22L)))).andExpect(status().isNotFound());
+        mvc.perform(post(ruta+"/preparar").session(titular).contentType("application/json").content("{}")
+            .header("X-Verificador-Operacion","1")).andExpect(status().isUnauthorized());
+        SesionGithub.guardar(titular, new SesionGithub.Usuario(9,"titular","token"));
+        mvc.perform(post(ruta+"/preparar").session(titular).contentType("application/json").content("{}"))
+            .andExpect(status().isForbidden());
+        when(github.administra("token",p.nombreRepositorio)).thenReturn(true, false);
+        mvc.perform(post(ruta+"/preparar").session(titular).contentType("application/json").content("{}")
+            .header("X-Verificador-Operacion","1")).andExpect(status().isOk());
+        mvc.perform(post(ruta+"/confirmar").session(titular).contentType("application/json").content("{}")
+            .header("X-Verificador-Operacion","1")).andExpect(status().isForbidden());
+        verify(politicas).gestionar(eq(p),eq("titular"),any(),eq(false));
+        verifyNoMoreInteractions(politicas);
     }
 
     private static MockHttpSession sesion(Cuenta cuenta) {

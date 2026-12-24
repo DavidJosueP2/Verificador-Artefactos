@@ -375,6 +375,15 @@ def sbom_workspace(espacio, base, syft, spring_angular=False):
     return salida
 
 
+def imagen_id(imagen):
+    try:
+        return subprocess.check_output(
+            ["docker", "image", "inspect", "--format", "{{.Id}}", imagen],
+            stderr=subprocess.DEVNULL, timeout=10, text=True).strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 class Servicio:
     def __init__(self, url, secreto):
         if len(secreto) < 32:
@@ -392,8 +401,13 @@ class Servicio:
             headers["Content-Length"] = str(longitud)
         return self.http.open(Request(self.url + ruta, data=datos, method=metodo, headers=headers), timeout=timeout)
 
-    def reclamar(self):
-        with self.peticion("/reclamar", "POST") as respuesta:
+    def reclamar(self, opciones=None):
+        ruta = "/reclamar"
+        if opciones and time.monotonic() >= getattr(self, "proximo_informe", 0):
+            ruta += "?" + urlencode({"imagenNpm": imagen_id(opciones.imagen),
+                                     "imagenJava": imagen_id(opciones.imagen_java)})
+            self.proximo_informe = time.monotonic() + 60
+        with self.peticion(ruta, "POST") as respuesta:
             return None if respuesta.status == 204 else json.load(respuesta)
 
     def progreso(self, job, etapa, bitacora):
@@ -544,7 +558,11 @@ def procesar(servicio, job, args):
                 except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
                     bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
                 progreso.etapa("PREPARACION", "Preparación de dependencias sin scripts npm.")
-                if not spring_angular and re.search(r"\b(?:gradlew?|mvnw?)\b", job["comando"]):
+                if job.get("autorizacion"):
+                    if not job.get("imagenAutorizada") or imagen_id(imagen) != job["imagenAutorizada"]:
+                        raise ValueError("La imagen del constructor cambió. Revisa la autorización.")
+                    imagen = job["imagenAutorizada"]
+                elif not spring_angular and re.search(r"\b(?:gradlew?|mvnw?)\b", job["comando"]):
                     imagen = args.imagen_java
                     cache = args.cache_java or args.cache
                 raiz = getattr(args, "dependencias", Path.home() / ".consta" / "dependencias")
@@ -565,6 +583,8 @@ def procesar(servicio, job, args):
                     "sha256Producto": huella_archivo(entrega),
                     "sha256Salidas": hashlib.sha256("\n".join(emitidas).encode("utf-8")).hexdigest(),
                 }
+                if job.get("autorizacion"):
+                    recibo.update(imagen=imagen, autorizacion=job["autorizacion"])
                 progreso.etapa("ENVIO", "Entrega preparada para el verificador.")
         except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
             # Registrar el tipo de fallo sin copiar URLs firmadas ni rutas privadas del host.
@@ -601,7 +621,7 @@ def main():
     print(f"Constructor EEASA preparado con {args.imagen}.", flush=True)
     while True:
         try:
-            trabajo = servicio.reclamar()
+            trabajo = servicio.reclamar(args)
             if trabajo:
                 print(f"Construcción {trabajo['id']}.", flush=True)
                 procesar(servicio, trabajo, args)

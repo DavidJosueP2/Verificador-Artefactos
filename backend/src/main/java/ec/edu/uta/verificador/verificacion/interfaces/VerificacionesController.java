@@ -185,9 +185,9 @@ class VerificacionesController {
 
     @GetMapping("/{id}/evidencias/{nombre:.+}")
     ResponseEntity<Resource> evidencia(@PathVariable UUID id, @PathVariable String nombre, HttpServletRequest solicitud) {
-        exigirAcceso(id, solicitud, RegistroConstruccion.ARCHIVO.equals(nombre));
+        exigirAcceso(id, solicitud, "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre));
         if (!Arrays.asList("sbom.cdx.json", "sbom.workspace.cdx.json", "firma.constructor.sig", "clave-constructor.pem",
-                "inventario.json", "evaluacion-opa.json", "procedencia.json", RegistroConstruccion.ARCHIVO,
+                "autorizacion.json", "inventario.json", "evaluacion-opa.json", "procedencia.json", RegistroConstruccion.ARCHIVO,
                            "firma.sigstore.json", "perfil.json", "verificacion.rego").contains(nombre)) {
             return ResponseEntity.notFound().build();
         }
@@ -197,7 +197,7 @@ class VerificacionesController {
         String huella = json.valueToTree(revision.informe).path("evidencias").path(nombre).asText();
         if (!huella.matches("[a-f0-9]{64}")) throw noDisponible();
         Resource recurso;
-        if ("procedencia.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre)) {
+        if ("procedencia.json".equals(nombre) || "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre)) {
             try {
                 recurso = new ByteArrayResource(archivos.leerConstancia(id, nombre, huella));
             } catch (NoSuchFileException error) {

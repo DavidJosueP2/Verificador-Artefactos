@@ -1,5 +1,13 @@
 # Consta Origen · Verificador de artefactos
 
+## Arranque del piloto local en Windows
+
+Desde la raíz del repositorio, ejecuta `./iniciar.ps1` en PowerShell. El script reutiliza los servicios disponibles, inicia los que faltan en segundo plano y muestra el diagnóstico. Abre [Proyectos](http://localhost:4200/proyectos). Si cambia la URL temporal de Cloudflare, copia la dirección de webhook que imprime el script en la configuración de la GitHub App.
+
+Usa `./iniciar.ps1 -Estado` para consultar sin arrancar nada o `./iniciar.ps1 -SinTunel` para omitir Cloudflare. Los registros de los procesos iniciados se guardan en `backend/data/inicio/`. El código de salida 1 indica comprobaciones pendientes.
+
+Este arranque presupone el entorno del piloto ya instalado, incluido `.env`, las dependencias de Angular y los lanzadores privados de firma y constructor en `backend/data/frontend-select-qa/`. Estos archivos locales no se incluyen en un clon nuevo.
+
 Marco de verificación previa a la liberación de software para la tesis de EEASA. La aplicación vincula repositorios de GitHub, obtiene las salidas de compilación en un WAR, JAR o ZIP y conserva el veredicto, las versiones del perfil y las huellas de las evidencias.
 
 [Continuidad de la tesis y decisiones del software](docs/continuidad-tesis.md) · [Prompt para los siguientes cinco controles](docs/prompt-lote-2-controles.md)
@@ -148,11 +156,22 @@ En el servidor de verificación, el operador genera el par cifrado con `cosign g
 | `VERIFICADOR_CONSTRUCTOR_FIRMA_PUBLICA` | Ruta absoluta al PEM de la clave pública |
 | `VERIFICADOR_CONSTRUCTOR_FIRMA_PASSWORD` | Contraseña entregada al proceso por el almacén de secretos |
 | `VERIFICADOR_CONSTRUCTOR_FIRMA_HUELLA` | Huella pública SHA-256 autorizada por el operador |
-| `VERIFICADOR_CONSTRUCTOR_FIRMA_REPOSITORIO` | ID numérico del repositorio GitHub autorizado |
-| `VERIFICADOR_CONSTRUCTOR_FIRMA_REFERENCIA` | Referencia Git exacta autorizada, con el prefijo `refs/heads/` |
-| `VERIFICADOR_CONSTRUCTOR_FIRMA_COMANDO` | Comando de compilación aprobado para ese repositorio |
-| `VERIFICADOR_CONSTRUCTOR_FIRMA_SALIDAS` | Rutas de salida exactas, separadas por un salto de línea o por `\n` literal |
-| `VERIFICADOR_CONSTRUCTOR_FIRMA_AUTORIZACIONES` | Ruta absoluta de un JSON de autorizaciones por repositorio para la misma clave institucional |
+
+### Autorizaciones de firma desde la interfaz
+
+Al instalar el servidor Windows por primera vez, ejecuta `./scripts/proteger-autoridad.ps1 -CuentaGithub 123456` con el ID numérico real de la cuenta autorizadora. Hazlo como el usuario del backend. El script limita el acceso a las credenciales del piloto, a los antiguos archivos de configuración y al directorio de confianza `~/.consta/autoridad`. El archivo `operadores` identifica a los autorizadores permitidos, con un ID por línea. La asignación de este rol es una operación de administración del servidor. Es independiente de cada alta de proyecto.
+
+1. Vincula tu cuenta GitHub y guarda un proyecto de **Servidor propio**. En **Autorización de firma**, Consta Origen exige ser titular del proyecto, tener el rol local y administrar el repositorio en GitHub.
+2. En localhost o HTTPS, crea una clave por cuenta con una frase privada. Descarga la copia cifrada y conserva la frase por separado. Si cambias de navegador u origen, usa **Importar copia cifrada**. Perder ambas copias o la frase impide volver a firmar con esa clave. La interfaz no permite sustituir la clave registrada.
+3. Selecciona el perfil, las ramas de origen exactas, la vigencia de 1 a 365 días y el motivo. Para un PR interno indica la rama de origen. Para la compilación manual añade la rama predeterminada. Un patrón como `prueba/*` permite todas las ramas de ese grupo. El worker comunica al backend los identificadores de las imágenes locales al iniciar y aproximadamente cada minuto mientras consulta la cola.
+4. Revisa los datos y pulsa **Firmar y aprobar** en los cinco minutos siguientes. La primera aprobación vincula la huella pública a la cuenta. El servidor registra cada versión y rechaza una revisión obsoleta. Puedes revisar el historial, descargar los documentos firmados, sustituir la autorización con otra versión o revocarla indicando el motivo y firmando.
+5. La siguiente compilación consulta la política al reclamar el trabajo y antes de firmarlo. Si cambias las salidas, el comando o desactivas el proyecto, debes aprobar de nuevo. La sustitución de imagen o la expiración también impiden firmar. Sin aprobación vigente la verificación queda en el flujo preliminar. Los proyectos que utilizaban JSON o variables por repositorio requieren una primera aprobación explícita. El backend ya no lee esas reglas.
+
+El navegador [firma con Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign) mediante ECDSA P-256/SHA-256. Usa [derivación de clave](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveKey) PBKDF2-SHA256 con 600 000 iteraciones y AES-GCM para cifrar la clave privada local. La clave privada de aprobación y la frase permanecen en el navegador. Esta protección presupone un navegador y una aplicación de confianza. La clave institucional de Cosign es independiente.
+
+PostgreSQL guarda documentos, firmas y claves públicas en un historial de solo inserción. El backend compara la cadena con la última huella en el directorio de confianza, fuera de la base. Respalda ambos juntos. Si difieren tras una restauración o un corte, la firma se bloquea hasta que el operador reconcilie el historial con una copia verificada. No borres las anclas para forzar una nueva inscripción. Un administrador con control de todo el servidor permanece en el perímetro de confianza.
+
+La procedencia incluye `authorizationSha256` e `image`. El expediente conserva `autorizacion.json` con el documento y la firma del autorizador. Se comprueban ambas firmas y su correspondencia con el trabajo. Una revocación posterior no reescribe expedientes históricos.
 
 El perfil firma construcciones que coinciden con esa autorización. Cosign usa la clave cifrada local y genera una firma separada sin publicar en Rekor. El verificador comprueba la huella autorizada de la clave y verifica ECDSA-SHA256 sobre los bytes exactos de la procedencia. Con estructura admitida y firma válida, OPA compara el constructor, el tipo y los parámetros esperados, y publica `evaluacion-opa.json`. El expediente conserva la firma, la clave pública, el perfil y ambos SBOM. Este perfil depende de la custodia interna de la clave y requiere el SBOM npm como evidencia. El piloto de FORIS emplea una clave local de prueba. El perfil de GitHub Actions puede seguir usando autenticación keyless.
 
@@ -207,21 +226,7 @@ apps/web/dist
 
 Instala la GitHub App en el repositorio aprobado, vincúlalo como **Servidor propio** y registra el comando que ya compila ambos módulos y sus rutas de salida. Por ejemplo, si el repositorio usa Maven y npm con cachés preparadas, el comando puede ser `(cd backend && mvn -o package) && (cd frontend && npm ci --offline --no-audit --no-fund && npm run build)`. Para Gradle, usa la tarea que ya genera el entregable, como `bash gradlew --offline bootWar`.
 
-En el servidor, guarda el archivo indicado por `VERIFICADOR_CONSTRUCTOR_FIRMA_AUTORIZACIONES` fuera del repositorio que se construye. Este ejemplo usa rutas ilustrativas, que deben coincidir con la configuración del proyecto y con sus archivos reales.
-
-```json
-[
-  {
-    "repositorio": 123456789,
-    "perfil": "spring-angular",
-    "referencias": ["refs/heads/main", "refs/heads/equipo/*"],
-    "comando": "(cd backend && mvn -o package) && (cd frontend && npm ci --offline --no-audit --no-fund && npm run build)",
-    "salidas": ["backend/target/aplicacion.war", "frontend/dist"]
-  }
-]
-```
-
-La lista acepta una autorización por ID de repositorio. Las referencias pueden ser exactas o terminar en `/*` bajo un prefijo explícito. Si un repositorio figura en el archivo, su regla sustituye la autorización anterior de ese repositorio. El formato anterior por variables sigue disponible para otros repositorios, como FORIS. El servicio lee el archivo al iniciar. Conserva la clave cifrada, su clave pública y la contraseña según la configuración del perfil interno.
+En **Autorización de firma**, selecciona **Spring Boot y Angular**, revisa las referencias y firma la versión. Para el ejemplo del monorepositorio consulta [el piloto de Overleaf](docs/piloto-overleaf.md).
 
 El worker elige `--imagen-java` y, si se define, `--cache-java` para trabajos Spring Boot y Angular autorizados. El SBOM de los manifiestos se genera antes de compilar con los lockfiles de npm y Gradle y los POM del commit. El verificador genera aparte el SBOM de las salidas y exige evidencia de Spring Boot en el JAR o WAR y de Angular en el lockfile. Si falta alguna, `LOCAL-02` queda indeterminado. La firma protege la huella de la entrega y la del SBOM de los manifiestos. OPA evalúa la procedencia autenticada y el check enlaza al expediente del perfil aplicado.
 

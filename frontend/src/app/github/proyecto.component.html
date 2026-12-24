@@ -37,6 +37,8 @@
         ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Pull requests</a>
       <a [routerLink]="['/proyectos', proyecto.id, 'configuracion']" routerLinkActive="bg-secondary text-foreground"
         ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Configuración</a>
+      <a [routerLink]="['/proyectos', proyecto.id, 'autorizacion']" routerLinkActive="bg-secondary text-foreground"
+        ariaCurrentWhenActive="page" class="rounded-control px-3 py-2 text-muted-foreground hover:bg-accent">Autorización de firma</a>
     </nav>
     <router-outlet></router-outlet>
   </ng-container>

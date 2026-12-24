@@ -22,22 +22,28 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.*;
 
 @RestController
 @RequestMapping("/api/constructor")
 class ConstructorController {
+    private final PoliticasFirma politicas;
     private final ConstruirEnServidor servicio;
     private final byte[] secreto;
 
-    ConstructorController(ConstruirEnServidor servicio, @Value("${verificador.constructor.token:}") String secreto) {
+    ConstructorController(ConstruirEnServidor servicio, PoliticasFirma politicas, @Value("${verificador.constructor.token:}") String secreto) {
         this.servicio = servicio;
+        this.politicas = politicas;
         this.secreto = resumen(secreto);
     }
 
     @PostMapping("/reclamar")
-    ResponseEntity<Map<String, Object>> reclamar(@RequestHeader(value = "Authorization", required = false) String token) {
+    ResponseEntity<Map<String, Object>> reclamar(@RequestHeader(value = "Authorization", required = false) String token,
+            @RequestParam(required=false) String imagenNpm, @RequestParam(required=false) String imagenJava) {
         autorizar(token);
+        politicas.informarImagenes(imagenNpm, imagenJava);
         Optional<Construccion> disponible = servicio.reclamar();
         if (!disponible.isPresent()) return ResponseEntity.noContent().build();
         Construccion c = disponible.get();
@@ -47,7 +53,16 @@ class ConstructorController {
         trabajo.put("reclamo", c.reclamo);
         trabajo.put("comando", c.comando);
         trabajo.put("salidas", c.salidas);
-        if (servicio.springAngular(c)) trabajo.put("perfil", "spring-angular");
+        try {
+            JsonNode regla = politicas.aplicar(c, true);
+            if (regla != null) {
+                trabajo.put("perfil", regla.get("perfil").asText());
+                trabajo.put("imagenAutorizada", regla.get("imagen").asText());
+                trabajo.put("autorizacion", regla.get("huella").asText());
+            }
+        } catch (IOException | RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn("Autorización no disponible para {}", c.id, e);
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trabajo);
     }
 
@@ -78,6 +93,8 @@ class ConstructorController {
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestPart(value = "entrega", required = false) MultipartFile entrega,
             @RequestPart(value = "sbomWorkspace", required = false) MultipartFile sbomWorkspace,
+            @RequestParam(value = "imagen", required = false) String imagen,
+            @RequestParam(value = "autorizacion", required = false) String autorizacion,
             @RequestParam(value = "trabajo", required = false) UUID trabajo,
             @RequestParam(value = "sha256Fuente", required = false) String fuente,
             @RequestParam(value = "sha256Producto", required = false) String producto,
@@ -95,6 +112,8 @@ class ConstructorController {
             }
             recibo = new RegistroConstruccion.Recibo();
             recibo.trabajo = trabajo;
+            recibo.imagen = imagen;
+            recibo.autorizacion = autorizacion;
             recibo.sha256Fuente = fuente;
             recibo.sha256Producto = producto;
             recibo.sha256Salidas = salidas;

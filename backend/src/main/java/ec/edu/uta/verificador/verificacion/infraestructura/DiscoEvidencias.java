@@ -41,7 +41,7 @@ class DiscoEvidencias implements ArchivosRevision {
     private static final String CONTEXTO = "configuracion-ci.json";
     private static final long LIMITE_EVIDENCIA = 2L * 1024 * 1024;
     private static final long LIMITE_ARTEFACTO = 150L * 1024 * 1024;
-    private static final List<String> ANEXOS = Arrays.asList(SBOM_WORKSPACE, FIRMA_INTERNA, CLAVE_PUBLICA, RegistroConstruccion.ARCHIVO);
+    private static final List<String> ANEXOS = Arrays.asList(SBOM_WORKSPACE, FIRMA_INTERNA, CLAVE_PUBLICA, AUTORIZACION, RegistroConstruccion.ARCHIVO);
 
     private final Path raiz;
     private final ObjectMapper json;
@@ -124,7 +124,7 @@ class DiscoEvidencias implements ArchivosRevision {
 
     @Override
     public byte[] leerConstancia(UUID id, String nombre, String sha256) throws IOException {
-        if (!PROCEDENCIA.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre)
+        if (!PROCEDENCIA.equals(nombre) && !AUTORIZACION.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre)
                 && !SBOM.equals(nombre) && !SBOM_WORKSPACE.equals(nombre))
             throw new IllegalArgumentException("Constancia desconocida.");
         if (!Files.readAttributes(carpeta(id), java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS)

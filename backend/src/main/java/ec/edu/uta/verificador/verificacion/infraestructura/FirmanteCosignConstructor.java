@@ -1,6 +1,9 @@
 package ec.edu.uta.verificador.verificacion.infraestructura;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
+import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
+import org.springframework.transaction.annotation.Transactional;
 import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.FirmaDeConstruccion;
 import ec.edu.uta.verificador.github.dominio.Construccion;
@@ -23,69 +26,65 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 @Component
-final class FirmanteCosignConstructor implements FirmaDeConstruccion {
+class FirmanteCosignConstructor implements FirmaDeConstruccion {
     private final ProcesosVerificacion procesos;
     private final String cosign;
     private final Path privada;
     private final Path publica;
     private final String password;
     private final String huella;
-    private final long repositorio;
-    private final String referencia;
-    private final String comando;
-    private final String salidas;
-    private final Map<Long, AutorizacionConstructor> autorizaciones;
+    private final PoliticasFirma politicas;
 
-    FirmanteCosignConstructor(ProcesosVerificacion procesos, ObjectMapper json,
+    FirmanteCosignConstructor(ProcesosVerificacion procesos, PoliticasFirma politicas,
                              @Value("${verificador.herramientas.cosign:cosign}") String cosign,
                              @Value("${verificador.constructor.firma.privada:}") String privada,
                              @Value("${verificador.constructor.firma.publica:}") String publica,
                              @Value("${verificador.constructor.firma.password:}") String password,
-                             @Value("${verificador.constructor.firma.huella:}") String huella,
-                             @Value("${verificador.constructor.firma.repositorio:0}") long repositorio,
-                             @Value("${verificador.constructor.firma.referencia:}") String referencia,
-                             @Value("${verificador.constructor.firma.comando:}") String comando,
-                             @Value("${verificador.constructor.firma.salidas:}") String salidas,
-                             @Value("${verificador.constructor.firma.autorizaciones:}") String autorizaciones) throws IOException {
+                             @Value("${verificador.constructor.firma.huella:}") String huella) {
+        this.politicas = politicas;
         this.procesos = procesos;
         this.cosign = cosign;
         this.privada = privada.trim().isEmpty() ? null : Paths.get(privada).toAbsolutePath();
         this.publica = publica.trim().isEmpty() ? null : Paths.get(publica).toAbsolutePath();
         this.password = password;
         this.huella = huella;
-        this.repositorio = repositorio;
-        this.referencia = referencia;
-        this.comando = comando;
-        this.salidas = salidas.replace("\\n", "\n");
-        this.autorizaciones = AutorizacionConstructor.cargar(json, autorizaciones);
-        boolean legado = repositorio > 0 && referencia.startsWith("refs/heads/")
-            && !comando.trim().isEmpty() && !salidas.trim().isEmpty();
-        if ((this.privada == null && !this.autorizaciones.isEmpty())
-                || (this.privada != null && (this.publica == null || password.trim().isEmpty() || !huella.matches("[0-9a-f]{64}")
-                    || (!legado && this.autorizaciones.isEmpty())))) {
+        if (this.privada != null && (this.publica == null || password.trim().isEmpty() || !huella.matches("[0-9a-f]{64}"))) {
             throw new IllegalArgumentException("El perfil de firma interna del constructor está incompleto.");
         }
     }
 
     @Override
-    public ContextoConfianza confianza(Construccion c, ProyectoGithub p) {
-        if (privada == null) return ContextoConfianza.preliminar();
-        AutorizacionConstructor regla = autorizaciones.get(p.repositorio);
-        boolean autorizado = regla != null ? regla.permite(c) : repositorio > 0 && p.repositorio == repositorio
-            && referencia.equals(c.referencia) && comando.equals(c.comando) && salidas.equals(c.salidas);
-        if (!autorizado) return ContextoConfianza.preliminar();
+    public ContextoConfianza confianza(Construccion c, ProyectoGithub p, RegistroConstruccion.Recibo recibo) {
+        if (privada == null || recibo == null || !c.id.equals(recibo.trabajo)) return ContextoConfianza.preliminar();
+        JsonNode regla;
+        try {
+            regla = politicas.aplicar(c, false);
+        } catch (IOException | RuntimeException error) {
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn("No se pudo validar la autorización de {}", c.id, error);
+            return ContextoConfianza.preliminar();
+        }
+        if (regla == null || !regla.get("imagen").asText().equals(recibo.imagen)
+                || !regla.get("huella").asText().equals(recibo.autorizacion)
+                || !regla.get("nombre").asText().equals(p.nombreRepositorio)) return ContextoConfianza.preliminar();
         Map<String, String> parametros = new LinkedHashMap<>();
         parametros.put("repository", p.nombreRepositorio);
         parametros.put("revision", c.revision);
         parametros.put("ref", c.referencia);
-        parametros.put("command", regla == null ? comando : regla.comando);
-        parametros.put("outputs", regla == null ? salidas : regla.salidasEsperadas());
+        parametros.put("command", c.comando);
+        parametros.put("outputs", c.salidas);
+        parametros.put("authorizationSha256", recibo.autorizacion);
+        parametros.put("image", recibo.imagen);
         return new ContextoConfianza("", "", ConstruirEnServidor.BUILDER_ID, ConstruirEnServidor.BUILD_TYPE,
-            parametros, huella, regla != null && regla.springAngular());
+            parametros, huella, "spring-angular".equals(regla.get("perfil").asText()));
     }
 
     @Override
-    public Map<String, byte[]> firmar(byte[] procedencia) throws IOException {
+    @Transactional(rollbackFor=Exception.class)
+    public Map<String, byte[]> firmar(Construccion c, byte[] procedencia, ContextoConfianza confianza) throws IOException {
+        JsonNode actual = politicas.aplicar(c, false);
+        String autorizacion = confianza.parametros.get("authorizationSha256");
+        if (actual == null || !actual.get("huella").asText().equals(autorizacion))
+            throw new IOException("La autorización cambió antes de la firma.");
         Path temporal = Files.createTempDirectory("eeasa-firma-");
         try {
             byte[] pem = ClaveDeConstruccion.leer(publica);
@@ -106,6 +105,7 @@ final class FirmanteCosignConstructor implements FirmaDeConstruccion {
             Map<String, byte[]> evidencias = new LinkedHashMap<>();
             evidencias.put(FIRMA_INTERNA, firma);
             evidencias.put(CLAVE_PUBLICA, pem);
+            evidencias.put(AUTORIZACION, politicas.evidencia(autorizacion));
             return evidencias;
         } catch (GeneralSecurityException error) {
             throw new IOException("No se pudo usar la clave pública del constructor.", error);

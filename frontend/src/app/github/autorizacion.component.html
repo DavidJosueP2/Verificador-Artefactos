@@ -1,0 +1,151 @@
+<section aria-labelledby="titulo-firma" class="grid gap-5 text-sm">
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 class="text-lg font-semibold" id="titulo-firma">Autorización de firma</h2>
+        <span *ngIf="estado as e" class="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{{ estados[e.estado] }}</span>
+      </div>
+      <p class="mt-1 text-muted-foreground">Solo las compilaciones que coincidan con la autorización vigente podrán llevar la firma del constructor.</p>
+    </div>
+    <button uiButton size="sm" variant="secondary" [disabled]="ocupado" (click)="cargar()">Actualizar</button>
+  </header>
+  <p *ngIf="aviso" class="rounded-xl bg-card p-4" role="status">{{ aviso }}</p>
+  <p *ngIf="error" class="text-destructive" role="alert">{{ error }}</p>
+  <ng-container *ngIf="estado as e">
+    <div class="grid min-w-0 gap-5 lg:grid-cols-3">
+      <div class="grid min-w-0 content-start gap-5 lg:col-span-2">
+        <article *ngIf="revision as r; else configurar" class="grid min-w-0 gap-4 rounded-xl border border-border p-5">
+          <h3 class="text-base font-semibold">{{ r.solicitud.accion === 'REVOCAR' ? 'Revisar revocación' : 'Revisar autorización' }} · Versión {{ r.datos.version }}</h3>
+          <p *ngIf="r.solicitud.accion === 'REVOCAR'">Se detendrá la firma de las compilaciones pendientes y futuras. Se conservarán las evidencias anteriores.</p>
+          <p>Comprueba los datos antes de firmar. La revisión caduca en cinco minutos.</p>
+          <div class="grid min-w-0 gap-3 rounded-lg bg-card p-4">
+            <p class="break-all"><strong>{{ r.datos.nombre }}</strong> · {{ r.datos.usuario }}</p>
+            <p class="break-words">{{ r.datos.motivo }}</p>
+            <ng-container *ngIf="r.datos.accion === 'APROBAR'">
+              <p>Ramas <strong class="break-all">{{ r.datos.referencias?.join(', ') }}</strong></p>
+              <p>Válida hasta el {{ r.datos.vence | date:'dd/MM/yyyy HH:mm' }}</p>
+              <p class="font-semibold">Comando y salidas</p>
+              <pre class="whitespace-pre-wrap break-all text-xs">{{ r.datos.comando }}</pre>
+              <pre class="whitespace-pre-wrap break-all text-xs">{{ r.datos.salidas?.join('\n') }}</pre>
+              <p class="break-all font-mono text-xs">{{ r.datos.perfil }} · {{ r.datos.imagen }}</p>
+            </ng-container>
+          </div>
+          <details>
+            <summary class="cursor-pointer">Ver documento completo que vas a firmar</summary>
+            <pre class="mt-2 whitespace-pre-wrap break-all text-xs leading-relaxed">{{ r.documento }}</pre>
+          </details>
+          <p class="break-all font-mono text-xs text-muted-foreground">SHA-256 · {{ r.huella }}</p>
+          <label class="grid gap-2 font-semibold">Frase de tu clave
+            <input uiInput type="password" autocomplete="current-password" [(ngModel)]="frase">
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <button uiButton [disabled]="ocupado || !frase" (click)="confirmar()">
+              {{ r.solicitud.accion === 'REVOCAR' ? 'Firmar y revocar' : 'Firmar y aprobar' }}
+            </button>
+            <button uiButton variant="ghost" [disabled]="ocupado" (click)="cancelar()">Volver a editar</button>
+          </div>
+        </article>
+        <ng-template #configurar>
+          <article class="grid min-w-0 gap-4 rounded-xl bg-card p-5 sm:p-6">
+            <h3 class="text-base font-semibold">Alcance de la firma</h3>
+            <div *ngIf="e.estado === 'VIGENTE'" class="break-all">
+              <p>Ramas vigentes <strong>{{ e.historial[0].referencias?.join(', ') }}</strong></p>
+              <p class="mt-1 text-muted-foreground">Vence el {{ e.historial[0].vence | date:'dd/MM/yyyy HH:mm' }}. Aprobar otra versión reemplaza la actual.</p>
+            </div>
+            <ng-container *ngIf="proyecto.activo && proyecto.comando; else sinServidor">
+              <div>
+                <p class="mb-1 font-semibold">Comando de compilación</p>
+                <pre class="whitespace-pre-wrap break-all font-mono text-sm">{{ proyecto.comando }}</pre>
+              </div>
+              <div>
+                <p class="mb-1 font-semibold">Archivos o carpetas de salida</p>
+                <pre class="whitespace-pre-wrap break-all font-mono text-sm">{{ proyecto.salidas }}</pre>
+              </div>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <label class="grid gap-2 font-semibold">Perfil del constructor
+                  <select uiNativeSelect [(ngModel)]="perfil">
+                    <option value="npm">Node.js y npm</option>
+                    <option value="spring-angular">Spring Boot y Angular</option>
+                  </select>
+                </label>
+                <label class="grid gap-2 font-semibold">Vigencia en días
+                  <input uiInput type="number" min="1" max="365" [(ngModel)]="dias">
+                </label>
+              </div>
+              <p *ngIf="e.imagenes[perfil] as imagen; else sinImagen" class="break-all font-mono text-xs text-muted-foreground">Docker · {{ imagen }}</p>
+              <ng-template #sinImagen><p role="status">El constructor aún no ha informado esta imagen. Comprueba el worker y pulsa Actualizar.</p></ng-template>
+              <p *ngIf="!e.claveConstructor" role="alert">El servidor aún no tiene configurada la huella de Cosign.</p>
+              <label class="grid gap-2 font-semibold">Ramas autorizadas
+                <textarea uiTextarea rows="3" class="font-mono" maxlength="5000" [(ngModel)]="ramas"></textarea>
+                <span class="text-xs font-normal text-muted-foreground">Una rama por línea. Para un PR añade su rama de origen, por ejemplo <code>prueba/consta-origen</code>. Usa <code>prueba/*</code> solo si quieres incluir todas las ramas de ese grupo.</span>
+              </label>
+            </ng-container>
+            <ng-template #sinServidor><p>Para aprobar una firma, activa el proyecto y elige Servidor propio en Configuración.</p></ng-template>
+            <ng-container *ngIf="e.operador && e.conectado">
+              <label class="grid gap-2 font-semibold">Motivo de la decisión
+                <input uiInput maxlength="300" [(ngModel)]="motivo" placeholder="Por ejemplo, prueba del PR en borrador">
+              </label>
+              <div class="flex flex-wrap gap-2">
+                <button *ngIf="proyecto.activo && proyecto.comando" uiButton (click)="preparar('APROBAR')"
+                  [disabled]="ocupado || !clave || motivo.trim().length < 3 || !e.imagenes[perfil] || !e.claveConstructor || !ramas.trim() || dias < 1 || dias > 365">
+                  {{ e.historial.length ? 'Revisar nueva versión' : 'Revisar autorización' }}
+                </button>
+                <button *ngIf="e.historial[0]?.accion === 'APROBAR'" uiButton variant="secondary" (click)="preparar('REVOCAR')"
+                  [disabled]="ocupado || !clave || motivo.trim().length < 3">Revisar revocación</button>
+              </div>
+              <p *ngIf="!clave" class="text-muted-foreground">Primero prepara tu clave de autorización.</p>
+            </ng-container>
+          </article>
+        </ng-template>
+      </div>
+      <aside class="grid min-w-0 content-start gap-4 rounded-xl border border-border p-5">
+        <h3 class="text-base font-semibold">Tu clave de autorización</h3>
+        <p *ngIf="!e.operador">Tu cuenta puede consultar el historial. Solo un autorizador puede firmar cambios.</p>
+        <ng-container *ngIf="e.operador">
+          <a *ngIf="!e.conectado" uiButton [href]="autorizar">Autorizar GitHub</a>
+          <p *ngIf="!seguro" role="alert">Abre Consta Origen en localhost o por HTTPS para usar la firma del navegador.</p>
+          <p *ngIf="e.pin" class="break-all font-mono text-xs text-muted-foreground">SHA-256 · {{ e.pin }}</p>
+          <ng-container *ngIf="seguro && e.conectado">
+            <ng-container *ngIf="clave; else inicializar">
+              <p>{{ e.pin ? 'Clave registrada en esta cuenta.' : 'La primera aprobación registrará esta clave para todos tus proyectos.' }}</p>
+              <button uiButton variant="secondary" (click)="descargar()">Descargar copia cifrada</button>
+              <p class="text-xs text-muted-foreground">Guarda la copia y su frase por separado. Las necesitarás si cambias de navegador o borras sus datos.</p>
+            </ng-container>
+            <ng-template #inicializar>
+              <p *ngIf="e.pin">Tu cuenta ya tiene una clave. Importa la copia cifrada en este navegador.</p>
+              <p *ngIf="!e.pin">Crea una clave una sola vez para tus proyectos. Se guarda cifrada en este navegador.</p>
+              <label class="grid gap-2 font-semibold">Frase de la clave
+                <input uiInput type="password" autocomplete="new-password" [(ngModel)]="frase" placeholder="Mínimo 12 caracteres">
+              </label>
+              <ng-container *ngIf="!e.pin">
+                <label class="grid gap-2 font-semibold">Repite la frase
+                  <input uiInput type="password" autocomplete="new-password" [(ngModel)]="repetida">
+                </label>
+                <button uiButton [disabled]="ocupado || frase.trim().length < 12 || frase !== repetida" (click)="crear()">Crear clave</button>
+              </ng-container>
+              <details [open]="!!e.pin">
+                <summary class="cursor-pointer font-semibold">Importar copia cifrada</summary>
+                <input #archivo type="file" accept=".clave" class="my-3 w-full text-xs" aria-label="Copia cifrada">
+                <button uiButton variant="secondary" [disabled]="ocupado || !frase" (click)="importar(archivo)">Importar con la frase</button>
+              </details>
+            </ng-template>
+          </ng-container>
+        </ng-container>
+      </aside>
+    </div>
+    <section class="min-w-0">
+      <h3 class="mb-2 text-base font-semibold">Historial de firma</h3>
+      <p *ngIf="!e.historial.length" class="text-muted-foreground">El proyecto todavía no tiene autorizaciones.</p>
+      <details *ngFor="let evento of e.historial" class="border-t border-border py-3">
+        <summary class="cursor-pointer">
+          <strong>Versión {{ evento.version }} · {{ evento.accion === 'APROBAR' ? 'Aprobación' : 'Revocación' }}</strong>
+          <span class="mx-2 text-muted-foreground">{{ evento.usuario }} · {{ evento.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+          <span *ngIf="evento.vence">Vencimiento {{ evento.vence | date:'dd/MM/yyyy HH:mm' }}</span>
+        </summary>
+        <p class="my-2 break-words">{{ evento.motivo }}</p>
+        <a class="mb-3 inline-block underline" download [href]="url + '/' + evento.version">Descargar documento firmado</a>
+        <pre class="whitespace-pre-wrap break-all rounded-lg bg-card p-4 text-xs">{{ evento | json }}</pre>
+      </details>
+    </section>
+  </ng-container>
+</section>

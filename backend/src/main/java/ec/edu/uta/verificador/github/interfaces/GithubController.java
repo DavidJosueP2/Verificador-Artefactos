@@ -1,5 +1,6 @@
 package ec.edu.uta.verificador.github.interfaces;
 
+import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
 import com.fasterxml.jackson.databind.JsonNode;
 import ec.edu.uta.verificador.cuentas.aplicacion.Acceder;
 import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
@@ -43,6 +44,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/github")
 class GithubController {
+    private final PoliticasFirma politicas;
     private static final String SOLICITUD = "github.oauth";
     private static final String ACCION = "X-Verificador-Operacion";
     private final SecureRandom azar = new SecureRandom();
@@ -54,7 +56,8 @@ class GithubController {
     private final IconosProyectos iconos;
 
     GithubController(GithubRemoto github, IntegracionGithub integracion, RepositorioGithub repositorio,
-                     ConstruirEnServidor constructor, Acceder acceder, IconosProyectos iconos) {
+                     ConstruirEnServidor constructor, Acceder acceder, IconosProyectos iconos, PoliticasFirma politicas) {
+        this.politicas = politicas;
         this.github = github;
         this.integracion = integracion;
         this.repositorio = repositorio;
@@ -166,6 +169,33 @@ class GithubController {
     @GetMapping("/proyectos/{id}")
     ResponseEntity<ProyectoGithub> proyecto(@PathVariable UUID id, HttpServletRequest req) {
         return sinCache(proyectoPropio(id, exigirIdentidadGithub(req)));
+    }
+
+    @GetMapping("/proyectos/{id}/autorizacion")
+    ResponseEntity<JsonNode> autorizacion(@PathVariable UUID id, HttpServletRequest req) throws IOException {
+        ProyectoGithub p = proyectoPropio(id, exigirIdentidadGithub(req));
+        Usuario usuario = SesionGithub.usuario(req);
+        return sinCache(politicas.consultar(p, usuario != null && usuario.id == p.usuario));
+    }
+
+    @GetMapping("/proyectos/{id}/autorizacion/{version}")
+    ResponseEntity<byte[]> descargarAutorizacion(@PathVariable UUID id, @PathVariable long version,
+                                                HttpServletRequest req) throws IOException {
+        proyectoPropio(id, exigirIdentidadGithub(req));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON)
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=autorizacion-" + version + ".json")
+            .body(politicas.descargar(id, version));
+    }
+
+    @PostMapping("/proyectos/{id}/autorizacion/{operacion:preparar|confirmar}")
+    ResponseEntity<JsonNode> autorizar(@PathVariable UUID id, @PathVariable String operacion,
+            @RequestBody PoliticasFirma.Solicitud solicitud, HttpServletRequest req) throws IOException {
+        exigirOperacion(req);
+        Usuario usuario = exigirUsuario(req);
+        ProyectoGithub p = proyectoPropio(id, usuario.id);
+        if (!github.administra(usuario.token, p.nombreRepositorio))
+            throw new SecurityException("Se requieren permisos de administración en GitHub.");
+        return sinCache(politicas.gestionar(p, usuario.login, solicitud, "confirmar".equals(operacion)));
     }
 
     @GetMapping("/proyectos/{id}/instalacion")

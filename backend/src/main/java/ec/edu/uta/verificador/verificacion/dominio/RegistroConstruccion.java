@@ -24,6 +24,8 @@ public final class RegistroConstruccion {
     public String sha256Procedencia;
 
     public static final class Recibo {
+        public String imagen;
+        public String autorizacion;
         public UUID trabajo;
         public String sha256Fuente;
         public String sha256Producto;

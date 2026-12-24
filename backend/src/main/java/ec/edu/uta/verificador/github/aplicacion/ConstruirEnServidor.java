@@ -116,12 +116,6 @@ public class ConstruirEnServidor {
         if (!cola.avanzar(id, reclamo, etapa, limitar(bitacora, 16384))) throw new FileNotFoundException();
     }
 
-    public boolean springAngular(Construccion construccion) {
-        return firmante != null && proyectos.proyecto(construccion.proyecto)
-            .map(proyecto -> firmante.confianza(construccion, proyecto).springAngular)
-            .orElse(false);
-    }
-
     public Path fuente(UUID id, UUID reclamo) throws IOException {
         Construccion c = cola.autorizar(id, reclamo).orElseThrow(FileNotFoundException::new);
         ProyectoGithub p = proyectos.proyecto(c.proyecto).orElseThrow(FileNotFoundException::new);
@@ -171,11 +165,18 @@ public class ConstruirEnServidor {
         }
         try {
             ProyectoGithub p = proyectos.proyecto(c.proyecto).orElseThrow(FileNotFoundException::new);
-            ContextoConfianza confianza = firmante == null ? ContextoConfianza.preliminar() : firmante.confianza(c, p);
+            ContextoConfianza confianza = firmante == null ? ContextoConfianza.preliminar() : firmante.confianza(c, p, recibo);
+            if (confianza.huellaClave == null) {
+                log = limitar((log == null ? "" : log) + "\nEntrega preliminar sin firma interna. " +
+                    "Revisa la autorización de firma del proyecto, la rama y el recibo del constructor.", LIMITE_BITACORA);
+            }
             Map<String, InputStream> evidencias = new LinkedHashMap<>();
             ObjectNode declaracion = procedencia(c, p, huella, sbom);
             RegistroConstruccion registro = null;
             if (confianza.huellaClave != null) {
+                ObjectNode parametros = (ObjectNode) declaracion.at("/predicate/buildDefinition/externalParameters");
+                parametros.put("authorizationSha256", confianza.parametros.get("authorizationSha256"));
+                parametros.put("image", confianza.parametros.get("image"));
                 registro = cola.registro(id, reclamo).orElseThrow(FileNotFoundException::new);
                 registro.repositorio = p.repositorio;
                 registro.recibo = recibo;
@@ -194,7 +195,7 @@ public class ConstruirEnServidor {
                 confianza = confianza.conRegistro(sha256(new ByteArrayInputStream(bytes)));
                 evidencias.put(RegistroConstruccion.ARCHIVO, new ByteArrayInputStream(bytes));
                 try {
-                    firmante.firmar(procedencia).forEach((nombre, datos) -> evidencias.put(nombre, new ByteArrayInputStream(datos)));
+                    firmante.firmar(c, procedencia, confianza).forEach((nombre, datos) -> evidencias.put(nombre, new ByteArrayInputStream(datos)));
                 } catch (IOException error) {
                     LOG.warn("No se pudo firmar la procedencia interna de la construcción {}", id, error);
                     log = limitar((log == null ? "" : log) + "\nCosign no produjo la firma interna de la procedencia.", LIMITE_BITACORA);

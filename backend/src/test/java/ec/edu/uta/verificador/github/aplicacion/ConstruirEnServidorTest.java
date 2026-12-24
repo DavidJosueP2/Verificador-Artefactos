@@ -91,7 +91,11 @@ class ConstruirEnServidorTest {
         assertEquals(id, evidencia.getValue().id);
         assertEquals(huella, json.readTree(procedencia.getValue()).at("/subject/0/digest/sha256").asText());
         assertEquals("", confianza.getValue().identidad);
-        verify(cola).guardarEntrega(id, id, "Compilación terminada");
+        ArgumentCaptor<String> registro = ArgumentCaptor.forClass(String.class);
+        verify(cola).guardarEntrega(eq(id), eq(id), registro.capture());
+        assertTrue(registro.getValue().startsWith("Compilación terminada\n"));
+        assertTrue(registro.getValue().contains("Entrega preliminar sin firma interna"));
+        assertTrue(registro.getValue().contains("autorización de firma"));
     }
 
     @Test

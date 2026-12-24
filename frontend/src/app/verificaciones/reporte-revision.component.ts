@@ -110,6 +110,7 @@ export class ReporteRevisionComponent implements OnChanges {
     'inventario.json': 'Inventario de archivos',
     'sbom.cdx.json': 'SBOM de la entrega',
     'sbom.workspace.cdx.json': 'SBOM de los manifiestos del repositorio',
+    'autorizacion.json': 'Autorización de firma y clave pública del responsable',
     'construccion.json': 'Registro de construcción y recibo del worker',
     'procedencia.json': 'Declaración de procedencia',
     'firma.sigstore.json': 'Bundle Sigstore',
