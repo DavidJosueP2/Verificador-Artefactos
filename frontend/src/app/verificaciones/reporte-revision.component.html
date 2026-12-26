@@ -40,7 +40,7 @@
       <div *ngIf="r.estado === 'COMPLETADA' && informe.sha256" class="flex flex-wrap items-center justify-between gap-3 p-5">
         <div class="min-w-0 flex-1 basis-60">
           <p class="text-sm font-semibold">Artefacto evaluado</p>
-          <p class="mt-1 break-all text-sm text-muted-foreground">{{ r.archivo }} · {{ r.bytes | number }} bytes</p>
+          <p class="mt-1 break-words text-sm text-muted-foreground">{{ r.nombresVisibles?.[r.archivo] || r.archivo }} · {{ r.bytes | number }} bytes</p>
           <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ informe.sha256 }}</p>
         </div>
         <a uiButton variant="secondary" [href]="api + '/' + r.id + '/artefacto'">
@@ -151,16 +151,17 @@
       </section>
     </div>
 
-    <app-sbom-revision *ngIf="vista === 'sbom'" [id]="r.id" [evidencias]="informe.evidencias"></app-sbom-revision>
+    <app-sbom-revision *ngIf="vista === 'sbom'" [id]="r.id" [evidencias]="informe.evidencias"
+      [nombresVisibles]="r.nombresVisibles" [nombresDescarga]="r.nombresDescarga"></app-sbom-revision>
 
     <ng-container *ngIf="vista === 'evidencias'">
       <h3 class="mb-3 text-base font-semibold">Archivos de evidencia</h3>
       <ng-container *ngIf="informe.evidencias | keyvalue as archivos">
         <ul *ngIf="archivos.length; else sinEvidencias" class="divide-y divide-border overflow-hidden rounded-xl bg-card">
           <li *ngFor="let archivo of archivos" class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1 basis-60">
               <p class="break-all text-sm font-semibold">{{ nombresArchivo[archivo.key] || archivo.key }}</p>
-              <p class="mt-1 break-all text-xs text-muted-foreground">{{ archivo.key }}</p>
+              <p class="mt-1 break-words text-xs text-muted-foreground">{{ r.nombresVisibles?.[archivo.key] || archivo.key }}</p>
               <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 {{ archivo.value }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -169,7 +170,7 @@
                   [routerLink]="rutaRevision.concat('sbom')" [queryParams]="{ origen: origen }"
                   [attr.aria-label]="'Consultar ' + nombresArchivo[archivo.key]">Consultar inventario</a>
               </ng-container>
-              <a uiButton variant="secondary" size="sm" [href]="enlace(r.id, archivo.key)" download
+              <a uiButton variant="secondary" size="sm" [href]="enlace(r.id, archivo.key)" [attr.download]="r.nombresDescarga?.[archivo.key] || ''"
                 [attr.aria-label]="'Descargar ' + archivo.key">Descargar</a>
             </div>
           </li>

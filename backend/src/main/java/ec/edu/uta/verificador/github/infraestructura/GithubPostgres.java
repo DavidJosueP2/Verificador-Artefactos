@@ -4,6 +4,7 @@ import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
 import ec.edu.uta.verificador.github.aplicacion.PaginaHistorial;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
+import ec.edu.uta.verificador.verificacion.aplicacion.NombreDescarga;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -174,6 +175,16 @@ class GithubPostgres implements RepositorioGithub {
         return jdbc.query("SELECT p.usuario_github FROM github_proyecto p " +
             "JOIN github_ejecucion e ON e.proyecto=p.id WHERE e.id=?", (r, n) -> r.getLong(1), entrega)
             .stream().findFirst();
+    }
+
+    @Override
+    public Optional<NombreDescarga> nombreDeEntrega(UUID entrega) {
+        return jdbc.query("SELECT p.nombre_proyecto, r.commit_sha, r.id FROM (" +
+            "SELECT proyecto,revision AS commit_sha,id FROM github_construccion WHERE entrega=? OR (entrega IS NULL AND id=?) " +
+            "UNION ALL SELECT proyecto,coalesce(revision_fuente,commit_sha),id FROM github_ejecucion WHERE entrega=? OR (entrega IS NULL AND id=?)" +
+            ") r JOIN github_proyecto p ON p.id=r.proyecto",
+            (r,n) -> new NombreDescarga(r.getString(1), r.getString(2), r.getObject(3, UUID.class)),
+            entrega, entrega, entrega, entrega).stream().findFirst();
     }
 
     @Override

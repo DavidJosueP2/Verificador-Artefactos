@@ -17,6 +17,7 @@ import ec.edu.uta.verificador.github.dominio.Construccion;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import ec.edu.uta.verificador.github.dominio.PullRequestGithub;
 import ec.edu.uta.verificador.github.interfaces.SesionGithub.Usuario;
+import ec.edu.uta.verificador.verificacion.aplicacion.NombreDescarga;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -203,9 +204,9 @@ class GithubController {
     @GetMapping("/proyectos/{id}/autorizacion/{version}")
     ResponseEntity<byte[]> descargarAutorizacion(@PathVariable UUID id, @PathVariable long version,
                                                 HttpServletRequest req) throws IOException {
-        proyectoPropio(id, exigirIdentidadGithub(req));
+        ProyectoGithub proyecto = proyectoPropio(id, exigirIdentidadGithub(req));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON)
-            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=autorizacion-" + version + ".json")
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(NombreDescarga.autorizacion(proyecto.nombre, version)).build().toString())
             .body(politicas.descargar(id, version));
     }
 
@@ -293,7 +294,8 @@ class GithubController {
     @GetMapping("/proyectos/{id}/revisiones/{revision}/bitacora")
     ResponseEntity<String> bitacora(@PathVariable UUID id, @PathVariable UUID revision,
                                    @RequestParam(defaultValue = "false") boolean descargar, HttpServletRequest req) throws IOException {
-        Construccion trabajo = constructor.buscar(id, revision, exigirIdentidadGithub(req))
+        long usuario = exigirIdentidadGithub(req);
+        Construccion trabajo = constructor.buscar(id, revision, usuario)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         String texto = trabajo.bitacora == null ? "" : trabajo.bitacora;
         if (trabajo.mensaje != null && !trabajo.mensaje.trim().isEmpty()) {
@@ -302,8 +304,11 @@ class GithubController {
         if (texto.trim().isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         ResponseEntity.BodyBuilder respuesta = ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8)).header("X-Content-Type-Options", "nosniff");
-        if (descargar) respuesta.header(HttpHeaders.CONTENT_DISPOSITION,
-            ContentDisposition.attachment().filename("compilacion-" + revision + ".log").build().toString());
+        if (descargar) {
+            ProyectoGithub proyecto = proyectoPropio(id, usuario);
+            String nombre = new NombreDescarga(proyecto.nombre, trabajo.revision, trabajo.id).archivo("compilacion.log");
+            respuesta.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(nombre).build().toString());
+        }
         return respuesta.body(texto);
     }
 

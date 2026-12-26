@@ -61,6 +61,8 @@ interface Ficha {
 interface Detalle {
   idRevision: string;
   archivo: string;
+  nombresVisibles?: Record<string, string>;
+  nombresDescarga?: Record<string, string>;
   bytes: number;
   estadoRevision: string;
   finalizacionRevision: string;

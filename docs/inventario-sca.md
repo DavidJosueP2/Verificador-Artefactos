@@ -30,7 +30,7 @@ No se admiten credenciales del proyecto, registros privados, Git, tarballs exter
 
 ### Maven y Gradle
 
-El constructor Java incluye Node, Maven 3.9.11 y Gradle 8.3. Se usan dos contenedores separados sin red. El de preparación usa un espejo HTTP de loopback y envía por la entrada y salida estándar únicamente peticiones de rutas. El proceso del host valida las rutas y descarga objetos de Maven Central por HTTPS. Conserva su SHA-256 local para detectar corrupción. El contenido producido por plugins, extensiones o lógica Gradle se conserva únicamente en la copia temporal de ese trabajo.
+El catálogo de entornos ofrece Maven y Gradle con Java 17 o 21, separados de los entornos npm/Node. Las configuraciones históricas pueden conservar una imagen combinada. En los componentes Java se usan dos contenedores separados sin red. El de preparación usa un espejo HTTP de loopback y envía por la entrada y salida estándar únicamente peticiones de rutas. El proceso del host valida las rutas y descarga objetos de Maven Central por HTTPS. Conserva su SHA-256 local para detectar corrupción. El contenido producido por plugins, extensiones o lógica Gradle se conserva únicamente en la copia temporal de ese trabajo.
 
 Para resolver plugins del ciclo de Maven se ejecuta `mvn -B -ntp -DskipTests package` en la copia aislada. Esto puede repetir parte de la compilación. Gradle resuelve las configuraciones disponibles de todos los subproyectos mediante un init script temporal. La construcción final debe usar las herramientas de la imagen y opciones offline, por ejemplo `mvn -o package` o `gradle --offline build`. El servicio de loopback ya no está presente en esa construcción.
 

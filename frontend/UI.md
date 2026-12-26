@@ -8,6 +8,15 @@ Los componentes viven en `src/app/ui/`. Importa las piezas standalone que necesi
 
 Para campos de selección usa `ui-select`. La selección simple devuelve un valor y admite `[searchable]="true"`. La selección múltiple se activa con `[multiple]="true"`, incluye un filtro y devuelve un arreglo. Ambos modos admiten `ngModel`, formularios reactivos y opciones deshabilitadas.
 
+### Continuidad visual del producto
+
+- Usa las superficies y variables existentes, también en móvil y modo oscuro. Los formularios y las fichas organizan el contenido con espacios y separadores. Las listas de componentes usan la selección horizontal existente y las pantallas de revisión reutilizan `reporte-revision.component.*` y `detalle-control.component.*`.
+- Los filtros de controles, inventario, SBOM y entornos utilizan `ui-select` con `variant="chip"`, selección múltiple y opción de limpiar cada etiqueta. Cuando haya paginación, usa `ui-pagination`, muestra el total y vuelve a la primera página al cambiar los filtros.
+- El encabezado de una revisión da prioridad al título del PR, su número y autor, con proyecto, SHA y rama como contexto. La flecha de regreso se conserva accesible aunque sea solo un icono. El título del proyecto corresponde a la vista general. Los tiempos se muestran junto al resultado, a la derecha cuando el espacio lo permite.
+- Cada ficha de control tiene Resultado, Ficha técnica, Evidencias y Trazabilidad. Reutiliza los estados y pasos reales del motor. Las evidencias muestran el proyecto, el commit abreviado, el nombre del archivo y su SHA-256. El nombre descargado añade una referencia abreviada de revisión. El identificador canónico continúa en la API y en las referencias firmadas.
+- Para seguimiento de trabajos muestra las etapas y el progreso que informa el constructor o el evaluador. El progreso de controles se basa en los evaluados y el total del perfil. El catálogo y la configuración usan los SVG locales de npm, Maven y Gradle en `src/assets/ecosistemas` y las versiones del entorno disponibles.
+- El espacio de scrollbar está reservado para evitar movimientos en las transiciones de carga. El footer es discreto y contiene identidad y descripción breve del producto. Mantén el kit y el diseño actual al añadir controles.
+
 ## Cambiar los colores
 
 Edita los valores de [`src/styles/_theme.scss`](src/styles/_theme.scss). Los bloques `:root` y `.dark` tienen las mismas variables de color. La paleta de partida es neutra. Las clases `bg-primary`, `text-primary-foreground`, `border-border` y `bg-primary/50` leen estas variables. Los estados de interacción, los overlays y los gráficos también las usan. [Convención de temas de shadcn/ui](https://ui.shadcn.com/docs/theming)

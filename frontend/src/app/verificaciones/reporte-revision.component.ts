@@ -42,6 +42,8 @@ export interface Catalogo {
 interface Revision {
   id: string;
   archivo: string;
+  nombresVisibles?: Record<string, string>;
+  nombresDescarga?: Record<string, string>;
   bytes: number;
   estado: 'EN_COLA' | 'EN_EJECUCION' | 'COMPLETADA' | 'FALLIDA';
   error?: string;

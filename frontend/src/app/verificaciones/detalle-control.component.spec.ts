@@ -68,6 +68,8 @@ describe('DetalleControlComponent', () => {
         }],
       },
       evidencias: { 'construccion.json': 'a'.repeat(64) },
+      nombresVisibles: { 'construccion.json': 'FORIS-495cc26b-construccion.json' },
+      nombresDescarga: { 'construccion.json': 'FORIS-495cc26b-00000000-construccion.json' },
     });
     fixture.detectChanges();
     const vista = fixture.nativeElement as HTMLElement;
@@ -76,6 +78,8 @@ describe('DetalleControlComponent', () => {
     await abrir('evidencias');
     fixture.detectChanges();
     expect(vista.querySelector('a[download]')?.getAttribute('href')).toBe(base + '/evidencias/construccion.json');
+    expect(vista.textContent).toContain('FORIS-495cc26b-construccion.json');
+    expect(vista.querySelector('a[download]')?.getAttribute('download')).toBe('FORIS-495cc26b-00000000-construccion.json');
     await abrir('trazabilidad');
     fixture.detectChanges();
     expect(vista.textContent).toContain('FR.03 · FR.04 · FR.05');

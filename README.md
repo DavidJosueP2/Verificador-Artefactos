@@ -10,7 +10,7 @@ Este arranque presupone el entorno del piloto ya instalado, incluido `.env`, las
 
 Marco de verificación previa a la liberación de software para la tesis de EEASA. La aplicación vincula repositorios de GitHub, obtiene las salidas de compilación en un WAR, JAR o ZIP y conserva el veredicto, las versiones del perfil y las huellas de las evidencias.
 
-[Continuidad de la tesis y decisiones del software](docs/continuidad-tesis.md) · [Prompt para los siguientes cinco controles](docs/prompt-lote-2-controles.md)
+[Continuidad de la tesis y decisiones del software](docs/continuidad-tesis.md) · [Guía para implementar los siguientes controles](docs/implementacion-controles.md) · [Selección y validación del lote 2](docs/lote-2-controles.md)
 
 ## Inicio local
 

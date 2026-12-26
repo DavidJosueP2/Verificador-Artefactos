@@ -156,7 +156,7 @@
           <span *ngIf="evento.vence">Vencimiento {{ evento.vence | date:'dd/MM/yyyy HH:mm' }}</span>
         </summary>
         <p class="my-2 break-words">{{ evento.motivo }}</p>
-        <a class="mb-3 inline-block underline" download [href]="url + '/' + evento.version">Descargar documento firmado</a>
+        <a class="mb-3 inline-block underline" [href]="url + '/' + evento.version">Descargar documento firmado</a>
         <pre class="whitespace-pre-wrap break-all rounded-lg bg-card p-4 text-xs">{{ evento | json }}</pre>
       </details>
     </section>

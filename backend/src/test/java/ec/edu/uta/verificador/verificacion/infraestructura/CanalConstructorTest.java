@@ -170,7 +170,12 @@ class CanalConstructorTest {
         String id = jdbc.queryForObject("SELECT a.id::text FROM sca_analisis a JOIN inv_documento d ON a.documento=d.id " +
             "WHERE d.entrega=? AND a.base='prueba-1'",String.class,primera);
         String archivo = api + "/analisis/" + id + "/vulnerabilities.json";
-        mvc.perform(get(archivo).session(titular)).andExpect(content().bytes(con.getBytes(StandardCharsets.UTF_8)));
+        String prefijo = "proyecto-" + SHA.substring(0, 8) + "-" + primera.toString().substring(0, 8) + "-";
+        assertEquals(prefijo + "sbom.cdx.json", proyectos.nombreDeEntrega(primera).get().archivo("sbom.cdx.json"));
+        mvc.perform(get(archivo).session(titular)).andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", "attachment; filename=\"" + prefijo +
+                "vulnerabilities-sbom.cdx-" + id.substring(0, 8) + ".json\""))
+            .andExpect(content().bytes(con.getBytes(StandardCharsets.UTF_8)));
         mvc.perform(get(archivo).session(sesion(76))).andExpect(status().isNotFound());
         mvc.perform(get(url).param("analisis",id).session(titular)).andExpect(jsonPath("$.estado").value("CON_HALLAZGOS"));
         evidencia(uno,null,"2.0",true,4);
@@ -248,6 +253,9 @@ class CanalConstructorTest {
             .andExpect(jsonPath("$.bitacora").doesNotExist()).andExpect(jsonPath("$.reclamo").doesNotExist());
         mvc.perform(get(revision + "/bitacora").session(sesion(75)))
             .andExpect(status().isOk()).andExpect(content().string("avance"));
+        mvc.perform(get(revision + "/bitacora").param("descargar", "true").session(sesion(75)))
+            .andExpect(status().isOk()).andExpect(header().string("Content-Disposition",
+                "attachment; filename=\"Previa-" + SHA.substring(0, 8) + "-" + PENDIENTE.toString().substring(0, 8) + "-compilacion.log\""));
         mvc.perform(get(revision + "/bitacora").session(sesion(76))).andExpect(status().isNotFound());
         assertTrue(cola.guardarFuente(trabajo.id, trabajo.reclamo, 123, "prueba/previa", SHA, "a"));
         assertTrue(cola.guardarFuente(trabajo.id, trabajo.reclamo, 123, "prueba/previa", SHA, "a"));

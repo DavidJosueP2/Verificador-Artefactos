@@ -1,5 +1,6 @@
 package ec.edu.uta.verificador.verificacion.interfaces;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -9,6 +10,7 @@ import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
 import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
 import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
 import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
+import ec.edu.uta.verificador.verificacion.aplicacion.NombreDescarga;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
@@ -101,10 +103,36 @@ class VerificacionesController {
     }
 
     @GetMapping("/{id}")
-    ResponseEntity<VistaRevision> estado(@PathVariable UUID id, HttpServletRequest solicitud) {
+    ResponseEntity<EstadoRevision> estado(@PathVariable UUID id, HttpServletRequest solicitud) {
         exigirAcceso(id, solicitud);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
-            servicio.consultar(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        VistaRevision revision = servicio.consultar(id).orElseThrow(VerificacionesController::noDisponible);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(conNombres(revision));
+    }
+
+    public static final class EstadoRevision {
+        @JsonUnwrapped
+        public final VistaRevision revision;
+        public final Map<String, String> nombresDescarga = new LinkedHashMap<>();
+        public final Map<String, String> nombresVisibles = new LinkedHashMap<>();
+
+        EstadoRevision(VistaRevision revision, NombreDescarga nombre, JsonNode informe) {
+            this.revision = revision;
+            agregar(revision.archivo, nombre);
+            informe.path("evidencias").fieldNames().forEachRemaining(archivo -> agregar(archivo, nombre));
+        }
+
+        private void agregar(String archivo, NombreDescarga nombre) {
+            nombresDescarga.put(archivo, nombre.archivo(archivo));
+            nombresVisibles.put(archivo, nombre.visible(archivo));
+        }
+    }
+
+    private NombreDescarga nombre(UUID id) {
+        return github.nombreDeEntrega(id).orElseGet(() -> new NombreDescarga(null, null, id));
+    }
+
+    private EstadoRevision conNombres(VistaRevision revision) {
+        return new EstadoRevision(revision, nombre(revision.id), json.valueToTree(revision.informe));
     }
 
     @GetMapping("/{id}/controles/{control}")
@@ -139,6 +167,9 @@ class VerificacionesController {
             }
         }
         detalle.put("evidencias", evidencias);
+        EstadoRevision nombres = conNombres(revision);
+        detalle.put("nombresDescarga", nombres.nombresDescarga);
+        detalle.put("nombresVisibles", nombres.nombresVisibles);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(detalle);
     }
 
@@ -212,7 +243,7 @@ class VerificacionesController {
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
-            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombre + "\"")
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(nombre(id).archivo(nombre)).build().toString())
             .header("X-Content-Type-Options", "nosniff")
             .body(recurso);
     }
@@ -236,7 +267,7 @@ class VerificacionesController {
         try (InputStream datos = producto) {
             respuesta.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
             respuesta.setContentLengthLong(revision.bytes);
-            respuesta.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(entrega.nombre).build().toString());
+            respuesta.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(nombre(id).archivo(entrega.nombre)).build().toString());
             respuesta.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
             respuesta.setHeader("X-Content-Type-Options", "nosniff");
             StreamUtils.copy(datos, respuesta.getOutputStream());

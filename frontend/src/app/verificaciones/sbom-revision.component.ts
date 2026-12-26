@@ -71,6 +71,8 @@ const fuentesSbom = [
 export class SbomRevisionComponent implements OnChanges {
   @Input({ required: true }) id!: string;
   @Input({ required: true }) evidencias!: Record<string, string>;
+  @Input() nombresVisibles?: Record<string, string>;
+  @Input() nombresDescarga?: Record<string, string>;
   @ViewChild('controlGrafo') private controlGrafo?: ElementRef<HTMLButtonElement>;
   protected readonly descarga = Download;
   protected readonly iconoTabla = Table2;

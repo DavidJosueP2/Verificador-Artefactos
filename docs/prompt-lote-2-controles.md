@@ -1,5 +1,7 @@
 # Prompt de continuidad · Consta Origen · Siguientes cinco controles
 
+**Documento histórico del lote 2, ya implementado.** Su selección y validación se describen en [lote-2-controles.md](lote-2-controles.md). Para el siguiente incremento consultar [implementacion-controles.md](implementacion-controles.md) y partir del perfil interno /2 de quince controles.
+
 ## 1. Contexto y objetivo
 
 Continúa el desarrollo de **Consta Origen**, el software de mi tesis de Ingeniería en Software para verificar la composición, integridad y procedencia de entregas antes de su liberación. El proyecto Codex **Tesis Desarrollo** abre `D:/Nine Semester/Tesis`. Trabaja en el monorepo `verificador-artefactos`, con `estudio_slsa/` y `propuesta_entrega_final/` como fuentes académicas hermanas. Empieza por `verificador-artefactos/docs/continuidad-tesis.md` y `verificador-artefactos/README.md`.

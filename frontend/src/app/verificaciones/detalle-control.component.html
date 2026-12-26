@@ -12,7 +12,7 @@
     </h1>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
       <span uiBadge [variant]="variantes[estado] || 'secondary'">{{ etiquetas[estado] || estado }}</span>
-      <span class="break-all">{{ d.archivo }}</span>
+      <span class="break-words">{{ d.nombresVisibles?.[d.archivo] || d.archivo }}</span>
       <time *ngIf="d.evaluacion as e" [attr.datetime]="e.fecha">{{ e.fecha | date:'dd/MM/yyyy HH:mm:ss' }}</time>
     </div>
     <p class="max-w-prose text-sm">{{ justificacion }}</p>
@@ -134,7 +134,7 @@
             <p class="mt-1 text-sm text-muted-foreground">Rutas observadas, tamaños y SHA-256 calculados durante la lectura.</p>
             <p class="mt-1 break-all font-mono text-xs text-muted-foreground">SHA-256 del inventario · {{ d.evidencias['inventario.json'] }}</p>
           </div>
-          <a uiButton variant="secondary" size="sm" [href]="descarga('inventario.json')" download>Descargar JSON</a>
+          <a uiButton variant="secondary" size="sm" [href]="descarga('inventario.json')" [attr.download]="d.nombresDescarga?.['inventario.json'] || ''">Descargar JSON</a>
         </header>
         <form (ngSubmit)="buscarArchivos()" class="flex flex-wrap items-end gap-2">
           <label class="grid min-w-0 flex-1 gap-1 text-sm font-medium">Buscar por ruta
@@ -150,7 +150,7 @@
         <ng-container *ngIf="inventario as i">
           <ul *ngIf="i.archivos.length; else sinCoincidencias" class="divide-y divide-border border-y border-border">
             <li *ngFor="let archivo of i.archivos" class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-              <div class="min-w-0 space-y-1">
+              <div class="min-w-0 flex-1 basis-60 space-y-1">
                 <p class="break-all font-mono text-sm">{{ archivo.ruta }}</p>
                 <p class="text-xs text-muted-foreground">{{ archivo.bytes | number }} bytes</p>
                 <p class="break-all font-mono text-xs text-muted-foreground">SHA-256 {{ archivo.sha256 }}</p>
@@ -176,9 +176,10 @@
             <li *ngFor="let archivo of archivos" class="flex flex-wrap items-center justify-between gap-3 py-4">
               <div class="min-w-0 space-y-1">
                 <p class="break-all text-sm font-semibold">{{ archivo.key }}</p>
+                <p *ngIf="d.nombresVisibles?.[archivo.key] as nombre" class="mt-1 break-words text-xs text-muted-foreground">{{ nombre }}</p>
                 <p class="break-all font-mono text-xs text-muted-foreground">SHA-256 {{ archivo.value }}</p>
               </div>
-              <a uiButton variant="secondary" size="sm" [href]="descarga(archivo.key)" download>Descargar</a>
+              <a uiButton variant="secondary" size="sm" [href]="descarga(archivo.key)" [attr.download]="d.nombresDescarga?.[archivo.key] || ''">Descargar</a>
             </li>
           </ul>
         </ng-container>
@@ -192,7 +193,7 @@
         <div *ngIf="ejecucionProyecto !== d.idRevision"><dt class="font-semibold">ID de ejecución del proyecto</dt>
           <dd class="break-all font-mono text-xs">{{ ejecucionProyecto }}</dd>
         </div>
-        <div><dt class="font-semibold">Artefacto</dt><dd class="break-all">{{ d.archivo }} · {{ d.bytes | number }} bytes</dd></div>
+        <div><dt class="font-semibold">Artefacto</dt><dd class="break-words">{{ d.nombresVisibles?.[d.archivo] || d.archivo }} · {{ d.bytes | number }} bytes</dd></div>
         <div class="sm:col-span-2"><dt class="font-semibold">SHA-256 del artefacto</dt><dd class="break-all font-mono text-xs">{{ d.sha256 || 'Sin registro' }}</dd></div>
         <div><dt class="font-semibold">Estado de la revisión</dt><dd>{{ etiquetas[d.estadoRevision] || d.estadoRevision }}</dd></div>
         <div><dt class="font-semibold">Última actualización de la revisión</dt><dd>{{ d.finalizacionRevision | date:'dd/MM/yyyy HH:mm:ss' }}</dd></div>

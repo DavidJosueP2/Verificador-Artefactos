@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
 import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
+import ec.edu.uta.verificador.verificacion.aplicacion.NombreDescarga;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -122,13 +123,20 @@ class InventarioController {
     ResponseEntity<byte[]> descargar(HttpServletRequest req,@PathVariable UUID id) throws IOException {
         Map<String,Object> p = parametros(req);
         p.put("id",id);
-        List<Map<String,Object>> filas = db.queryForList("SELECT r.informe,r.sha FROM sca_analisis a " +
+        List<Map<String,Object>> filas = db.queryForList("SELECT r.informe,r.sha,c.proyecto_nombre,c.commit_sha,c.revision,c.entrega,c.archivo FROM sca_analisis a " +
             "JOIN sca_resultado r ON r.clave=a.resultado JOIN inv_contexto c USING(documento) WHERE a.id=:id AND "+PERMISO,p);
         if (filas.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        byte[] bytes = (byte[])filas.get(0).get("informe");
+        Map<String,Object> fila = filas.get(0);
+        byte[] bytes = (byte[])fila.get("informe");
         String sha = DiscoEvidencias.hex(DiscoEvidencias.digerir(new ByteArrayInputStream(bytes)));
-        if (!sha.equals(filas.get(0).get("sha"))) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        if (!sha.equals(fila.get("sha"))) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        UUID revision = (UUID)fila.get("revision");
+        NombreDescarga nombre = new NombreDescarga((String)fila.get("proyecto_nombre"), (String)fila.get("commit_sha"),
+            revision != null ? revision : (UUID)fila.get("entrega"));
+        String fuente = ((String)fila.get("archivo")).replaceFirst("\\.json$", "");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON)
-            .header("Content-Disposition","attachment; filename=vulnerabilities.json").eTag(sha).body(bytes);
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                .filename(nombre.archivo("vulnerabilities-" + fuente + "-" + id.toString().substring(0, 8) + ".json")).build().toString())
+            .eTag(sha).body(bytes);
     }
 }
