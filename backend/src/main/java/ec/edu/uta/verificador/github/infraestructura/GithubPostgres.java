@@ -2,6 +2,7 @@ package ec.edu.uta.verificador.github.infraestructura;
 
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
 import ec.edu.uta.verificador.github.aplicacion.PaginaHistorial;
+import ec.edu.uta.verificador.github.aplicacion.ResumenProyecto;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import ec.edu.uta.verificador.verificacion.aplicacion.NombreDescarga;
@@ -67,8 +68,23 @@ class GithubPostgres implements RepositorioGithub {
     }
 
     @Override
-    public List<ProyectoGithub> proyectos(long usuario) {
-        return jdbc.query("SELECT * FROM github_proyecto WHERE usuario_github=? ORDER BY nombre_proyecto", PROYECTO, usuario);
+    public List<ResumenProyecto> proyectos(long usuario) {
+        return jdbc.query("SELECT p.*,u.rev_id,u.tipo,u.pr,u.run_id,u.fecha,u.rev_estado,u.conclusion," +
+            "v.informe->>'decision' AS decision FROM github_proyecto p LEFT JOIN LATERAL (" +
+            "SELECT * FROM ((SELECT c.id AS rev_id,'servidor' AS tipo,c.pr,NULL::bigint AS run_id," +
+            "c.creada_en AS fecha,c.estado AS rev_estado,c.entrega,NULL::text AS conclusion " +
+            "FROM github_construccion c WHERE c.proyecto=p.id ORDER BY c.creada_en DESC,c.id DESC LIMIT 1) UNION ALL " +
+            "(SELECT a.id,'actions',a.pr,a.run_id,a.creada_en,a.estado,a.entrega,a.conclusion " +
+            "FROM github_ejecucion a WHERE a.proyecto=p.id ORDER BY a.creada_en DESC,a.id DESC LIMIT 1)) candidatas " +
+            "ORDER BY fecha DESC,rev_id DESC LIMIT 1) u ON true " +
+            "LEFT JOIN verificacion_entrega v ON v.id=u.entrega WHERE p.usuario_github=? ORDER BY p.nombre_proyecto,p.id",
+            (r, n) -> {
+                UUID id = r.getObject("rev_id", UUID.class);
+                ResumenProyecto.UltimaRevision ultima = id == null ? null : new ResumenProyecto.UltimaRevision(id,
+                    r.getString("tipo"), r.getObject("pr", Integer.class), r.getObject("run_id", Long.class),
+                    r.getTimestamp("fecha").toInstant(), r.getString("rev_estado"), r.getString("decision"), r.getString("conclusion"));
+                return new ResumenProyecto(PROYECTO.mapRow(r, n), ultima);
+            }, usuario);
     }
 
     @Override

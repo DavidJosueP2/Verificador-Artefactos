@@ -130,12 +130,17 @@ class CanalConstructorTest {
         UUID uno = UUID.randomUUID(), dos = UUID.randomUUID();
         for (UUID proyecto : new UUID[]{uno, dos}) {
             jdbc.update("INSERT INTO github_proyecto(id,usuario_github,instalacion,repositorio,nombre_repositorio," +
-                "nombre_proyecto,workflow,patron_artefacto) VALUES(?,909,52,?,'org/repo','proyecto',1,'producto')",
+                "nombre_proyecto,workflow,patron_artefacto) VALUES(?,909,52,?,'org/repo','proyecto',1,'producto-{intento}')",
                 proyecto,proyecto.equals(uno) ? 345 : 346);
         }
         UUID primera = evidencia(uno, null, "1.0", true, 1);
         evidencia(dos,null,"1.0",false,2);
-        evidencia(uno,23,"3.0",true,3);
+        UUID reciente = evidencia(uno,23,"3.0",true,3);
+        ec.edu.uta.verificador.github.aplicacion.ResumenProyecto resumen = proyectos.proyectos(909).stream()
+            .filter(p -> uno.equals(p.proyecto.id)).findFirst().get();
+        assertEquals(reciente, resumen.ultimaRevision.id);
+        assertEquals(Integer.valueOf(23), resumen.ultimaRevision.pr);
+        assertEquals("SATISFACE_PERFIL", resumen.ultimaRevision.decision);
         assertEquals(java.util.Collections.singletonList(23),
             proyectos.pullsRegistrados(uno, java.util.Arrays.asList(23, 99)));
         assertTrue(proyectos.pullsRegistrados(dos, java.util.Arrays.asList(23, 99)).isEmpty());

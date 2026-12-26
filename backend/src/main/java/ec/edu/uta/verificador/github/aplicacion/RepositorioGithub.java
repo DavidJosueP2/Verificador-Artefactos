@@ -11,7 +11,7 @@ import java.util.UUID;
 
 public interface RepositorioGithub {
     Optional<ProyectoGithub> proyecto(UUID id);
-    List<ProyectoGithub> proyectos(long usuario);
+    List<ResumenProyecto> proyectos(long usuario);
     ProyectoGithub guardar(ProyectoGithub proyecto);
     boolean pausar(UUID id, long usuario);
     void desactivarInstalacion(long instalacion);

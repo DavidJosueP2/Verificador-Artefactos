@@ -12,6 +12,7 @@ import ec.edu.uta.verificador.github.aplicacion.ConstruirEnServidor;
 import ec.edu.uta.verificador.github.aplicacion.IntegracionGithub;
 import ec.edu.uta.verificador.github.aplicacion.PaginaHistorial;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
+import ec.edu.uta.verificador.github.aplicacion.ResumenProyecto;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.Construccion;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
@@ -184,7 +185,7 @@ class GithubController {
     }
 
     @GetMapping("/proyectos")
-    ResponseEntity<List<ProyectoGithub>> proyectos(HttpServletRequest req) {
+    ResponseEntity<List<ResumenProyecto>> proyectos(HttpServletRequest req) {
         Cuenta cuenta = exigirCuenta(req);
         return sinCache(cuenta.github == null ? java.util.Collections.emptyList() : repositorio.proyectos(cuenta.github));
     }

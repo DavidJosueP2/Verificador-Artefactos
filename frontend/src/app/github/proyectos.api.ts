@@ -44,6 +44,7 @@ export interface Proyecto {
   entorno?: string | null;
   componentes?: Componente[];
   rutaIcono?: string | null;
+  ultimaRevision?: Actividad | null;
 }
 
 interface EjecucionGithub {

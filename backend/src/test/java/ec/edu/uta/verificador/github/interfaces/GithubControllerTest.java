@@ -214,7 +214,7 @@ class GithubControllerTest {
         UUID id = UUID.randomUUID();
         ProyectoGithub proyecto = new ProyectoGithub(id, 9, 10, 20, "eeasa/portal", "Portal",
             30, "eeasa-entrega-{intento}", true);
-        when(repo.proyectos(9L)).thenReturn(Collections.singletonList(proyecto));
+        when(repo.proyectos(9L)).thenReturn(Collections.singletonList(new ec.edu.uta.verificador.github.aplicacion.ResumenProyecto(proyecto, null)));
         when(repo.proyecto(id)).thenReturn(Optional.of(proyecto));
         when(github.habilitado()).thenReturn(true);
         when(github.instalar()).thenReturn(URI.create("https://github.com/apps/verificador/installations/new"));

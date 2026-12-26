@@ -18,32 +18,81 @@
   <p *ngIf="!proyectos && !error" class="text-sm text-muted-foreground" role="status">Cargando proyectos…</p>
 
   <ng-container *ngIf="proyectos as lista">
-      <div *ngIf="lista.length; else sinProyectos" class="overflow-hidden rounded-xl bg-card">
-        <ul class="divide-y divide-border">
-          <li *ngFor="let proyecto of lista" class="hover:bg-accent">
-            <a [routerLink]="['/proyectos', proyecto.id]"
-              class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_10rem_5rem] sm:px-6">
-              <span class="flex min-w-0 items-center gap-3">
-                <app-icono-proyecto [id]="proyecto.id" [ruta]="proyecto.rutaIcono"></app-icono-proyecto>
-                <span class="min-w-0">
-                <span class="block break-words text-sm font-semibold">{{ proyecto.nombre }}</span>
-                <span class="mt-1 block break-all text-xs text-muted-foreground">{{ proyecto.nombreRepositorio }}</span>
-                <span class="mt-1 block text-xs text-muted-foreground sm:hidden">{{ proyecto.comando ? 'Servidor propio' : 'GitHub Actions' }}</span>
-                </span>
-              </span>
-              <span class="hidden text-sm text-muted-foreground sm:block">{{ proyecto.comando ? 'Servidor propio' : 'GitHub Actions' }}</span>
-              <span class="justify-self-end" uiBadge [variant]="proyecto.activo ? 'success' : 'secondary'">
-                {{ proyecto.activo ? 'Activo' : 'Pausado' }}
-              </span>
-            </a>
-          </li>
-        </ul>
-      </div>
-      <ng-template #sinProyectos>
-        <div class="rounded-xl bg-card p-6">
-          <h2 class="text-base font-semibold">Todavía no tienes proyectos</h2>
-          <p class="mt-1 text-sm text-muted-foreground">Agrega un repositorio para recibir sus próximas revisiones.</p>
+    <ng-container *ngIf="lista.length; else sinProyectos">
+      <ng-container *ngIf="visibles as filtrados">
+        <div class="mb-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-3">
+          <label class="ui-input-group w-full min-w-0 sm:w-60">
+            <span class="sr-only">Buscar proyectos</span>
+            <lucide-icon [img]="buscar" [size]="16" aria-hidden="true" class="shrink-0 text-muted-foreground"></lucide-icon>
+            <input type="search" class="ui-input min-w-0 flex-1" placeholder="Buscar proyectos…" [(ngModel)]="busqueda">
+          </label>
+          <div class="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Filtros de proyectos">
+            <ui-select *ngFor="let filtro of filtros" variant="chip" class="max-w-full" [label]="filtro.etiqueta"
+              [chipIcon]="filtro.icono" [options]="filtro.opciones" [multiple]="true" [clearable]="true"
+              [(ngModel)]="seleccion[filtro.campo]"></ui-select>
+          </div>
+          <p class="ms-auto text-xs text-muted-foreground tabular-nums" role="status">
+            {{ filtrados.length === lista.length ? lista.length : filtrados.length + ' de ' + lista.length }} {{ lista.length === 1 ? 'proyecto' : 'proyectos' }}
+          </p>
         </div>
-      </ng-template>
+        <div *ngIf="filtrados.length; else sinResultados" class="overflow-hidden rounded-xl bg-card">
+          <div class="hidden border-b border-border px-6 py-3 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_5rem_1rem] lg:gap-5" aria-hidden="true">
+            <span>Proyecto</span><span>Compilación</span><span>Última revisión</span><span class="text-end">Estado</span><span></span>
+          </div>
+          <ul class="divide-y divide-border">
+            <li *ngFor="let fila of filtrados; trackBy: identificar">
+              <a [routerLink]="['/proyectos', fila.proyecto.id]"
+                class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_5rem_1rem] lg:gap-5">
+                <span class="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
+                  <app-icono-proyecto [id]="fila.proyecto.id" [ruta]="fila.proyecto.rutaIcono" tamano="grande"></app-icono-proyecto>
+                  <span class="min-w-0">
+                    <span class="block break-words text-sm font-semibold">{{ fila.proyecto.nombre }}</span>
+                    <span class="mt-1 block break-words text-xs text-muted-foreground">{{ fila.proyecto.nombreRepositorio }}</span>
+                  </span>
+                </span>
+                <span class="col-span-2 row-start-2 grid min-w-0 grid-cols-2 gap-3 border-t border-border/60 pt-3 lg:contents">
+                  <span class="min-w-0 lg:col-start-2 lg:row-start-1">
+                    <span class="block text-xs text-muted-foreground lg:hidden">Compilación</span>
+                    <span class="mt-1 block text-sm font-medium lg:mt-0">{{ fila.fuente === 'servidor' ? 'Servidor propio' : 'GitHub Actions' }}</span>
+                    <span *ngIf="fila.ecosistemas.length || fila.proyecto.componentes?.length" class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span *ngFor="let e of fila.ecosistemas" class="inline-flex items-center gap-1">
+                        <img [src]="e.icono" class="size-3.5 shrink-0 object-contain dark:invert" alt="" aria-hidden="true">{{ e.label }}
+                      </span>
+                      <span *ngIf="fila.proyecto.componentes?.length as cantidad" class="whitespace-nowrap"><ng-container *ngIf="fila.ecosistemas.length">· </ng-container>{{ cantidad }} {{ cantidad === 1 ? 'componente' : 'componentes' }}</span>
+                    </span>
+                  </span>
+                  <span class="min-w-0 lg:col-start-3 lg:row-start-1">
+                    <span class="mb-1 block text-xs text-muted-foreground lg:hidden">Última revisión</span>
+                    <ng-container *ngIf="fila.proyecto.ultimaRevision as revision; else sinRevision">
+                      <span uiBadge [variant]="fila.revision.variante" class="max-w-full whitespace-normal">{{ fila.revision.etiqueta }}</span>
+                      <span class="mt-1 block text-xs text-muted-foreground">
+                        {{ revision.pr ? 'PR #' + revision.pr : origen(revision) }}<ng-container *ngIf="revision.fecha"> · {{ revision.fecha | date:'dd/MM/yyyy' }}</ng-container>
+                      </span>
+                    </ng-container>
+                    <ng-template #sinRevision><span class="block text-sm text-muted-foreground">{{ fila.revision.etiqueta }}</span></ng-template>
+                  </span>
+                </span>
+                <span class="col-start-2 row-start-1 justify-self-end lg:col-start-4" uiBadge [variant]="fila.proyecto.activo ? 'success' : 'secondary'">
+                  {{ fila.proyecto.activo ? 'Activo' : 'Pausado' }}
+                </span>
+                <lucide-icon [img]="abrir" [size]="16" aria-hidden="true" class="col-start-5 row-start-1 hidden text-muted-foreground lg:block"></lucide-icon>
+              </a>
+            </li>
+          </ul>
+        </div>
+        <ng-template #sinResultados>
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-5">
+            <p class="text-sm text-muted-foreground" role="status">Ningún proyecto coincide con los filtros.</p>
+            <button uiButton variant="secondary" size="sm" type="button" (click)="limpiar()">Limpiar filtros</button>
+          </div>
+        </ng-template>
+      </ng-container>
+    </ng-container>
+    <ng-template #sinProyectos>
+      <div class="rounded-xl bg-card p-6">
+        <h2 class="text-base font-semibold">Todavía no tienes proyectos</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Agrega un repositorio para recibir sus próximas revisiones.</p>
+      </div>
+    </ng-template>
   </ng-container>
 </section>
