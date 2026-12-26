@@ -284,9 +284,9 @@ class GithubController {
     ResponseEntity<ProyectoGithub> vincular(@RequestBody Vinculo entrada, HttpServletRequest req) throws IOException {
         exigirOperacion(req);
         Usuario usuario = exigirUsuario(req);
-        if (entrada.comando != null) {
+        if (entrada.comando != null || entrada.componentes != null) {
             return sinCache(integracion.vincularServidor(usuario.id, usuario.token, entrada.instalacion,
-                entrada.repositorio, entrada.nombre, entrada.comando, entrada.salidas, entrada.rutaIcono, entrada.entorno));
+                entrada.repositorio, entrada.nombre, entrada.comando, entrada.salidas, entrada.rutaIcono, entrada.entorno, entrada.componentes));
         }
         return sinCache(integracion.vincular(usuario.id, usuario.token, entrada.instalacion, entrada.repositorio,
             entrada.nombre, entrada.workflow, entrada.patronArtefacto, entrada.rutaIcono));
@@ -408,6 +408,7 @@ class GithubController {
         public String patronArtefacto;
         public String comando;
         public String entorno;
+        public ProyectoGithub.Componente[] componentes;
         public String salidas;
         public String rutaIcono;
     }

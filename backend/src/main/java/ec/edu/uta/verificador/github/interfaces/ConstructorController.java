@@ -70,6 +70,8 @@ class ConstructorController {
         trabajo.put("reclamo", c.reclamo);
         trabajo.put("comando", c.comando);
         trabajo.put("salidas", c.salidas);
+        JsonNode componentes = catalogo.componentes(c.id);
+        if (componentes!=null) trabajo.put("componentes",componentes);
         String entorno = catalogo.delTrabajo(c.id);
         if (entorno != null) {
             trabajo.put("entorno", entorno);
@@ -79,6 +81,7 @@ class ConstructorController {
             JsonNode regla = politicas.aplicar(c, true);
             if (regla != null) {
                 trabajo.put("perfil", regla.get("perfil").asText());
+                if (regla.has("huellas")) trabajo.put("huellas",regla.get("huellas"));
                 trabajo.put("imagenAutorizada", regla.get("imagen").asText());
                 trabajo.put("autorizacion", regla.get("huella").asText());
             }

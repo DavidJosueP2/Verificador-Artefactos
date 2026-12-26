@@ -32,7 +32,7 @@ export class CatalogoEntornosComponent implements OnInit {
         this.errorCarga = errorProyecto(e,'No se pudo actualizar el catálogo.');
         return EMPTY;
       }))), takeUntilDestroyed(this.fin)
-    ).subscribe(c => { this.catalogo = c; this.errorCarga = ''; });
+    ).subscribe(c => { this.catalogo = {...c, entornos: c.entornos.filter(e => !e.jdk || !e.nodo)}; this.errorCarga = ''; });
   }
 
   protected get visibles(): Entorno[] {

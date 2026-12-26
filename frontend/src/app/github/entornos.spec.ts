@@ -18,6 +18,14 @@ describe('Selección de entorno', () => {
     expect(seleccion.resumen).toContain('Java 21');
   });
 
+  it('elige Java y Node por separado para directorios independientes', () => {
+    const simples = [...disponibles.filter(e => !e.jdk),
+      {id:'maven21',jdk:21,nodo:''} as Entorno, {id:'gradle17',jdk:17,gradle:'8.3.0',nodo:''} as Entorno];
+    expect(recomendar(simples,{archivos:[{ruta:'backend/pom.xml',java:'21'}]},'mvn package').id).toBe('maven21');
+    expect(recomendar(simples,{archivos:[{ruta:'frontend/package.json',angular:'^22'}]},'npm ci').id).toBe('node22');
+    expect(recomendar(simples,{archivos:[]},'gradle build').id).toBe('gradle17');
+  });
+
   it('respeta rangos, versiones exactas y herramientas aunque el entorno esté inactivo', () => {
     expect(recomendar(disponibles,{archivos:[{ruta:'package.json',node:'>=20 <21'}]},'').id).toBe('node20');
     expect(recomendar(disponibles,{archivos:[{ruta:'.nvmrc',node:'v18.20.8'}]},'').id).toBe('node18');

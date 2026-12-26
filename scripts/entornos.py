@@ -13,11 +13,15 @@ VERSIONES = {18: "18.20.8", 20: "20.19.5", 22: "22.22.3", 24: "24.11.0"}
 NODOS = {f"node{n}": f"node:{v}-bookworm-slim" for n, v in VERSIONES.items()}
 JAVA = {f"java{j}-node{n}": (j, n) for j in (17, 21) for n in VERSIONES}
 JAVA["gradle21-node22"] = (21, 22)
+HERRAMIENTAS = {f"maven{j}": f"maven:3.9.11-eclipse-temurin-{j}" for j in (17, 21)}
+HERRAMIENTAS.update(gradle17="gradle:8.3.0-jdk17", gradle21="gradle:8.14.3-jdk21")
 INFRA = Path(__file__).resolve().parents[1] / "infra"
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
 
 
 def etiqueta(id_):
+    if id_ in HERRAMIENTAS:
+        return HERRAMIENTAS[id_]
     if id_ in NODOS:
         return NODOS[id_]
     if id_ in JAVA:
@@ -124,7 +128,7 @@ class Gestor:
         elif self.respaldo_valido(id_, anterior, verificar=True):
             avisar("RESTAURANDO")
             docker("image", "load", "--input", str(self.copia(id_)[0]))
-        elif id_ in NODOS:
+        elif id_ in NODOS or id_ in HERRAMIENTAS:
             avisar("DESCARGANDO")
             docker("image", "pull", nombre)
         else:
@@ -162,7 +166,7 @@ class Gestor:
     def sincronizar(self):
         with self.servicio.peticion("/entornos", timeout=10) as respuesta:
             plan = json.load(respuesta)
-        self.plan = {item["id"]: item for item in plan if item["id"] in NODOS or item["id"] in JAVA}
+        self.plan = {item["id"]: item for item in plan if item["id"] in NODOS or item["id"] in JAVA or item["id"] in HERRAMIENTAS}
         for item in self.plan.values():
             id_ = item["id"]
             version, hasta = self.siguiente.get(id_, (0, 0))

@@ -276,11 +276,14 @@ class CanalConstructorTest {
     @Test
     void desdeLaSolicitudManualHastaLaDescargaDelTitular() throws Exception {
         comprobarMigracion();
+        ProyectoGithub.Componente api = new ProyectoGithub.Componente(), web = new ProyectoGithub.Componente();
+        api.nombre="API"; api.directorio=""; api.comando="node construir.js api"; api.salidas="dist/api"; api.entorno="node18";
+        web.nombre="Web"; web.directorio=""; web.comando="node construir.js web"; web.salidas="dist/web"; web.entorno="node18";
         ProyectoGithub proyecto = proyectos.guardar(new ProyectoGithub(UUID.randomUUID(), 75, 1, 321,
-            "sintetico/lote2", "Prueba sintética", 0, "entrega-{intento}", true, "node construir.js", "dist/api\ndist/web",null,"node18"));
-        assertEquals("node18",proyecto.entorno);
+            "sintetico/lote2", "Prueba sintética", 0, "entrega-{intento}", true,null,null,null,null,new ProyectoGithub.Componente[]{api,web}));
+        assertEquals(2,proyecto.componentes.length);
         mvc.perform(get("/api/github/entornos").session(sesion(75))).andExpect(status().isOk())
-            .andExpect(jsonPath("$.operador").value(true)).andExpect(jsonPath("$.entornos.length()").value(13));
+            .andExpect(jsonPath("$.operador").value(true)).andExpect(jsonPath("$.entornos.length()").value(17));
         mvc.perform(get("/api/constructor/entornos")).andExpect(status().isUnauthorized());
         assertThrows(SecurityException.class, () -> catalogo.gestionar(99,"node18","preparar"));
         assertThrows(IllegalStateException.class, () -> catalogo.gestionar(75,"node18","pausar"));
@@ -316,14 +319,15 @@ class CanalConstructorTest {
         generador.initialize(256);
         KeyPair clave = generador.generateKeyPair();
         PoliticasFirma.Solicitud s = new PoliticasFirma.Solicitud();
-        s.perfil = "npm";
+        s.perfil = "componentes";
         s.ramas = "main\nprueba/*";
         s.motivo = "Prueba de aprobación";
         s.dias = 7;
         s.accion = "APROBAR";
         s.publica = Base64.getEncoder().encodeToString(clave.getPublic().getEncoded());
         s.documento = politicas.gestionar(proyecto,"prueba",s,false).path("documento").asText();
-        assertEquals("node18",json.readTree(s.documento).path("entorno").asText());
+        assertEquals("node18",json.readTree(s.documento).at("/componentes/0/entorno").asText());
+        assertEquals(2,json.readTree(s.documento).path("huellas").size());
         String originalPreparado = s.documento;
         s.documento = originalPreparado.replace("node construir.js","node distinto.js");
         s.firma = firmar(s.documento, clave);
@@ -478,7 +482,7 @@ class CanalConstructorTest {
             agregar(zip, "package.json", "{\"name\":\"sintetico\",\"version\":\"1.0.0\",\"workspaces\":[\"apps/*\"]}");
             agregar(zip, "package-lock.json", "{\"name\":\"sintetico\",\"lockfileVersion\":3,\"packages\":{" +
                 "\"\":{\"name\":\"sintetico\",\"version\":\"1.0.0\"},\"node_modules/demo\":{\"version\":\"1.0.0\"}}}");
-            agregar(zip, "construir.js", "const fs=require('fs'); for(const dir of ['dist/api','dist/web']){" +
+            agregar(zip, "construir.js", "const fs=require('fs'); if(fs.existsSync('dist'))process.exit(1); for(const dir of ['dist/'+process.argv[2]]){" +
                 "fs.mkdirSync(dir,{recursive:true}); fs.writeFileSync(dir+'/index.js','console.log(42)');}");
         }
     }

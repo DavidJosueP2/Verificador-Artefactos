@@ -127,7 +127,7 @@ try {
         (Invoke-WebRequest $web -UseBasicParsing -TimeoutSec 5).Content -match '<app-root'
     } {
         if (!(Test-Path frontend/node_modules/.bin/ng.cmd)) { throw 'Ejecuta npm ci en frontend para instalar Angular.' }
-        Iniciar-ProcesoLocal 'angular' $env:ComSpec '/d /c npm.cmd start' (Join-Path $raiz 'frontend')
+        Iniciar-ProcesoLocal 'angular' (Get-Command node.exe -ErrorAction Stop).Source 'node_modules/@angular/cli/bin/ng.js serve --host 0.0.0.0 --proxy-config proxy.conf.json' (Join-Path $raiz 'frontend')
     } 150 $web
     $github = $false
     if ($front -and $backend) {

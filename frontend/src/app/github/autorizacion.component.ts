@@ -7,11 +7,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UiButton, UiInput } from '../ui/primitives';
-import { autorizarGithub, errorProyecto, githubApi, proyectoActivo } from './proyectos.api';
+import { Proyecto, autorizarGithub, errorProyecto, githubApi, proyectoActivo } from './proyectos.api';
 import { Respaldo, comprobarClave, crearClave, firmar } from './clave-autorizacion';
 
 type Accion = 'APROBAR' | 'REVOCAR';
-type Perfil = 'npm' | 'spring-angular';
+type Perfil = 'npm' | 'spring-angular' | 'componentes';
 interface Evento {
   accion: Accion;
   usuario: string;
@@ -22,6 +22,8 @@ interface Evento {
   version: number;
   referencias?: string[];
   perfil?: Perfil;
+  huellas?: string[];
+  componentes?: Proyecto['componentes'];
   nombre: string;
   comando?: string;
   salidas?: string[];
@@ -82,12 +84,19 @@ export class AutorizacionComponent implements OnInit {
   protected ocupado = false;
   protected readonly seguro = !!globalThis.crypto?.subtle;
 
+  protected get mixto(): boolean {
+    const partes = this.proyecto.componentes;
+    return !!partes && partes.some(c => c.entorno.startsWith('node')) && partes.some(c => !c.entorno.startsWith('node'));
+  }
+
   private readonly fin = inject(DestroyRef);
 
   ngOnInit(): void {
     void this.cargar();
-    if (this.proyecto.entorno) {
-      this.perfil = this.proyecto.entorno.startsWith('node') ? 'npm' : 'spring-angular';
+    if (this.proyecto.entorno || this.proyecto.componentes) {
+      const partes = this.proyecto.componentes;
+      this.perfil = partes ? (partes.some(c => c.entorno.startsWith('node')) && partes.some(c => !c.entorno.startsWith('node')) ? 'spring-angular' : 'componentes')
+        : this.proyecto.entorno?.startsWith('node') ? 'npm' : 'spring-angular';
       timer(4000,4000).pipe(
         filter(() => !!this.estado && !this.estado.imagenes[this.perfil] && !this.ocupado && !this.revision),
         exhaustMap(() => this.http.get<Estado>(this.url).pipe(catchError(() => EMPTY))),
@@ -123,7 +132,7 @@ export class AutorizacionComponent implements OnInit {
     this.estado = estado;
     const anterior = estado.historial.find(e => e.accion === 'APROBAR');
     if (anterior?.perfil && anterior.referencias) {
-      if (!this.proyecto.entorno) this.perfil = anterior.perfil;
+      if (!this.proyecto.entorno && (!this.proyecto.componentes || anterior.perfil === 'componentes')) this.perfil = anterior.perfil;
       this.ramas = anterior.referencias.map(r => r.replace(/^refs\/heads\//, '')).join('\n');
     }
     if (!estado.operador || !this.seguro) return;

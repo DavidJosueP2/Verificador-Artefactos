@@ -95,16 +95,17 @@ def copiar(entrada, salida, limite):
     return cantidad
 
 
-def empaquetar(espacio, salidas, entrega):
+def empaquetar(espacio, salidas, entrega, destinos=None):
     emitidas = []
     escritos = set()
     peso = 0
     with zipfile.ZipFile(entrega, "w", compression=zipfile.ZIP_DEFLATED) as zip_:
         for valor in salidas.splitlines():
-            ruta = ruta_relativa(valor)
+            raiz, prefijo = destinos[valor] if destinos else (espacio, "")
+            ruta = ruta_relativa(valor[len(prefijo)+1:] if prefijo else valor)
             if ruta.parts[0] == ".eeasa-runtime":
                 raise ValueError("Las dependencias temporales no son productos de salida.")
-            candidato = espacio
+            candidato = raiz
             for parte in ruta.parts:
                 candidato = candidato / parte
                 if candidato.is_symlink() or en_reparse(candidato):
@@ -114,7 +115,7 @@ def empaquetar(espacio, salidas, entrega):
             encontrados = recorrer(candidato) if candidato.is_dir() else (candidato,)
             total_anterior = len(escritos)
             for archivo in encontrados:
-                nombre = archivo.relative_to(espacio).as_posix()
+                nombre = (prefijo + "/" if prefijo else "") + archivo.relative_to(raiz).as_posix()
                 ruta_relativa(nombre)
                 if nombre.casefold() in escritos:
                     raise ValueError("Las salidas contienen rutas duplicadas.")
@@ -274,7 +275,7 @@ def ejecutar(espacio, comando, imagen, cache=None, red="none", salidas=None, pro
         'done; exec bash -euo pipefail -c "$1"'
     )
     try:
-        subprocess.run(base + [imagen, "bash", "-euo", "pipefail", "-c", preparar, "compilar", comando],
+        subprocess.run(base + ["--entrypoint", "bash", imagen, "-euo", "pipefail", "-c", preparar, "compilar", comando],
                        capture_output=True, timeout=45, check=True)
         if volumen:
             preparar_volumen(nombre, espacio, cache)
@@ -535,6 +536,47 @@ def validar_npm(espacio, locks, imagen):
         shutil.rmtree(prueba)
 
 
+def compilar_modulo(tarea, espacio, args, progreso, spring_angular):
+    imagen = args.imagen_java if spring_angular else args.imagen
+    cache = (args.cache_java or args.cache) if spring_angular else args.cache
+    if not tarea.get("autorizacion") and not tarea.get("entorno") and not spring_angular and re.search(r"\b(?:gradlew?|mvnw?)\b", tarea["comando"]):
+        imagen = args.imagen_java
+        cache = args.cache_java or args.cache
+    gestor = getattr(args, "gestor", None)
+    # Las vinculaciones anteriores conservan el perfil y la etiqueta del lanzador.
+    id_entorno = tarea.get("entorno") or (gestor and next(
+        (i for i in gestor.plan if entornos.etiqueta(i) == imagen), None))
+    if id_entorno:
+        imagen = entornos.etiqueta(id_entorno)
+        digest = entornos.identificar(imagen)
+        if not digest:
+            item = gestor.plan.get(id_entorno)
+            if not item:
+                gestor.sincronizar()
+                item = gestor.plan.get(id_entorno)
+            if not item:
+                raise ValueError("Entorno no disponible en el catálogo.")
+            digest = gestor.asegurar(item, lambda estado: progreso.etapa(
+                "PREPARACION", f"Entorno {id_entorno} · {estado.lower()}"))
+        if tarea.get("autorizacion") and digest != tarea.get("imagenAutorizada"):
+            raise ValueError("La imagen recuperada cambió. Revisa la autorización antes de firmar.")
+        imagen = digest
+    elif tarea.get("autorizacion"):
+        if not tarea.get("imagenAutorizada") or imagen_id(imagen) != tarea["imagenAutorizada"]:
+            raise ValueError("La imagen del constructor cambió. Revisa la autorización.")
+        imagen = tarea["imagenAutorizada"]
+    raiz = getattr(args, "dependencias", Path.home() / ".consta" / "dependencias")
+    cache = dependencias.preparar(
+        espacio, tarea, imagen, cache, raiz, getattr(args, "cuota_mib", 4096) * 1024 ** 2,
+        lambda mensaje: progreso.etapa("PREPARACION", mensaje),
+        lambda *datos: validar_npm(*datos, imagen))
+    codigo, _ = ejecutar(espacio, tarea["comando"], imagen, cache, args.red, tarea["salidas"], progreso)
+    if codigo != 0:
+        raise ValueError("Falló la compilación sin red de " + tarea.get("nombre","la entrega") + ".")
+    return imagen
+
+
+
 def procesar(servicio, job, args):
     with tempfile.TemporaryDirectory(prefix="eeasa-worker-", dir=args.trabajo) as temporal:
         base = Path(temporal)
@@ -559,44 +601,33 @@ def procesar(servicio, job, args):
                 except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
                     bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
                 progreso.etapa("PREPARACION", "Preparación de dependencias sin scripts npm.")
-                if not job.get("autorizacion") and not job.get("entorno") and not spring_angular and re.search(r"\b(?:gradlew?|mvnw?)\b", job["comando"]):
-                    imagen = args.imagen_java
-                    cache = args.cache_java or args.cache
-                gestor = getattr(args, "gestor", None)
-                # Las vinculaciones anteriores conservan el perfil y la etiqueta del lanzador.
-                id_entorno = job.get("entorno") or (gestor and next(
-                    (i for i in gestor.plan if entornos.etiqueta(i) == imagen), None))
-                if id_entorno:
-                    imagen = entornos.etiqueta(id_entorno)
-                    digest = entornos.identificar(imagen)
-                    if not digest:
-                        item = gestor.plan.get(id_entorno)
-                        if not item:
-                            gestor.sincronizar()
-                            item = gestor.plan.get(id_entorno)
-                        if not item:
-                            raise ValueError("Entorno no disponible en el catálogo.")
-                        digest = gestor.asegurar(item, lambda estado: progreso.etapa(
-                            "PREPARACION", f"Entorno {id_entorno} · {estado.lower()}"))
-                    if job.get("autorizacion") and digest != job.get("imagenAutorizada"):
-                        raise ValueError("La imagen recuperada cambió. Revisa la autorización antes de firmar.")
-                    imagen = digest
-                elif job.get("autorizacion"):
-                    if not job.get("imagenAutorizada") or imagen_id(imagen) != job["imagenAutorizada"]:
-                        raise ValueError("La imagen del constructor cambió. Revisa la autorización.")
-                    imagen = job["imagenAutorizada"]
-                raiz = getattr(args, "dependencias", Path.home() / ".consta" / "dependencias")
-                cache = dependencias.preparar(
-                    espacio, job, imagen, cache, raiz, getattr(args, "cuota_mib", 4096) * 1024 ** 2,
-                    lambda mensaje: progreso.etapa("PREPARACION", mensaje),
-                    lambda *datos: validar_npm(*datos, imagen))
-                codigo, _ = ejecutar(espacio, job["comando"], imagen, cache, args.red, job["salidas"], progreso)
-                if codigo != 0:
-                    bitacora.append(evento("La compilación se ejecutó sin red. Las descargas adicionales no están permitidas."))
-                    servicio.publicar(job, "\n".join(bitacora))
-                    return
+                destinos = {}
+                if job.get("componentes"):
+                    imagenes = []
+                    for indice, componente in enumerate(job["componentes"]):
+                        progreso.etapa("PREPARACION", f"{indice+1}/{len(job['componentes'])} · {componente['nombre']} · {componente['entorno']}")
+                        modulo = base / str(indice) / "fuente"
+                        modulo.parent.mkdir()
+                        carpeta = componente["directorio"]
+                        origen = espacio / ruta_relativa(carpeta) if carpeta else espacio
+                        if not origen.is_dir():
+                            raise ValueError("No existe el directorio de " + componente["nombre"])
+                        shutil.copytree(origen, modulo)
+                        tarea = dict(componente, id=job["id"], proyecto=job["proyecto"])
+                        if job.get("autorizacion"):
+                            tarea.update(autorizacion=job["autorizacion"], imagenAutorizada=job["huellas"][indice])
+                        digest = compilar_modulo(tarea, modulo, args, progreso, not componente["entorno"].startswith("node"))
+                        imagenes.append(digest)
+                        for salida in componente["salidas"].splitlines():
+                            nombre = carpeta + "/" + salida if carpeta else salida
+                            destinos[nombre] = (modulo.parent / "salidas" if os.name=="nt" else modulo, carpeta)
+                    imagen = "sha256:" + hashlib.sha256("\n".join(imagenes).encode()).hexdigest()
+                    if job.get("autorizacion") and imagen != job["imagenAutorizada"]:
+                        raise ValueError("El conjunto de imágenes no coincide con la autorización.")
+                else:
+                    imagen = compilar_modulo(job, espacio, args, progreso, spring_angular)
                 progreso.etapa("EMPAQUETADO", "Empaquetado de las salidas configuradas.")
-                emitidas = empaquetar(base / "salidas" if os.name == "nt" else espacio, job["salidas"], entrega)
+                emitidas = empaquetar(base / "salidas" if os.name == "nt" else espacio, job["salidas"], entrega, destinos)
                 recibo = {
                     "trabajo": str(uuid.UUID(job["id"])),
                     "sha256Fuente": sha_fuente,

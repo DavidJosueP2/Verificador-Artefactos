@@ -20,6 +20,12 @@ public final class ProyectoGithub {
     public final String salidas;
     public final String rutaIcono;
     public final String entorno;
+    public final Componente[] componentes;
+
+    public static class Componente {
+        public String nombre, directorio, comando, salidas, entorno;
+    }
+
     private static final Map<String, String> FORMATOS_ICONO;
 
     static {
@@ -52,6 +58,42 @@ public final class ProyectoGithub {
     public ProyectoGithub(UUID id, long usuario, long instalacion, long repositorio, String nombreRepositorio,
                           String nombre, long workflow, String patronArtefacto, boolean activo,
                           String comando, String salidas, String rutaIcono, String entorno) {
+        this(id,usuario,instalacion,repositorio,nombreRepositorio,nombre,workflow,patronArtefacto,activo,comando,salidas,rutaIcono,entorno,null);
+    }
+
+    public ProyectoGithub(UUID id, long usuario, long instalacion, long repositorio, String nombreRepositorio,
+                          String nombre, long workflow, String patronArtefacto, boolean activo,
+                          String comando, String salidas, String rutaIcono, String entorno, Componente[] componentes) {
+        this.componentes = componentes;
+        if (componentes != null) {
+            if (componentes.length<1 || componentes.length>12 || workflow!=0) throw new IllegalArgumentException("Define de 1 a 12 componentes.");
+            java.util.Set<String> nombres = new java.util.HashSet<>();
+            java.util.List<String> ordenes = new java.util.ArrayList<>(), rutas = new java.util.ArrayList<>();
+            for (Componente c : componentes) {
+                if (c==null || c.nombre==null || !c.nombre.matches("[\\p{L}0-9 _.-]{1,60}") || c.nombre.trim().isEmpty()
+                        || !nombres.add(c.nombre.trim().toLowerCase(Locale.ROOT)) || c.comando==null
+                        || c.entorno==null || !c.entorno.matches("(node(18|20|22|24)|(gradle|maven)(17|21))"))
+                    throw new IllegalArgumentException("Revisa el nombre único, el comando y el entorno de cada componente.");
+                c.nombre=c.nombre.trim();
+                c.directorio=c.directorio==null ? "" : c.directorio.trim();
+                if (!c.directorio.isEmpty() && (!c.directorio.matches("[a-zA-Z0-9._/-]+") || !validarSalidas(c.directorio).equals(c.directorio)))
+                    throw new IllegalArgumentException("Directorio de componente inválido.");
+                c.comando=validarComando(c.comando);
+                c.salidas=validarSalidas(c.salidas);
+                ordenes.add("["+c.nombre+" · "+c.entorno+" · "+(c.directorio.isEmpty()?".":c.directorio)+"] "+c.comando);
+                for (String salida : c.salidas.split("\n")) {
+                    String ruta=(c.directorio.isEmpty()?"":c.directorio+"/")+salida;
+                    for (String previa : rutas) {
+                        String a=previa.toLowerCase(Locale.ROOT)+"/", b=ruta.toLowerCase(Locale.ROOT)+"/";
+                        if (a.startsWith(b)||b.startsWith(a)) throw new IllegalArgumentException("Las salidas de los componentes se superponen.");
+                    }
+                    rutas.add(ruta);
+                }
+            }
+            comando=String.join("\n",ordenes);
+            salidas=String.join("\n",rutas);
+            entorno=null;
+        }
         this.entorno = comando==null ? null : entorno;
         if (usuario <= 0 || instalacion <= 0 || repositorio <= 0 || (workflow <= 0 && comando == null)
                 || !nombreRepositorio.matches("[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+")) {
@@ -70,7 +112,7 @@ public final class ProyectoGithub {
         this.workflow = workflow;
         this.patronArtefacto = patronArtefacto;
         this.activo = activo;
-        this.comando = comando == null ? null : validarComando(comando);
+        this.comando = comando == null || componentes!=null ? comando : validarComando(comando);
         this.salidas = comando == null ? null : validarSalidas(salidas);
         this.rutaIcono = validarIcono(rutaIcono);
     }

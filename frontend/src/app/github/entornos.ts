@@ -25,7 +25,7 @@ export interface Requisitos {
 }
 
 export function nombreEntorno(e: Entorno): string {
-  return [e.jdk ? 'Java ' + e.jdk : '', 'Node ' + e.nodo, e.jdk ? 'Maven 3.9.11' : '',
+  return [e.jdk ? 'Java ' + e.jdk : '', e.nodo ? 'Node ' + e.nodo : '', e.id.startsWith('maven') || (e.jdk && e.nodo) ? 'Maven 3.9.11' : '',
     e.gradle ? 'Gradle ' + e.gradle : ''].filter(Boolean).join(' · ');
 }
 
@@ -67,11 +67,11 @@ export function recomendar(entornos: Entorno[], requisitos: Requisitos, comando:
   }
   if (gradle) pistas.add('Gradle');
   else if (usaJava) pistas.add('Maven');
-  const candidatas = entornos.filter(e => Boolean(e.jdk) === usaJava && (!gradle || e.gradle)
-    && (!java.size || (java.size === 1 && java.has(e.jdk))) && rangos.every(r => satisfies(e.nodo, r)));
+  const candidatas = entornos.filter(e => Boolean(e.jdk) === usaJava && (!gradle || e.gradle) && (!usaJava || gradle || !e.id.startsWith('gradle'))
+    && (!java.size || (java.size === 1 && java.has(e.jdk))) && (!e.nodo || rangos.every(r => satisfies(e.nodo, r))));
   // Una imagen ya preparada solo desempata entre combinaciones compatibles.
   const puntos = (e: Entorno) => (e.jdk === 21 ? 100 : 0) + (e.nodo.startsWith('22.') ? 50 : 0)
-    + (!gradle && e.id === 'java21-node22' ? 10 : 0) + (e.activo ? 5 : 0) + parseInt(e.nodo,10);
+    + (!gradle && e.id === 'java21-node22' ? 10 : 0) + (e.activo ? 5 : 0) + (parseInt(e.nodo,10) || 0);
   candidatas.sort((a,b) => puntos(b) - puntos(a));
   const compatibles = candidatas.map(e => e.id);
   const resumen = Array.from(pistas).join(' · ');

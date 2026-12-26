@@ -22,6 +22,14 @@ export interface RepositorioGithub {
   administra: boolean;
 }
 
+export interface Componente {
+  nombre: string;
+  directorio: string;
+  entorno: string;
+  comando: string;
+  salidas: string;
+}
+
 export interface Proyecto {
   id: string;
   repositorio: number;
@@ -34,6 +42,7 @@ export interface Proyecto {
   comando: string | null;
   salidas: string | null;
   entorno?: string | null;
+  componentes?: Componente[];
   rutaIcono?: string | null;
 }
 
@@ -115,6 +124,7 @@ export interface Vinculo {
   comando: string | null;
   salidas: string | null;
   entorno?: string | null;
+  componentes?: Componente[];
   rutaIcono: string | null;
 }
 

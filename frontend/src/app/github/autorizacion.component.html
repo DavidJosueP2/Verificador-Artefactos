@@ -24,6 +24,10 @@
             <ng-container *ngIf="r.datos.accion === 'APROBAR'">
               <p>Ramas <strong class="break-all">{{ r.datos.referencias?.join(', ') }}</strong></p>
               <p>Válida hasta el {{ r.datos.vence | date:'dd/MM/yyyy HH:mm' }}</p>
+              <div *ngFor="let parte of r.datos.componentes; let i = index" class="grid gap-1">
+                <strong>{{ parte.nombre }} · {{ parte.entorno }}</strong>
+                <code class="break-all text-xs">{{ r.datos.huellas?.[i] }}</code>
+              </div>
               <p class="font-semibold">Comando y salidas</p>
               <pre class="whitespace-pre-wrap break-all text-xs">{{ r.datos.comando }}</pre>
               <pre class="whitespace-pre-wrap break-all text-xs">{{ r.datos.salidas?.join('\n') }}</pre>
@@ -53,19 +57,27 @@
               <p class="mt-1 text-muted-foreground">Vence el {{ e.historial[0].vence | date:'dd/MM/yyyy HH:mm' }}. Aprobar otra versión reemplaza la actual.</p>
             </div>
             <ng-container *ngIf="proyecto.activo && proyecto.comando; else sinServidor">
-              <div>
+              <div *ngFor="let parte of proyecto.componentes" class="grid gap-1 border-b border-border pb-3">
+                <strong>{{ parte.nombre }} · {{ parte.entorno }}</strong>
+                <span>Directorio de trabajo · {{ parte.directorio || 'Raíz' }}</span>
+                <pre class="whitespace-pre-wrap break-all">{{ parte.comando }}</pre>
+                <p class="text-muted-foreground">Salidas</p>
+                <pre class="whitespace-pre-wrap break-all">{{ parte.salidas }}</pre>
+              </div>
+              <div *ngIf="!proyecto.componentes">
                 <p class="mb-1 font-semibold">Comando de compilación</p>
                 <pre class="whitespace-pre-wrap break-all font-mono text-sm">{{ proyecto.comando }}</pre>
               </div>
-              <div>
+              <div *ngIf="!proyecto.componentes">
                 <p class="mb-1 font-semibold">Archivos o carpetas de salida</p>
                 <pre class="whitespace-pre-wrap break-all font-mono text-sm">{{ proyecto.salidas }}</pre>
               </div>
               <div class="grid gap-4 sm:grid-cols-2">
                 <label class="grid gap-2 font-semibold">Perfil del constructor
-                  <select uiNativeSelect [(ngModel)]="perfil" [disabled]="!!proyecto.entorno">
-                    <option value="npm">Node.js y npm</option>
-                    <option value="spring-angular">Spring Boot y Angular</option>
+                  <select uiNativeSelect [(ngModel)]="perfil" [disabled]="!!proyecto.entorno || (!!proyecto.componentes && !mixto)">
+                    <option *ngIf="proyecto.componentes" value="componentes">Por componentes</option>
+                    <option *ngIf="!proyecto.componentes" value="npm">Node.js y npm</option>
+                    <option *ngIf="!proyecto.componentes || mixto" value="spring-angular">Spring Boot y Angular</option>
                   </select>
                 </label>
                 <label class="grid gap-2 font-semibold">Vigencia en días
@@ -73,7 +85,7 @@
                 </label>
               </div>
               <p *ngIf="proyecto.entorno">Entorno <strong>{{ proyecto.entorno }}</strong> · <a class="underline" [routerLink]="['/proyectos', proyecto.id, 'configuracion']">Cambiar en Configuración</a></p>
-              <p *ngIf="e.imagenes[perfil] as imagen; else sinImagen" class="break-all font-mono text-xs text-muted-foreground">Docker · {{ imagen }}</p>
+              <p *ngIf="e.imagenes[perfil] as imagen; else sinImagen" class="break-all font-mono text-xs text-muted-foreground">{{ proyecto.componentes ? 'Conjunto de imágenes' : 'Docker' }} · {{ imagen }}</p>
               <ng-template #sinImagen><p role="status">La imagen aún no está lista. <a routerLink="/entornos" target="_blank" rel="noopener" class="underline">Consultar preparación</a></p></ng-template>
               <p *ngIf="!e.claveConstructor" role="alert">El servidor aún no tiene configurada la huella de Cosign.</p>
               <label class="grid gap-2 font-semibold">Ramas autorizadas

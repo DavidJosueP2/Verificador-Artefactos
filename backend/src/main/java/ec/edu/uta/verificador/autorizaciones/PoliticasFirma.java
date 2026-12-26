@@ -64,7 +64,34 @@ public class PoliticasFirma {
         return valor!=null && valor.matches("sha256:[a-f0-9]{64}");
     }
 
+    private String conjunto(ProyectoGithub p, boolean nueva, ObjectNode documento) {
+        java.util.List<String> huellas=new ArrayList<>();
+        for (ProyectoGithub.Componente c:p.componentes) {
+            String id=catalogo.imagen(c.entorno,c.entorno.startsWith("node")?"npm":"spring-angular",nueva);
+            if (!digest(id)) return null;
+            huellas.add(id);
+        }
+        if (documento!=null) {
+            documento.set("componentes",json.valueToTree(p.componentes));
+            documento.set("huellas",json.valueToTree(huellas));
+        }
+        return "sha256:"+hash(String.join("\n",huellas));
+    }
+
+    private String perfilComponentes(ProyectoGithub p) {
+        boolean java=false,node=false;
+        for (ProyectoGithub.Componente c:p.componentes) {
+            if (c.entorno.startsWith("node")) node=true;
+            else java=true;
+        }
+        return java && node ? "spring-angular" : "componentes";
+    }
+
     private ObjectNode imagenes(ProyectoGithub p) {
+        if (p.componentes!=null) {
+            String huella=conjunto(p,true,null);
+            return json.createObjectNode().put("componentes",huella).put(perfilComponentes(p),huella);
+        }
         if (p.entorno != null) return json.createObjectNode()
             .put("npm",catalogo.imagen(p.entorno,"npm",true))
             .put("spring-angular",catalogo.imagen(p.entorno,"spring-angular",true));
@@ -108,9 +135,9 @@ public class PoliticasFirma {
         }
         exigir("APROBAR".equals(s.accion) && p.activo && p.comando!=null,"Se requiere una construcción activa de servidor propio.");
         exigir(constructor.matches("[a-f0-9]{64}"),"Falta configurar la clave del constructor.");
-        exigir("npm".equals(s.perfil)||"spring-angular".equals(s.perfil),"Perfil desconocido.");
+        exigir(p.componentes!=null ? ("componentes".equals(s.perfil)||perfilComponentes(p).equals(s.perfil)) : "npm".equals(s.perfil)||"spring-angular".equals(s.perfil),"Perfil desconocido.");
         if (p.entorno!=null) d.put("entorno",p.entorno);
-        String imagen=imagenes(p).path(s.perfil).asText("");
+        String imagen=p.componentes!=null ? conjunto(p,true,d) : imagenes(p).path(s.perfil).asText("");
         exigir(digest(imagen),"El worker aún no comunicó la imagen de este perfil. Comprueba que esté actualizado.");
         exigir(s.dias>=1 && s.dias<=365,"La vigencia debe ser de 1 a 365 días.");
         exigir(s.ramas!=null && s.ramas.length()<=5000,"Indica las ramas de la autorización.");
@@ -173,7 +200,8 @@ public class PoliticasFirma {
         if (!Instant.parse(d.path("vence").asText()).isAfter(Instant.now())) return "VENCIDA";
         if (!Objects.equals(p.entorno,d.path("entorno").asText(null))) return "CAMBIOS";
         String perfil=d.path("perfil").asText();
-        String imagen = p.entorno==null ? imagenes(p).path(perfil).asText() : catalogo.imagen(p.entorno,perfil,false);
+        if (p.componentes!=null && !json.valueToTree(p.componentes).equals(d.path("componentes"))) return "CAMBIOS";
+        String imagen = p.componentes!=null ? conjunto(p,false,null) : p.entorno==null ? imagenes(p).path(perfil).asText() : catalogo.imagen(p.entorno,perfil,false);
         if (!d.path("imagen").asText().equals(imagen)) return "IMAGEN_CAMBIADA";
         return "VIGENTE";
     }
@@ -199,7 +227,7 @@ public class PoliticasFirma {
         List<ObjectNode> eventos=historial(p.id);
         Instant fecha=Instant.now();
         if (confirmar) {
-            exigir(s.documento!=null && s.documento.length()<30000 && s.firma!=null && s.firma.length()<200,"Firma incompleta.");
+            exigir(s.documento!=null && s.documento.length()<60000 && s.firma!=null && s.firma.length()<200,"Firma incompleta.");
             try { fecha=Instant.parse(json.readTree(s.documento).path("fecha").asText()); }
             catch (Exception e) { throw new IllegalArgumentException("Documento inválido."); }
             exigir(!fecha.isAfter(Instant.now()) && fecha.isAfter(Instant.now().minusSeconds(300)),"La revisión caducó. Vuelve a prepararla.");
@@ -227,6 +255,7 @@ public class PoliticasFirma {
         JsonNode d=ultima(historial(p.id));
         if (!"VIGENTE".equals(vigencia(p,config,d)) || !incluye(d,c.referencia)
             || !c.comando.equals(p.comando) || !c.salidas.equals(p.salidas)
+            || !Objects.equals(p.componentes==null ? null : json.valueToTree(p.componentes),catalogo.componentes(c.id))
             || !Objects.equals(p.entorno,catalogo.delTrabajo(c.id))) return null;
         String huella=d.path("huella").asText();
         if (reclamar) {

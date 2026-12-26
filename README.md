@@ -157,6 +157,21 @@ En el servidor de verificación, el operador genera el par cifrado con `cosign g
 | `VERIFICADOR_CONSTRUCTOR_FIRMA_PASSWORD` | Contraseña entregada al proceso por el almacén de secretos |
 | `VERIFICADOR_CONSTRUCTOR_FIRMA_HUELLA` | Huella pública SHA-256 autorizada por el operador |
 
+### Compilación por componentes
+
+En **Configuración → Servidor propio** añade una fila por componente. El directorio de trabajo vacío indica la raíz. Cada paso recibe su propia copia del directorio seleccionado, prepara sus dependencias y compila sin red. Los pasos se ejecutan en orden y no comparten los archivos generados. Si falta una salida o falla un comando, se cancela la entrega completa. Los directorios de salida se indican respecto al directorio de trabajo. Se conserva el prefijo de cada módulo en el ZIP final. Los proyectos admiten hasta doce componentes y doce rutas de salida en total, sin solapamientos.
+
+| Componente | Directorio | Entorno | Comando | Salida |
+|---|---|---|---|---|
+| Backend | backend | Maven con Java 21 | `mvn -B -o -DskipTests package` | `target/Backend-0.0.1-SNAPSHOT.jar` |
+| Frontend | frontend | Node 22 | `npm ci --offline --no-audit --no-fund && npm run build` | `dist/frontend/browser` |
+
+En FORIS, deja el directorio vacío en ambos componentes para acceder al archivo de bloqueo compartido. Usa `npm ci --offline --no-audit --no-fund && npm run build --workspace apps/api` para la API y cambia el último argumento a `apps/web` para la web. Las salidas son `apps/api/dist` y `apps/web/dist`. Verifica si algún paquete compartido requiere un paso previo y añádelo al comando correspondiente.
+
+La interfaz propone versiones leyendo manifiestos de la rama predeterminada. Puedes ajustar la selección antes de guardar. En **Entornos** puedes preparar, verificar y pausar los perfiles de una sola herramienta. El worker mantiene las copias en `~/.consta/imagenes` y recupera las imágenes activas. Con una copia ausente o inválida, intenta descargar la versión correspondiente. Las configuraciones anteriores conservan su ejecución hasta guardar la separación. Un cambio de configuración o de huella requiere renovar la autorización.
+
+La revisión conserva un único SBOM de manifiestos del repositorio, una entrega y una autorización que vincula los componentes y las huellas ordenadas. Para la combinación Spring Boot y Angular conserva el perfil específico que exige evidencias de ambos. Para otras combinaciones selecciona **Por componentes**.
+
 ### Autorizaciones de firma desde la interfaz
 
 Al instalar el servidor Windows por primera vez, ejecuta `./scripts/proteger-autoridad.ps1 -CuentaGithub 123456` con el ID numérico real de la cuenta autorizadora. Hazlo como el usuario del backend. El script limita el acceso a las credenciales del piloto, a los antiguos archivos de configuración y al directorio de confianza `~/.consta/autoridad`. El archivo `operadores` identifica a los autorizadores permitidos, con un ID por línea. La asignación de este rol es una operación de administración del servidor. Es independiente de cada alta de proyecto.

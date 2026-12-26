@@ -105,7 +105,7 @@ def preparar_java(espacio, java, imagen, raiz, copia, semilla, avisar, comando, 
     nombre = "consta-java-" + uuid.uuid4().hex
     trabajo = "/trabajo/proyecto"
     home = trabajo + "/.eeasa-runtime"
-    script = Path(__file__).with_name("espejo-java.cjs").read_text(encoding="utf-8")
+    script = Path(__file__).with_name("Espejo.java").read_text(encoding="utf-8")
     exportar = 'mkdir .consta-export; for d in .m2 gradle; do if [ -d "$HOME/$d" ]; then mv "$HOME/$d" .consta-export/; fi; done'
     argumentos = ["docker", "create", "-i", "--name", nombre, "--pull", "never", "--network", "none",
                   "--read-only", "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
@@ -113,7 +113,9 @@ def preparar_java(espacio, java, imagen, raiz, copia, semilla, avisar, comando, 
                   "--volume", "/trabajo", "--workdir", trabajo, "--env", "HOME=" + home,
                   "--env", "GRADLE_USER_HOME=" + home + "/gradle",
                   "--env", "MAVEN_OPTS=-Duser.home=" + home + " -Dmaven.repo.local=" + home + "/.m2/repository",
-                  imagen, "node", "-e", script, pasos + " || exit 1; " + exportar]
+                  "--entrypoint", "bash", imagen, "-ec",
+                  'printf "%s" "$1" > /tmp/Espejo.java; exec java /tmp/Espejo.java "$2"',
+                  "espejo", script, pasos + " || exit 1; " + exportar]
     avisar("Resolución Java aislada · Maven Central · sin red en el contenedor.")
     contadores = [0, 0]
     try:
