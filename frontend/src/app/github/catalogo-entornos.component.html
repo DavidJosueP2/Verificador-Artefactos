@@ -15,6 +15,7 @@
         <ui-select *ngFor="let filtro of filtros" variant="chip" class="max-w-full" [label]="filtro.etiqueta"
           [chipIcon]="filtro.icono" [options]="filtro.opciones" [clearable]="true" [multiple]="true"
           [(ngModel)]="seleccion[filtro.campo]"></ui-select>
+        <ui-clear-filters [active]="filtrosActivos" (clear)="limpiar()"></ui-clear-filters>
       </div>
       <span uiBadge [variant]="c.conectado ? 'success' : 'secondary'">{{ c.conectado ? 'Constructor conectado' : 'Sin contacto reciente' }}</span>
     </div>

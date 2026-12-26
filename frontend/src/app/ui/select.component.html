@@ -1,20 +1,22 @@
-<div class="select-field" [class.select-chip]="variant === 'chip'" [class.select-chip-active]="variant === 'chip' && selectedLabels.length > 0">
+<div class="select-field" [class.select-chip]="variant === 'chip'" [class.select-chip-active]="variant === 'chip' && selectedLabels.length > 0"
+  [class.select-chip-clearable]="variant === 'chip' && clearable && selectedLabels.length > 0">
   <label class="ui-label" [class.sr-only]="variant === 'chip' || hideLabel" [id]="id + '-label'" [for]="id + '-trigger'">{{ label }}</label>
   <button #trigger cdkOverlayOrigin #origin="cdkOverlayOrigin"
     class="select-trigger" type="button" [id]="id + '-trigger'" [disabled]="isDisabled"
-    [attr.aria-labelledby]="variant === 'chip' ? id + '-value' : id + '-label ' + id + '-value'"
+    [attr.aria-labelledby]="variant === 'field' ? id + '-label ' + id + '-value' : null"
+    [attr.aria-label]="variant === 'chip' ? chipAriaLabel : null"
     [attr.aria-haspopup]="hasSearch ? 'dialog' : 'listbox'" [attr.aria-expanded]="open"
     [attr.aria-controls]="open ? id + (hasSearch ? '-panel' : '-list') : null"
-    (click)="toggle()" (keydown)="openFromKeyboard($event)" (blur)="blurTrigger()">
+    (click)="toggle($event)" (keydown)="openFromKeyboard($event)" (blur)="blurTrigger()">
     <lucide-icon *ngIf="(variant === 'chip' ? chipIcon : null) as icon" [img]="icon" [size]="14"
       class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
     <img *ngIf="selectedIcon as icono" [src]="icono" class="select-option-icon dark:invert" alt="" aria-hidden="true">
     <ng-container *ngIf="selectedLabels as labels">
       <span class="select-trigger-value" [id]="id + '-value'" [class.select-placeholder]="variant === 'field' && !labels.length"
-        [title]="labels.join(', ')">{{ variant === 'chip' ? label + (labels.length ? ': ' + labels.join(', ') : '') : (labels.join(', ') || placeholder) }}</span>
-      <span *ngIf="multiple && labels.length > 1" class="select-count" aria-hidden="true">{{ labels.length }}</span>
+        [title]="labels.join(', ')">{{ variant === 'chip' ? chipText(labels) : (labels.join(', ') || placeholder) }}</span>
+      <span *ngIf="compactChip ? labels.length > 0 : multiple && labels.length > 1" class="select-count" aria-hidden="true">{{ labels.length }}</span>
     </ng-container>
-    <lucide-icon *ngIf="variant === 'field' || !selectedLabels.length" [img]="arrowIcon" class="select-arrow"
+    <lucide-icon *ngIf="variant === 'field' || !clearable || !selectedLabels.length" [img]="arrowIcon" class="select-arrow"
       [size]="variant === 'chip' ? 12 : 16" aria-hidden="true"></lucide-icon>
   </button>
   <button *ngIf="variant === 'chip' && clearable && selectedLabels.length" type="button" class="select-chip-clear"
@@ -32,7 +34,7 @@
   (attach)="focusPopup()" (overlayOutsideClick)="outside($event)">
   <div class="select-panel" [id]="id + '-panel'" [attr.role]="hasSearch ? 'dialog' : null"
     [attr.aria-labelledby]="hasSearch ? id + '-heading' : null"
-    (keydown)="onPopupKey($event)" (focusout)="leavePopup($event)">
+    (keydown)="onPopupKey($event)" (pointerdown)="keyboardNavigation = false" (focusout)="leavePopup($event)">
     <div class="select-caption" [id]="id + '-heading'">{{ label }}</div>
     <label class="select-search" *ngIf="hasSearch">
       <lucide-icon [img]="searchIcon" [size]="16" aria-hidden="true"></lucide-icon>
@@ -42,7 +44,8 @@
         [attr.aria-activedescendant]="activeIndex >= 0 ? id + '-option-' + activeIndex : null"
         (input)="filter($event)">
     </label>
-    <ul class="select-options" role="listbox" [id]="id + '-list'" [attr.aria-labelledby]="id + '-heading'"
+    <ul class="select-options" [class.select-keyboard]="keyboardNavigation" (pointermove)="keyboardNavigation = false"
+      role="listbox" [id]="id + '-list'" [attr.aria-labelledby]="id + '-heading'"
       [attr.aria-multiselectable]="multiple ? 'true' : null" [attr.aria-required]="required ? 'true' : null"
       [attr.tabindex]="hasSearch ? null : 0"
       [attr.aria-activedescendant]="!hasSearch && activeIndex >= 0 ? id + '-option-' + activeIndex : null">

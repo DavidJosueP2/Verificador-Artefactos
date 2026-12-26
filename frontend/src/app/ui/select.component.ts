@@ -65,6 +65,7 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
   protected readonly scrollStrategy = this.overlay.scrollStrategies.reposition({ scrollThrottle: 16 });
   protected visibleOptions: readonly SelectRow<T>[] = [];
   protected activeIndex = -1;
+  protected keyboardNavigation = false;
   protected query = '';
   protected open = false;
   protected panelWidth = '';
@@ -82,6 +83,21 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
 
   protected get isDisabled(): boolean { return this.inputDisabled || this.formDisabled; }
   protected get hasSearch(): boolean { return this.multiple || this.searchable; }
+
+  protected get compactChip(): boolean { return this.variant === 'chip' && (this.clearable || this.multiple); }
+
+  protected get chipAriaLabel(): string {
+    const labels = this.selectedLabels;
+    const texto = this.chipText(labels);
+    return this.compactChip && labels.length
+      ? `${texto}, ${labels.length} ${labels.length === 1 ? 'opción seleccionada' : 'opciones seleccionadas'}` : texto;
+  }
+
+  protected chipText(labels: readonly string[]): string {
+    if (!labels.length) return this.label;
+    const visibles = this.compactChip ? labels.slice(0, 2) : labels;
+    return this.label + ': ' + visibles.join(', ') + (this.compactChip && labels.length > 2 ? '…' : '');
+  }
 
   protected get selectedLabels(): string[] {
     return this.items.filter(option => this.isSelected(option)).map(option => option.label);
@@ -123,15 +139,15 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
     if (bounds.bottom <= 0 || bounds.top >= this.document.documentElement.clientHeight) this.close(false);
   }
 
-  protected toggle(): void {
+  protected toggle(event: MouseEvent): void {
     if (this.open) this.close(true);
-    else this.show();
+    else this.show(false, event.detail === 0);
   }
 
   protected openFromKeyboard(event: KeyboardEvent): void {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
-    this.show(event.key === 'ArrowUp');
+    this.show(event.key === 'ArrowUp', true);
   }
 
   protected focusPopup(): void {
@@ -197,6 +213,7 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
 
   protected onPopupKey(event: KeyboardEvent): void {
     if (event.isComposing) return;
+    this.keyboardNavigation = true;
     switch (event.key) {
       case 'Escape':
         event.preventDefault();
@@ -232,8 +249,9 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
     }
   }
 
-  private show(last = false): void {
+  private show(last = false, keyboard = false): void {
     if (this.open || this.isDisabled) return;
+    this.keyboardNavigation = keyboard;
     this.query = '';
     this.typeahead = '';
     this.lastKeyTime = 0;

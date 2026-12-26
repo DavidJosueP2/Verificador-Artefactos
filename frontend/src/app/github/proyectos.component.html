@@ -30,6 +30,7 @@
             <ui-select *ngFor="let filtro of filtros" variant="chip" class="max-w-full" [label]="filtro.etiqueta"
               [chipIcon]="filtro.icono" [options]="filtro.opciones" [multiple]="true" [clearable]="true"
               [(ngModel)]="seleccion[filtro.campo]"></ui-select>
+            <ui-clear-filters [active]="filtrosActivos" (clear)="limpiar()"></ui-clear-filters>
           </div>
           <p class="ms-auto text-xs text-muted-foreground tabular-nums" role="status">
             {{ filtrados.length === lista.length ? lista.length : filtrados.length + ' de ' + lista.length }} {{ lista.length === 1 ? 'proyecto' : 'proyectos' }}
@@ -55,9 +56,8 @@
                     <span class="block text-xs text-muted-foreground lg:hidden">Compilación</span>
                     <span class="mt-1 block text-sm font-medium lg:mt-0">{{ fila.fuente === 'servidor' ? 'Servidor propio' : 'GitHub Actions' }}</span>
                     <span *ngIf="fila.ecosistemas.length || fila.proyecto.componentes?.length" class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                      <span *ngFor="let e of fila.ecosistemas" class="inline-flex items-center gap-1">
-                        <img [src]="e.icono" class="size-3.5 shrink-0 object-contain dark:invert" alt="" aria-hidden="true">{{ e.label }}
-                      </span>
+                      <img *ngFor="let e of fila.ecosistemas" [src]="e.icono" class="size-4 shrink-0 object-contain dark:invert"
+                        [alt]="e.label" [title]="e.label">
                       <span *ngIf="fila.proyecto.componentes?.length as cantidad" class="whitespace-nowrap"><ng-container *ngIf="fila.ecosistemas.length">· </ng-container>{{ cantidad }} {{ cantidad === 1 ? 'componente' : 'componentes' }}</span>
                     </span>
                   </span>

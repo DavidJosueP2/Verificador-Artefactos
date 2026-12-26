@@ -6,13 +6,14 @@ import { RouterLink } from '@angular/router';
 import { Activity, Coffee, Layers3 } from 'lucide-angular';
 import { EMPTY, catchError, exhaustMap, finalize, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { UiClearFilters } from '../ui/clear-filters.component';
 import { UiSelect } from '../ui/select.component';
 import { Catalogo, Entorno, ecosistemaEntorno, estadosEntorno, iconoEcosistema, iconoEntorno, nombreEntorno } from './entornos';
 import { ProyectosApi, autorizarGithub, errorProyecto } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiBadge, UiSelect],
+  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiBadge, UiSelect, UiClearFilters],
   templateUrl: './catalogo-entornos.component.html',
 })
 export class CatalogoEntornosComponent implements OnInit {
@@ -60,6 +61,12 @@ export class CatalogoEntornosComponent implements OnInit {
   }
 
   protected identificar(_:number, e: Entorno): string { return e.id; }
+
+  protected get filtrosActivos(): boolean {
+    return Object.values(this.seleccion).some(valores => !!valores?.length);
+  }
+
+  protected limpiar(): void { this.seleccion = {}; }
 
   protected gestionar(e: Entorno, accion:'preparar'|'pausar'): void {
     this.enviando = e.id;

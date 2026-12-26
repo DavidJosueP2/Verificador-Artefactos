@@ -4,11 +4,12 @@ import { Overlay } from '@angular/cdk/overlay';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Input, OnChanges, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Download, Layers3, LucideAngularModule, Network, ScrollText, Table2, Workflow } from 'lucide-angular';
 import { catchError, combineLatest, map, of, ReplaySubject, startWith, Subject, switchMap, timer, exhaustMap, takeWhile } from 'rxjs';
 import { UiColumn, UiColumnFilter, UiDataTable, UiTableRow } from '../ui/collections';
 import { UiButton } from '../ui/primitives';
+import { UiClearFilters } from '../ui/clear-filters.component';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { DatosDetalleSbom, DetalleComponenteSbomComponent } from './detalle-componente-sbom.component';
 import { archivosSbom, ComponenteSbom, InventarioSbom, leerSbom, OrigenSbom, relacionesSbom } from './sbom-cyclonedx';
@@ -65,7 +66,7 @@ const fuentesSbom = [
 @Component({
   selector: 'app-sbom-revision',
   standalone: true,
-  imports: [CommonModule, DialogModule, FormsModule, RouterLink, LucideAngularModule, SbomGrafoComponent, UiButton, UiDataTable, UiSelect],
+  imports: [CommonModule, DialogModule, FormsModule, RouterLink, LucideAngularModule, SbomGrafoComponent, UiButton, UiDataTable, UiSelect, UiClearFilters],
   templateUrl: './sbom-revision.component.html',
 })
 export class SbomRevisionComponent implements OnChanges {
@@ -160,7 +161,7 @@ export class SbomRevisionComponent implements OnChanges {
     );
   }));
 
-  constructor(private http: HttpClient, private ruta: ActivatedRoute, private dialog: Dialog, private overlay: Overlay,
+  constructor(private http: HttpClient, private ruta: ActivatedRoute, private router: Router, private dialog: Dialog, private overlay: Overlay,
               destroy: DestroyRef) {
     destroy.onDestroy(() => this.detalle?.close());
   }
@@ -222,5 +223,19 @@ export class SbomRevisionComponent implements OnChanges {
       key,
       value: opciones.map(opcion => opcion || null),
     }));
+  }
+
+  protected get filtrosActivos(): boolean {
+    return !!this.busqueda.trim() || this.filtros.length > 0;
+  }
+
+  protected limpiarFiltros(): void {
+    this.busqueda = '';
+    this.seleccion = {};
+    this.filtros = [];
+    if (this.ruta.snapshot.queryParamMap.has('componente')) {
+      void this.router.navigate([], { relativeTo: this.ruta, queryParamsHandling: 'merge',
+        queryParams: { componente: null }, replaceUrl: true });
+    }
   }
 }

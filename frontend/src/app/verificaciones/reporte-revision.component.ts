@@ -9,6 +9,7 @@ import { catchError, EMPTY, exhaustMap, Subscription, takeWhile, throwError, tim
 import type { ProgresoConstruccion } from '../github/proyectos.api';
 import { filterTableRows, UiColumn, UiPagination } from '../ui/collections';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { UiClearFilters } from '../ui/clear-filters.component';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { DecisionRevision, decisionesRevision, variantesControl } from './estado-revision';
 import { archivosSbom, OrigenSbom } from './sbom-cyclonedx';
@@ -66,7 +67,7 @@ export const verificacionesApi = '/verificador-artefactos/api/verificaciones';
   selector: 'app-reporte-revision',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, UiBadge, UiButton, UiSelect,
-    UiPagination, SbomRevisionComponent],
+    UiPagination, UiClearFilters, SbomRevisionComponent],
   templateUrl: './reporte-revision.component.html',
 })
 export class ReporteRevisionComponent implements OnChanges {
@@ -212,6 +213,16 @@ export class ReporteRevisionComponent implements OnChanges {
   protected filtrarControles(campo: CampoFiltroControl, valores: readonly string[] | null): void {
     if (valores?.length) this.seleccionControl[campo] = valores;
     else delete this.seleccionControl[campo];
+    this.paginaControl = 1;
+  }
+
+  protected get filtrosControlActivos(): boolean {
+    return !!this.busquedaControl.trim() || Object.values(this.seleccionControl).some(valores => !!valores?.length);
+  }
+
+  protected limpiarControles(): void {
+    this.busquedaControl = '';
+    this.seleccionControl = {};
     this.paginaControl = 1;
   }
 

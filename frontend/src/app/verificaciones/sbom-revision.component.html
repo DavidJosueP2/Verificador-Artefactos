@@ -100,6 +100,7 @@
               <ui-select *ngFor="let filtro of camposFiltro" variant="chip" class="max-w-full" [label]="filtro.etiqueta" [chipIcon]="filtro.icono"
                 [options]="opciones[filtro.campo]" [clearable]="true" [multiple]="true"
                 [ngModel]="seleccion[filtro.campo] ?? null" (ngModelChange)="filtrar(filtro.campo, $event)"></ui-select>
+              <ui-clear-filters [active]="filtrosActivos" (clear)="limpiarFiltros()"></ui-clear-filters>
             </div>
           </div>
           <div class="inline-flex items-center gap-1 rounded-control bg-card p-1" role="group" aria-label="Vista de componentes">

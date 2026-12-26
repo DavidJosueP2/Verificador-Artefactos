@@ -36,14 +36,14 @@
       <label class="ui-field w-32"><span class="ui-label">Versión exacta</span>
         <input type="search" class="ui-input" [value]="filtros['version'] || ''" #version></label>
       <button uiButton size="sm" type="submit">Buscar</button>
-      <a uiButton size="sm" variant="ghost" routerLink="/inventario" [queryParams]="{ambito}">Limpiar filtros</a>
       <ui-select class="sm:ms-auto" variant="chip" label="Orden" [options]="ordenes" [ngModel]="filtros['orden'] || 'nombre'"
         [ngModelOptions]="{standalone:true}" (ngModelChange)="cambiar('orden',$event)"></ui-select>
     </form>
-    <div class="mb-4 flex flex-wrap gap-2">
+    <div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filtros de inventario">
       <ui-select *ngFor="let filtro of v.chips" variant="chip" [label]="filtro.label" [options]="filtro.opciones"
         [clearable]="true" [searchable]="filtro.opciones.length > 7" [ngModel]="filtros[filtro.clave]"
         (ngModelChange)="cambiar(filtro.clave,$event)"></ui-select>
+      <ui-clear-filters [active]="filtrosActivos" (clear)="limpiarFiltros(termino, version)"></ui-clear-filters>
     </div>
     <div class="ui-table-wrapper" *ngIf="d.filas.length; else vacio">
       <table class="ui-table" aria-label="Versiones de componentes">

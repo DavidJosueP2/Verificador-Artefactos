@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, Observable, of, switchMap } from 'rxjs';
 import { UiPagination } from '../ui/collections';
 import { UiButton } from '../ui/primitives';
+import { UiClearFilters } from '../ui/clear-filters.component';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { api, Aparicion, AvisosComponent, Base, estadoComponente, estados, niveles } from './sca';
 
@@ -33,7 +34,7 @@ const lista = (mapa: Record<string, string>) => Object.entries(mapa).map(([value
 @Component({
   standalone: true,
   selector: 'app-inventario',
-  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiPagination, UiSelect, AvisosComponent],
+  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiPagination, UiSelect, UiClearFilters, AvisosComponent],
   templateUrl: './inventario.component.html',
 })
 export class InventarioComponent {
@@ -86,5 +87,16 @@ export class InventarioComponent {
   protected cambiar(clave: string, valor: string | null): void {
     void this.router.navigate([], { relativeTo: this.ruta, queryParamsHandling: 'merge',
       queryParams: { pagina: null, [clave]: valor || null }, replaceUrl: true });
+  }
+
+  protected get filtrosActivos(): boolean {
+    return Object.entries(this.filtros).some(([clave, valor]) =>
+      clave !== 'ambito' && clave !== 'pagina' && !!valor && !(clave === 'orden' && valor === 'nombre'));
+  }
+
+  protected limpiarFiltros(termino: HTMLInputElement, version: HTMLInputElement): void {
+    termino.value = '';
+    version.value = '';
+    void this.router.navigate([], { relativeTo: this.ruta, queryParams: { ambito: this.ambito }, replaceUrl: true });
   }
 }

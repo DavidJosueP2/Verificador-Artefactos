@@ -101,6 +101,7 @@
                 [clearable]="true" [multiple]="true" [ngModel]="seleccionControl[filtro.campo] ?? null"
                 (ngModelChange)="filtrarControles(filtro.campo, $event)"></ui-select>
             </ng-container>
+            <ui-clear-filters [active]="filtrosControlActivos" (clear)="limpiarControles()"></ui-clear-filters>
           </div>
         </div>
         <ng-container *ngIf="controlesFiltrados as filtrados">

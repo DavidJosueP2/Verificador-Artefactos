@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Activity, ChevronRight, GitBranch, History, Layers3, LucideAngularModule, Plus, Search } from 'lucide-angular';
 import { UiBadge, UiButton } from '../ui/primitives';
+import { UiClearFilters } from '../ui/clear-filters.component';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { EstadoVisual } from '../verificaciones/estado-revision';
 import { EcosistemaEntorno, iconoEcosistema } from './entornos';
@@ -26,7 +27,7 @@ interface FilaProyecto {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, UiBadge, UiButton, UiSelect, IconoProyectoComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, UiBadge, UiButton, UiSelect, UiClearFilters, IconoProyectoComponent],
   templateUrl: './proyectos.component.html',
 })
 export class ProyectosComponent implements OnInit {
@@ -94,6 +95,10 @@ export class ProyectosComponent implements OnInit {
   protected limpiar(): void {
     this.busqueda = '';
     this.seleccion = {};
+  }
+
+  protected get filtrosActivos(): boolean {
+    return !!this.busqueda.trim() || Object.values(this.seleccion).some(valores => !!valores?.length);
   }
 
   protected identificar(_: number, fila: FilaProyecto): string { return fila.proyecto.id; }
