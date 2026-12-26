@@ -115,16 +115,15 @@
             </label>
             <div *ngIf="sugerencia(c) as rec" class="grid min-w-0 gap-2 sm:col-span-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <label for="entorno-componente" class="font-semibold">Entorno de compilación</label>
+                <p class="font-semibold">Entorno de compilación</p>
                 <a routerLink="/entornos" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs underline underline-offset-4">
                   Ver catálogo <lucide-icon [img]="externo" [size]="13" aria-hidden="true"></lucide-icon>
                 </a>
               </div>
-              <select uiNativeSelect id="entorno-componente" name="entorno{{i}}" [ngModel]="c.entorno"
-                (ngModelChange)="elegir(c,$event)" [disabled]="cargandoEntornos" required>
-                <option value="" disabled>{{ cargandoEntornos ? 'Cargando entornos…' : 'Selecciona un entorno' }}</option>
-                <option *ngFor="let e of entornos" [value]="e.id">{{ nombreEntorno(e) }}{{ repositorio && !cargando && !detectando && rec.id===e.id ? ' · Recomendado' : '' }}{{ e.activo ? ' · '+estadosEntorno[e.estado] : '' }}</option>
-              </select>
+              <ui-select id="entorno-componente" label="Entorno de compilación" name="entorno{{i}}" [hideLabel]="true"
+                [placeholder]="cargandoEntornos ? 'Cargando entornos…' : 'Selecciona un entorno'"
+                [options]="opcionesEntorno(rec.id)" [ngModel]="c.entorno || null" (ngModelChange)="elegir(c,$event ?? '')"
+                [disabled]="cargandoEntornos" [required]="true"></ui-select>
               <p *ngIf="errorEntornos" class="text-xs text-destructive" role="alert">
                 {{ errorEntornos }} <button type="button" class="underline" (click)="cargarEntornos()">Reintentar</button>
               </p>

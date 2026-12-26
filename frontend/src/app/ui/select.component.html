@@ -1,5 +1,5 @@
 <div class="select-field" [class.select-chip]="variant === 'chip'" [class.select-chip-active]="variant === 'chip' && selectedLabels.length > 0">
-  <label class="ui-label" [class.sr-only]="variant === 'chip'" [id]="id + '-label'" [for]="id + '-trigger'">{{ label }}</label>
+  <label class="ui-label" [class.sr-only]="variant === 'chip' || hideLabel" [id]="id + '-label'" [for]="id + '-trigger'">{{ label }}</label>
   <button #trigger cdkOverlayOrigin #origin="cdkOverlayOrigin"
     class="select-trigger" type="button" [id]="id + '-trigger'" [disabled]="isDisabled"
     [attr.aria-labelledby]="variant === 'chip' ? id + '-value' : id + '-label ' + id + '-value'"
@@ -8,6 +8,7 @@
     (click)="toggle()" (keydown)="openFromKeyboard($event)" (blur)="blurTrigger()">
     <lucide-icon *ngIf="(variant === 'chip' ? chipIcon : null) as icon" [img]="icon" [size]="14"
       class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
+    <img *ngIf="selectedIcon as icono" [src]="icono" class="select-option-icon dark:invert" alt="" aria-hidden="true">
     <ng-container *ngIf="selectedLabels as labels">
       <span class="select-trigger-value" [id]="id + '-value'" [class.select-placeholder]="variant === 'field' && !labels.length"
         [title]="labels.join(', ')">{{ variant === 'chip' ? label + (labels.length ? ': ' + labels.join(', ') : '') : (labels.join(', ') || placeholder) }}</span>
@@ -49,7 +50,10 @@
         [id]="id + '-option-' + i" [attr.aria-selected]="isSelected(option)"
         [attr.aria-disabled]="option.disabled ? 'true' : null" [class.select-active]="i === activeIndex"
         (mousedown)="$event.preventDefault()" (click)="choose(option)">
-        <span>{{ option.label }}</span>
+        <span class="select-option-label">
+          <img *ngIf="option.icono as icono" [src]="icono" class="select-option-icon dark:invert" alt="" aria-hidden="true">
+          <span>{{ option.label }}</span>
+        </span>
         <lucide-icon *ngIf="isSelected(option)" [img]="checkIcon" [size]="16" aria-hidden="true"></lucide-icon>
       </li>
     </ul>

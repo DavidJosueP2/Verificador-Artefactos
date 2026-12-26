@@ -11,9 +11,10 @@ export interface UiOption<T extends SelectKey = string> {
   value: T;
   label: string;
   disabled?: boolean;
+  icono?: string;
 }
 
-type SelectRow<T extends SelectKey> = UiOption<T> | { value: null; label: string; disabled?: false };
+type SelectRow<T extends SelectKey> = UiOption<T> | { value: null; label: string; disabled?: false; icono?: undefined };
 
 @Component({
   selector: 'ui-select',
@@ -34,6 +35,7 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
   @Input() searchable = false;
   @Input() required = false;
   @Input() clearable = false;
+  @Input() hideLabel = false;
   @Input() variant: 'field' | 'chip' = 'field';
   @Input() chipIcon?: LucideAngularComponent['img'];
   @Input() set disabled(value: boolean) {
@@ -83,6 +85,11 @@ export class UiSelect<T extends SelectKey = string> implements ControlValueAcces
 
   protected get selectedLabels(): string[] {
     return this.items.filter(option => this.isSelected(option)).map(option => option.label);
+  }
+
+  protected get selectedIcon(): string | undefined {
+    return this.variant === 'field' && !this.multiple
+      ? this.items.find(option => this.isSelected(option))?.icono : undefined;
   }
 
   protected isSelected(option: SelectRow<T>): boolean {

@@ -9,8 +9,10 @@ import { Tema, TemaService } from './ui/tema.service';
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
+  styles: [`:host { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }`],
 })
 export class AppComponent implements OnInit {
+  protected readonly anio = new Date().getFullYear();
   protected errorSesion = '';
   protected menuAbierto = false;
   protected cerrandoSesion = false;

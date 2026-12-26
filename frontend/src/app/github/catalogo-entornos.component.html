@@ -11,27 +11,33 @@
   <p *ngIf="!catalogo && !errorCarga" role="status" class="mt-6">Consultando el constructor…</p>
   <ng-container *ngIf="catalogo as c">
     <div class="my-6 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap gap-1" role="group" aria-label="Filtrar entornos">
-        <button *ngFor="let f of filtros" class="rounded-full px-3 py-1.5 font-medium hover:bg-accent"
-          [class.bg-secondary]="f === filtro" [attr.aria-pressed]="f === filtro" (click)="filtro = f">{{ f }}</button>
+      <div class="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Filtrar entornos">
+        <ui-select *ngFor="let filtro of filtros" variant="chip" class="max-w-full" [label]="filtro.etiqueta"
+          [chipIcon]="filtro.icono" [options]="filtro.opciones" [clearable]="true" [multiple]="true"
+          [(ngModel)]="seleccion[filtro.campo]"></ui-select>
       </div>
       <span uiBadge [variant]="c.conectado ? 'success' : 'secondary'">{{ c.conectado ? 'Constructor conectado' : 'Sin contacto reciente' }}</span>
     </div>
     <p *ngIf="!c.conectado" class="mb-4 text-muted-foreground">Se muestra el último estado conocido. La recuperación continuará al conectarse el constructor.</p>
     <p *ngIf="!c.operador" class="mb-4 text-muted-foreground">Solo los autorizadores pueden administrar los entornos compartidos.</p>
     <article *ngFor="let e of visibles; trackBy: identificar" class="flex flex-wrap items-center justify-between gap-4 border-t border-border py-5">
-      <div class="min-w-0 flex-1 basis-96">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 class="font-semibold">{{ nombre(e) }}</h2>
-          <span uiBadge [variant]="e.activo && e.estado === 'LISTO' ? 'success' : 'secondary'">{{ e.activo ? estados[e.estado] : 'Inactivo' }}</span>
+      <div class="flex min-w-0 flex-1 basis-96 items-start gap-3">
+        <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary">
+          <img [src]="icono(e)" class="size-6 object-contain dark:invert" alt="" aria-hidden="true">
         </div>
-        <p class="mt-1 text-muted-foreground">{{ e.usos }} {{ e.usos === 1 ? 'proyecto' : 'proyectos' }}
-          <ng-container *ngIf="e.activo && e.respaldo"> · Copia local verificada</ng-container>
-          <ng-container *ngIf="e.fecha"> · Última revisión {{ e.fecha | date:'dd/MM HH:mm:ss' }}</ng-container>
-        </p>
-        <p *ngIf="e.imagen" class="mt-2 break-all font-mono text-xs text-muted-foreground">{{ e.imagen }}</p>
-        <p *ngIf="e.activo && e.estado === 'ERROR'" class="mt-2 text-destructive">Revisa Docker, la conexión al registro y el espacio disponible. Se reintentará en un minuto.</p>
-        <p *ngIf="e.activo && e.estado === 'SIN_RESPALDO'" class="mt-2 text-destructive">Imagen disponible. No se pudo guardar la copia local. Comprueba el espacio en disco.</p>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-semibold">{{ nombre(e) }}</h2>
+            <span uiBadge [variant]="e.activo && e.estado === 'LISTO' ? 'success' : 'secondary'">{{ e.activo ? estados[e.estado] : 'Inactivo' }}</span>
+          </div>
+          <p class="mt-1 text-muted-foreground">{{ e.usos }} {{ e.usos === 1 ? 'proyecto' : 'proyectos' }}
+            <ng-container *ngIf="e.activo && e.respaldo"> · Copia local verificada</ng-container>
+            <ng-container *ngIf="e.fecha"> · Última revisión {{ e.fecha | date:'dd/MM HH:mm:ss' }}</ng-container>
+          </p>
+          <p *ngIf="e.imagen" class="mt-2 break-all font-mono text-xs text-muted-foreground">{{ e.imagen }}</p>
+          <p *ngIf="e.activo && e.estado === 'ERROR'" class="mt-2 text-destructive">Revisa Docker, la conexión al registro y el espacio disponible. Se reintentará en un minuto.</p>
+          <p *ngIf="e.activo && e.estado === 'SIN_RESPALDO'" class="mt-2 text-destructive">Imagen disponible. No se pudo guardar la copia local. Comprueba el espacio en disco.</p>
+        </div>
       </div>
       <div *ngIf="c.operador" class="flex flex-wrap gap-2">
         <button *ngIf="e.activo && !e.usos" uiButton size="sm" variant="ghost" [disabled]="!!enviando" (click)="gestionar(e,'pausar')">Pausar</button>

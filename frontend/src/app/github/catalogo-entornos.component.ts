@@ -1,15 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Activity, Coffee, Layers3 } from 'lucide-angular';
 import { EMPTY, catchError, exhaustMap, finalize, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
-import { Catalogo, Entorno, estadosEntorno, nombreEntorno } from './entornos';
+import { UiSelect } from '../ui/select.component';
+import { Catalogo, Entorno, ecosistemaEntorno, estadosEntorno, iconoEcosistema, iconoEntorno, nombreEntorno } from './entornos';
 import { ProyectosApi, autorizarGithub, errorProyecto } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, UiButton, UiBadge],
+  imports: [CommonModule, FormsModule, RouterLink, UiButton, UiBadge, UiSelect],
   templateUrl: './catalogo-entornos.component.html',
 })
 export class CatalogoEntornosComponent implements OnInit {
@@ -18,8 +21,21 @@ export class CatalogoEntornosComponent implements OnInit {
   protected readonly estados = estadosEntorno;
   protected readonly nombre = nombreEntorno;
   protected readonly autorizar = autorizarGithub('/entornos');
-  protected readonly filtros = ['Todos', 'Activos', 'Solo Node', 'Java 17', 'Java 21'];
-  protected filtro = 'Todos';
+  protected readonly icono = iconoEntorno;
+  protected readonly filtros = [
+    { campo: 'ecosistema', etiqueta: 'Ecosistema', icono: Layers3, opciones: [
+      {value: 'npm', label: 'npm', icono: iconoEcosistema('npm')},
+      {value: 'maven', label: 'Maven', icono: iconoEcosistema('maven')},
+      {value: 'gradle', label: 'Gradle', icono: iconoEcosistema('gradle')},
+    ] },
+    { campo: 'estado', etiqueta: 'Estado', icono: Activity, opciones: [
+      {value: 'activo', label: 'Activo'}, {value: 'inactivo', label: 'Inactivo'},
+    ] },
+    { campo: 'java', etiqueta: 'Java', icono: Coffee, opciones: [
+      {value: '17', label: 'Java 17'}, {value: '21', label: 'Java 21'},
+    ] },
+  ];
+  protected seleccion: Record<string, string[] | null> = {};
   protected catalogo?: Catalogo;
   protected error = '';
   protected errorCarga = '';
@@ -36,9 +52,11 @@ export class CatalogoEntornosComponent implements OnInit {
   }
 
   protected get visibles(): Entorno[] {
-    return (this.catalogo?.entornos ?? []).filter(e => this.filtro === 'Todos' ||
-      (this.filtro === 'Activos' && e.activo) || (this.filtro === 'Solo Node' && !e.jdk) ||
-      this.filtro === 'Java ' + e.jdk);
+    const {ecosistema, estado, java} = this.seleccion;
+    return (this.catalogo?.entornos ?? []).filter(e =>
+      (!ecosistema?.length || ecosistema.includes(ecosistemaEntorno(e))) &&
+      (!estado?.length || estado.includes(e.activo ? 'activo' : 'inactivo')) &&
+      (!java?.length || java.includes(String(e.jdk))));
   }
 
   protected identificar(_:number, e: Entorno): string { return e.id; }

@@ -61,5 +61,12 @@
 </header>
 
 <p *ngIf="errorSesion" class="mx-auto max-w-6xl px-4 py-2 text-sm text-destructive" role="alert">{{ errorSesion }}</p>
-<main><router-outlet></router-outlet></main>
+<main class="min-w-0 flex-1"><router-outlet></router-outlet></main>
+
+<footer *ngIf="!enAcceso" class="mt-6 border-t border-border">
+  <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-4 text-xs text-muted-foreground sm:px-8">
+    <small class="text-xs">© {{ anio }} Consta Origen</small>
+    <span>Verificación previa a la liberación de software</span>
+  </div>
+</footer>
 <ui-sonner position="bottom-end"></ui-sonner>

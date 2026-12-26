@@ -24,8 +24,24 @@ export interface Requisitos {
   archivos: {ruta: string; herramienta?: string; java?: string; node?: string; angular?: string}[];
 }
 
+export type EcosistemaEntorno = 'npm' | 'maven' | 'gradle';
+
+export function ecosistemaEntorno(e: Entorno): EcosistemaEntorno {
+  if (e.gradle || e.id.startsWith('gradle')) return 'gradle';
+  if (e.jdk) return 'maven';
+  return 'npm';
+}
+
+export function iconoEcosistema(ecosistema: EcosistemaEntorno): string {
+  return 'assets/ecosistemas/' + ecosistema + '.svg';
+}
+
+export function iconoEntorno(e: Entorno): string {
+  return iconoEcosistema(ecosistemaEntorno(e));
+}
+
 export function nombreEntorno(e: Entorno): string {
-  return [e.jdk ? 'Java ' + e.jdk : '', e.nodo ? 'Node ' + e.nodo : '', e.id.startsWith('maven') || (e.jdk && e.nodo) ? 'Maven 3.9.11' : '',
+  return [!e.jdk && e.nodo ? 'npm' : '', e.jdk ? 'Java ' + e.jdk : '', e.nodo ? 'Node ' + e.nodo : '', e.id.startsWith('maven') || (e.jdk && e.nodo) ? 'Maven 3.9.11' : '',
     e.gradle ? 'Gradle ' + e.gradle : ''].filter(Boolean).join(' · ');
 }
 

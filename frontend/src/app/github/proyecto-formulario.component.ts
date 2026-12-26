@@ -1,4 +1,4 @@
-import { Entorno, Requisitos, estadosEntorno, nombreEntorno, recomendar } from './entornos';
+import { Entorno, Requisitos, estadosEntorno, iconoEntorno, nombreEntorno, recomendar } from './entornos';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -46,8 +46,7 @@ export class ProyectoFormularioComponent implements OnInit {
   protected entornos: Entorno[] = [];
   protected requisitos: Requisitos = { archivos: [] };
   protected detectando = false;
-  protected readonly nombreEntorno = nombreEntorno;
-  protected readonly estadosEntorno = estadosEntorno;
+  private opcionesEntornoCache?: { entornos: Entorno[]; recomendado: string; opciones: UiOption[] };
   private deteccion?: Subscription;
   protected partes: Componente[] = [];
   private parteSeleccionada?: Componente;
@@ -95,6 +94,22 @@ export class ProyectoFormularioComponent implements OnInit {
         (a.ruta==='.java-version' && /\b(mvnw?|gradlew?)\b/.test(c.comando))));
     });
     return recomendar(this.entornos,{...this.requisitos,archivos},c.comando);
+  }
+
+  protected opcionesEntorno(sugerido: string): UiOption[] {
+    const recomendado = this.repositorio && !this.cargando && !this.detectando ? sugerido : '';
+    if (this.opcionesEntornoCache?.entornos !== this.entornos || this.opcionesEntornoCache.recomendado !== recomendado) {
+      this.opcionesEntornoCache = {
+        entornos: this.entornos,
+        recomendado,
+        opciones: this.entornos.map(e => ({
+          value: e.id,
+          label: nombreEntorno(e) + (e.id === recomendado ? ' · Recomendado' : '') + (e.activo ? ' · ' + estadosEntorno[e.estado] : ''),
+          icono: iconoEntorno(e),
+        })),
+      };
+    }
+    return this.opcionesEntornoCache.opciones;
   }
 
   protected elegir(c: Componente, id: string): void {
