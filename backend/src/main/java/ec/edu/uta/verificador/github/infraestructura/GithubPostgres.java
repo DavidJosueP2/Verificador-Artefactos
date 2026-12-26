@@ -37,7 +37,7 @@ class GithubPostgres implements RepositorioGithub {
         EjecucionGithub.Estado.valueOf(r.getString("estado")), r.getObject("entrega", UUID.class),
         r.getString("commit_sha"), r.getObject("check_id", Long.class), r.getString("conclusion"),
         r.getString("resumen"), r.getInt("errores"), r.getTimestamp("creada_en").toInstant(),
-        r.getString("rama_fuente"), r.getString("revision_fuente"));
+        r.getString("rama_fuente"), r.getString("revision_fuente"), r.getObject("pr", Integer.class));
     private static final String HISTORIAL = "WITH revisiones AS (" +
         "SELECT id,'servidor' AS tipo,pr,NULL::bigint AS run_id,NULL::integer AS intento,revision AS commit," +
         "CASE WHEN referencia LIKE 'refs/heads/%' THEN substr(referencia,12) ELSE referencia END AS rama," +

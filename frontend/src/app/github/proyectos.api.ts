@@ -58,6 +58,16 @@ interface EjecucionGithub {
   creadaEn?: string;
   ramaFuente?: string;
   revisionFuente?: string;
+  pr?: number | null;
+}
+
+export interface PullRequestGithub {
+  numero: number;
+  titulo: string;
+  autor: string | null;
+  avatar: string | null;
+  perfil: string | null;
+  repositorio: string;
 }
 
 export interface ProgresoConstruccion {
@@ -186,6 +196,11 @@ export class ProyectosApi {
     ).pipe(map(actividad));
   }
 
+  pullRequest(id: string, revision: string) {
+    return this.http.get<PullRequestGithub | null>(
+      this.ruta(id) + '/revisiones/' + encodeURIComponent(revision) + '/pull-request');
+  }
+
   rutaBitacora(id: string, revision: string) {
     return this.ruta(id) + '/revisiones/' + encodeURIComponent(revision) + '/bitacora';
   }
@@ -204,6 +219,7 @@ function actividad(registro: ConstruccionServidor | EjecucionGithub): Actividad 
       commit: registro.revisionFuente ?? registro.commit, rama: registro.ramaFuente,
       commitDeCheck: !registro.revisionFuente && !!registro.commit, estado: registro.estado, entrega: registro.entrega,
       aviso: registro.entrega ? undefined : registro.resumen, conclusion: registro.conclusion, fecha: registro.creadaEn,
+      pr: registro.pr ?? undefined,
     };
   }
 

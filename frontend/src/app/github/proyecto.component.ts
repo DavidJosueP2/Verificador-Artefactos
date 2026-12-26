@@ -21,5 +21,9 @@ export class ProyectoComponent {
 
   constructor(private ruta: ActivatedRoute, private router: Router) {}
 
+  protected get enRevision(): boolean {
+    return this.ruta.firstChild?.snapshot.paramMap.has('revisionId') ?? false;
+  }
+
   protected get volver(): string { return this.router.url.split(/[?#]/, 1)[0]; }
 }

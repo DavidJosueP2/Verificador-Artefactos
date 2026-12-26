@@ -7,9 +7,9 @@
 
 <section *ngIf="detalle as d" aria-labelledby="control-titulo">
   <header class="mb-5 space-y-2">
-    <h2 id="control-titulo" class="break-words font-serif text-2xl font-medium tracking-tight sm:text-3xl">
+    <h1 id="control-titulo" class="break-words font-serif text-2xl font-medium tracking-tight sm:text-3xl">
       {{ d.especificacion.id }} · {{ d.especificacion.nombre }}
-    </h2>
+    </h1>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
       <span uiBadge [variant]="variantes[estado] || 'secondary'">{{ etiquetas[estado] || estado }}</span>
       <span class="break-all">{{ d.archivo }}</span>

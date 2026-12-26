@@ -216,6 +216,11 @@ class GithubHttp implements GithubRemoto {
     }
 
     @Override
+    public JsonNode pull(String repo, String token, int numero) throws IOException {
+        return get(ruta(repo) + "/pulls/" + numero, token);
+    }
+
+    @Override
     public List<JsonNode> pulls(String repo, String token, String sha) throws IOException {
         return paginas(ruta(repo) + "/commits/" + sha + "/pulls", "", token);
     }
@@ -300,7 +305,7 @@ class GithubHttp implements GithubRemoto {
     @Override
     public void actualizarComentarioPr(String repo, String token, int pr, String sha, String cuerpo) throws IOException {
         String repositorio = ruta(repo);
-        JsonNode actual = get(repositorio + "/pulls/" + pr, token);
+        JsonNode actual = pull(repo, token, pr);
         if (actual.path("number").asInt() != pr) throw new IOException("GitHub devolvió otro pull request.");
         if (!"open".equals(actual.path("state").asText()) || !sha.equals(actual.path("head").path("sha").asText())) return;
 

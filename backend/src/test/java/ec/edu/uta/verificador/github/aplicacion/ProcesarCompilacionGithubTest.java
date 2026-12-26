@@ -104,7 +104,7 @@ class ProcesarCompilacionGithubTest {
         return new EjecucionGithub(UUID.randomUUID(), proyecto.id, 70, 2, 30, "eeasa-entrega-2", estado,
             entrega, estado == EjecucionGithub.Estado.PENDIENTE ? null : SHA,
             estado == EjecucionGithub.Estado.PENDIENTE ? null : 90L, conclusion, "Resumen de prueba", 0,
-            java.time.Instant.parse("2026-01-01T00:02:00Z"), null, null);
+            java.time.Instant.parse("2026-01-01T00:02:00Z"), null, null, null);
     }
 
     private ObjectNode run(String evento, String rama) {

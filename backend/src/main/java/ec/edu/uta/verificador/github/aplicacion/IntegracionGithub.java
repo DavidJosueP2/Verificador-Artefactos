@@ -2,16 +2,27 @@ package ec.edu.uta.verificador.github.aplicacion;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
+import ec.edu.uta.verificador.github.dominio.PullRequestGithub;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.net.URI;
+import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class IntegracionGithub {
     private final GithubRemoto github;
     private final RepositorioGithub repositorio;
+    private final Map<String, PullConsultado> pulls = new LinkedHashMap<String, PullConsultado>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, PullConsultado> anterior) {
+            return size() > 128;
+        }
+    };
 
     public IntegracionGithub(GithubRemoto github, RepositorioGithub repositorio) {
         this.github = github;
@@ -44,6 +55,57 @@ public class IntegracionGithub {
     public JsonNode detectar(String token, long instalacion, long id) throws IOException {
         JsonNode repo = permitido(token,instalacion,id);
         return github.requisitos(repo.path("nombre").asText(), token);
+    }
+
+    public PullRequestGithub consultarPull(ProyectoGithub proyecto, int numero) throws IOException {
+        String clave = proyecto.id + ":" + proyecto.instalacion + ":" + proyecto.repositorio + ":" + numero;
+        synchronized (pulls) {
+            PullConsultado anterior = pulls.get(clave);
+            if (anterior != null && anterior.vence.isAfter(Instant.now())) return anterior.datos;
+        }
+
+        String token = github.tokenInstalacion(proyecto);
+        JsonNode repo = github.repositorioInstalado(proyecto, token);
+        String nombre = repo.path("full_name").asText();
+        if (repo.path("id").asLong() != proyecto.repositorio || nombre.isEmpty()) {
+            throw new IOException("GitHub devolvió otro repositorio.");
+        }
+        JsonNode pr = github.pull(nombre, token, numero);
+        String titulo = pr.path("title").asText("").trim();
+        if (pr.path("number").asInt() != numero || titulo.isEmpty()
+                || pr.path("base").path("repo").path("id").asLong() != proyecto.repositorio) {
+            throw new IOException("GitHub devolvió otro pull request o sus datos están incompletos.");
+        }
+        JsonNode usuario = pr.path("user");
+        String autor = usuario.path("login").asText(null);
+        PullRequestGithub datos = new PullRequestGithub(numero, titulo, autor,
+            urlGithub(usuario.path("avatar_url").asText(null), "avatars[0-9]*\\.githubusercontent\\.com"),
+            urlGithub(usuario.path("html_url").asText(null), "github\\.com"), nombre);
+        synchronized (pulls) {
+            pulls.put(clave, new PullConsultado(datos));
+        }
+        return datos;
+    }
+
+    private static String urlGithub(String valor, String dominio) {
+        if (valor == null) return null;
+        try {
+            URI uri = URI.create(valor);
+            String host = uri.getHost();
+            return "https".equals(uri.getScheme()) && uri.getUserInfo() == null && host != null
+                && host.matches(dominio) ? valor : null;
+        } catch (IllegalArgumentException invalida) {
+            return null;
+        }
+    }
+
+    private static final class PullConsultado {
+        final PullRequestGithub datos;
+        final Instant vence = Instant.now().plusSeconds(90);
+
+        PullConsultado(PullRequestGithub datos) {
+            this.datos = datos;
+        }
     }
 
     private JsonNode permitido(String token, long instalacion, long id) throws IOException {

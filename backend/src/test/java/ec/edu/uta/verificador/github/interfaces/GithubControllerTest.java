@@ -11,6 +11,8 @@ import ec.edu.uta.verificador.github.aplicacion.IntegracionGithub;
 import ec.edu.uta.verificador.github.aplicacion.IconosProyectos;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioConstrucciones;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
+import ec.edu.uta.verificador.github.dominio.Construccion;
+import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
 import ec.edu.uta.verificador.verificacion.aplicacion.EvaluadorEntrega;
@@ -26,6 +28,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
@@ -94,6 +97,56 @@ class GithubControllerTest {
         api.perform(get(ruta).session(otraCuenta)).andExpect(status().isNotFound());
         verifyNoInteractions(construcciones);
         verify(repo, never()).ejecucion(proyecto, revision);
+    }
+
+    @Test
+    void consultaElTituloYAutorDelPullVinculadoALaRevision() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID revision = UUID.randomUUID();
+        UUID ejecucion = UUID.randomUUID();
+        UUID manual = UUID.randomUUID();
+        ProyectoGithub proyecto = new ProyectoGithub(id, 9, 10, 20, "eeasa/portal", "Portal",
+            30, "eeasa-entrega-{intento}", true);
+        MockHttpSession titular = sesion(new Cuenta(51, "Titular", 9L));
+        when(repo.proyecto(id)).thenReturn(Optional.of(proyecto));
+        when(constructor.buscar(id, revision, 9L)).thenReturn(Optional.of(new Construccion(
+            revision, id, "abc", "refs/heads/prueba", 27, "build", "dist", Construccion.Estado.COMPLETADA,
+            null, Instant.now(), null, null, null, null)));
+        when(constructor.buscar(id, manual, 9L)).thenReturn(Optional.of(new Construccion(
+            manual, id, "abc", "refs/heads/main", null, "build", "dist", Construccion.Estado.COMPLETADA,
+            null, Instant.now(), null, null, null, null)));
+        when(constructor.buscar(id, ejecucion, 9L)).thenReturn(Optional.empty());
+        when(repo.ejecucion(id, ejecucion)).thenReturn(Optional.of(new EjecucionGithub(
+            ejecucion, id, 70, 1, 30, "entrega", EjecucionGithub.Estado.TERMINADA, null,
+            null, null, "success", null, 0, Instant.now(), null, null, 27)));
+        when(github.habilitado()).thenReturn(true);
+        when(github.tokenInstalacion(proyecto)).thenReturn("token");
+        ObjectMapper json = new ObjectMapper();
+        when(github.repositorioInstalado(proyecto, "token")).thenReturn(
+            json.readTree("{\"id\":20,\"full_name\":\"eeasa/portal\"}"));
+        when(github.pull("eeasa/portal", "token", 27)).thenReturn(json.readTree(
+            "{\"number\":27,\"title\":\"Prueba de los controles\",\"base\":{\"repo\":{\"id\":20}}," +
+            "\"user\":{\"login\":\"responsable\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/123\"," +
+            "\"html_url\":\"https://github.com/responsable\"}}"));
+
+        String ruta = "/api/github/proyectos/" + id + "/revisiones/";
+        mvc.perform(get(ruta + revision + "/pull-request")).andExpect(status().isUnauthorized());
+        mvc.perform(get(ruta + revision + "/pull-request").session(sesion(new Cuenta(52, "Otra cuenta", 8L))))
+            .andExpect(status().isNotFound());
+        verifyNoInteractions(github);
+
+        mvc.perform(get(ruta + manual + "/pull-request").session(titular)).andExpect(status().isNoContent());
+        mvc.perform(get(ruta + revision + "/pull-request").session(titular))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.numero").value(27))
+            .andExpect(jsonPath("$.titulo").value("Prueba de los controles"))
+            .andExpect(jsonPath("$.autor").value("responsable"))
+            .andExpect(jsonPath("$.avatar").value("https://avatars.githubusercontent.com/u/123"))
+            .andExpect(jsonPath("$.perfil").value("https://github.com/responsable"));
+        mvc.perform(get(ruta + ejecucion).session(titular))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.pr").value(27));
+        mvc.perform(get(ruta + ejecucion + "/pull-request").session(titular))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.titulo").value("Prueba de los controles"));
+        verify(github, times(1)).pull("eeasa/portal", "token", 27);
     }
 
     @Test

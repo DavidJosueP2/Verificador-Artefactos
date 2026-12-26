@@ -15,6 +15,7 @@ import ec.edu.uta.verificador.github.aplicacion.RepositorioGithub;
 import ec.edu.uta.verificador.github.dominio.EjecucionGithub;
 import ec.edu.uta.verificador.github.dominio.Construccion;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
+import ec.edu.uta.verificador.github.dominio.PullRequestGithub;
 import ec.edu.uta.verificador.github.interfaces.SesionGithub.Usuario;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -244,6 +245,21 @@ class GithubController {
         return sinCache(constructor.buscar(id, revision, usuario).<Object>map(c -> c)
             .orElseGet(() -> repositorio.ejecucion(id, revision)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))));
+    }
+
+    @GetMapping("/proyectos/{id}/revisiones/{revision}/pull-request")
+    ResponseEntity<PullRequestGithub> pullRequest(@PathVariable UUID id, @PathVariable UUID revision,
+                                                  HttpServletRequest req) throws IOException {
+        long usuario = exigirIdentidadGithub(req);
+        ProyectoGithub proyecto = proyectoPropio(id, usuario);
+        java.util.Optional<Construccion> trabajo = constructor.buscar(id, revision, usuario);
+        Integer numero = trabajo.isPresent() ? trabajo.get().pr : repositorio.ejecucion(id, revision)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).pr;
+        if (numero == null || numero <= 0) {
+            return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        }
+        exigirConfiguracion();
+        return sinCache(integracion.consultarPull(proyecto, numero));
     }
 
     @GetMapping("/proyectos/{id}/historial")

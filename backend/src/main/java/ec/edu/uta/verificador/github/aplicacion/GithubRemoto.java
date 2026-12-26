@@ -27,6 +27,7 @@ public interface GithubRemoto {
     JsonNode requisitos(String repositorio,String token) throws IOException;
     byte[] leerIcono(String repositorio, String ruta, String token) throws IOException;
     JsonNode intento(String repo, String token, long run, int intento) throws IOException;
+    JsonNode pull(String repo, String token, int numero) throws IOException;
     List<JsonNode> pulls(String repo, String token, String sha) throws IOException;
     List<JsonNode> artefactos(String repo, String token, long run) throws IOException;
     void descargar(String repo, String token, long artefacto, Path destino) throws IOException;
