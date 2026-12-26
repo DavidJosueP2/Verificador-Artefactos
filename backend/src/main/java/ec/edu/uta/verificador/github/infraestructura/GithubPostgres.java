@@ -121,6 +121,15 @@ class GithubPostgres implements RepositorioGithub {
     }
 
     @Override
+    public List<Integer> pullsRegistrados(UUID proyecto, List<Integer> numeros) {
+        if (numeros.isEmpty()) return java.util.Collections.emptyList();
+        return consultas.queryForList(
+            "SELECT pr FROM github_construccion WHERE proyecto=:proyecto AND pr IN (:numeros) UNION " +
+            "SELECT pr FROM github_ejecucion WHERE proyecto=:proyecto AND pr IN (:numeros)",
+            new MapSqlParameterSource("proyecto", proyecto).addValue("numeros", numeros), Integer.class);
+    }
+
+    @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PaginaHistorial historial(UUID proyecto, int pagina, int tamano, String commit, String rama,
                                      Instant desde, Instant antesDe) {

@@ -11,6 +11,8 @@ import { UiPagination } from '../ui/collections';
 import { UiCalendar } from '../ui/forms';
 import { UiPopover } from '../ui/overlays';
 import { UiBadge, UiInput } from '../ui/primitives';
+import { AutorPullRequestComponent } from './autor-pull-request.component';
+import { DatosPullRequests } from './datos-pull-requests';
 import { Actividad, PaginaHistorial, ProyectosApi, errorProyecto, estadoActividad, origenActividad, proyectoActivo } from './proyectos.api';
 
 interface ConsultaHistorial {
@@ -42,7 +44,8 @@ function fechaLocal(valor: string | null): Date | null {
 @Component({
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink, LucideAngularModule, UiPagination, UiCalendar, UiPopover,
-    UiBadge, UiInput],
+    UiBadge, UiInput, AutorPullRequestComponent],
+  providers: [DatosPullRequests],
   templateUrl: './proyecto-historial.component.html',
 })
 export class ProyectoHistorialComponent implements OnInit {
@@ -70,7 +73,8 @@ export class ProyectoHistorialComponent implements OnInit {
   protected cargando = true;
   protected error = '';
 
-  constructor(private api: ProyectosApi, private ruta: ActivatedRoute, private router: Router, private destroy: DestroyRef) {}
+  constructor(private api: ProyectosApi, private ruta: ActivatedRoute, private router: Router,
+              private destroy: DestroyRef, protected datosPulls: DatosPullRequests) {}
 
   protected get proyecto() { return proyectoActivo(this.ruta.snapshot).proyecto; }
 
@@ -126,6 +130,7 @@ export class ProyectoHistorialComponent implements OnInit {
       this.resultado = resultado;
       this.cargando = false;
       this.error = '';
+      if (this.proyecto) this.datosPulls.actualizar(this.proyecto.id, resultado.registros);
     });
   }
 

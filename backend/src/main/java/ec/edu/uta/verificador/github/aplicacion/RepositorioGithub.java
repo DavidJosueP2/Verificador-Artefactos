@@ -17,6 +17,7 @@ public interface RepositorioGithub {
     void desactivarRepositorio(long instalacion, long repositorio);
     void encolar(long instalacion, long repositorio, long workflow, long run, int intento);
     List<EjecucionGithub> ejecuciones(UUID proyecto);
+    List<Integer> pullsRegistrados(UUID proyecto, List<Integer> numeros);
     PaginaHistorial historial(UUID proyecto, int pagina, int tamano, String commit, String rama,
                               Instant desde, Instant antesDe);
     Optional<EjecucionGithub> ejecucion(UUID proyecto, UUID revision);

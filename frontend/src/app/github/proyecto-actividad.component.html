@@ -30,9 +30,13 @@
           </div>
           <ng-container *ngIf="registros?.[0] as ultima; else sinActividad">
             <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
-              {{ origen(ultima) }}
+              <span class="min-w-0 break-words">
+                {{ datosPulls.obtener(ultima.pr)?.titulo || origen(ultima) }}
+                <span *ngIf="datosPulls.obtener(ultima.pr)" class="whitespace-nowrap text-muted-foreground">#{{ ultima.pr }}</span>
+              </span>
               <span *ngIf="estado(ultima) as resultado" uiBadge [variant]="resultado.variante">{{ resultado.etiqueta }}</span>
             </p>
+            <app-autor-pull-request class="mt-2" [datos]="datosPulls.obtener(ultima.pr)"></app-autor-pull-request>
             <dl class="mt-4 grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
               <div class="min-w-0">
                 <dt class="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -74,9 +78,15 @@
           <li *ngFor="let pr of prs">
             <a [routerLink]="['/proyectos', p.id, 'pull-requests', pr.numero]"
               class="flex items-center gap-3 px-4 py-3.5 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
-              <span class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span class="font-semibold">Pull request #{{ pr.numero }}</span>
-                <span class="text-muted-foreground">{{ pr.revisiones.length }} {{ pr.revisiones.length === 1 ? 'revisión' : 'revisiones' }}</span>
+              <span class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <span class="min-w-0 flex-1">
+                  <span class="block break-words font-semibold">
+                    {{ datosPulls.obtener(pr.numero)?.titulo || 'Pull request #' + pr.numero }}
+                    <span *ngIf="datosPulls.obtener(pr.numero)" class="whitespace-nowrap font-normal text-muted-foreground">#{{ pr.numero }}</span>
+                  </span>
+                  <app-autor-pull-request class="mt-1.5" [datos]="datosPulls.obtener(pr.numero)"></app-autor-pull-request>
+                </span>
+                <span class="shrink-0 text-xs text-muted-foreground">{{ pr.revisiones.length }} {{ pr.revisiones.length === 1 ? 'revisión' : 'revisiones' }}</span>
               </span>
               <lucide-icon [img]="flechaIngreso" [size]="18" class="shrink-0 text-muted-foreground" aria-hidden="true"></lucide-icon>
             </a>
@@ -89,9 +99,16 @@
     <section *ngSwitchCase="'pr'" aria-labelledby="titulo-pr">
       <app-volver class="mb-3" [destino]="['/proyectos', p.id, 'pull-requests']">Volver a pull requests</app-volver>
       <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="titulo-pr" class="text-lg font-semibold">Pull request #{{ numero }}</h2>
+        <div class="min-w-0">
+          <h2 id="titulo-pr" class="break-words text-lg font-semibold">
+            {{ datosPulls.obtener(numero)?.titulo || 'Pull request #' + numero }}
+            <span *ngIf="datosPulls.obtener(numero)" class="whitespace-nowrap font-normal text-muted-foreground">#{{ numero }}</span>
+          </h2>
+          <app-autor-pull-request class="mt-1.5" [datos]="datosPulls.obtener(numero)"></app-autor-pull-request>
+        </div>
         <a *ngIf="revisionesPr.length" uiButton variant="secondary" size="sm"
-          [href]="'https://github.com/' + p.nombreRepositorio + '/pull/' + numero" target="_blank" rel="noopener noreferrer">Abrir PR en GitHub</a>
+          [href]="'https://github.com/' + (datosPulls.obtener(numero)?.repositorio || p.nombreRepositorio) + '/pull/' + numero"
+          target="_blank" rel="noopener noreferrer">Abrir PR en GitHub</a>
       </header>
       <ng-container *ngTemplateOutlet="tablaRevisiones; context: { $implicit: registros ? revisionesPr : undefined }"></ng-container>
     </section>
@@ -105,9 +122,13 @@
             class="flex items-center gap-3 p-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
             <div class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div class="min-w-0">
-                <span class="break-words text-sm font-semibold">{{ origen(r) }}</span>
-                <p class="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                  <code *ngIf="r.commit">{{ r.commit | slice:0:8 }}</code>
+                <span class="break-words text-sm font-semibold">
+                  <ng-container *ngIf="r.commit as commit; else revisionSinCommit">
+                    {{ r.commitDeCheck ? 'Commit del check' : 'Commit' }} <code [title]="commit">{{ commit | slice:0:8 }}</code>
+                  </ng-container>
+                  <ng-template #revisionSinCommit>Revisión</ng-template>
+                </span>
+                <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <span *ngIf="r.rama" class="min-w-0 break-all">{{ r.rama }}</span>
                   <span *ngIf="r.fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
                   <span *ngIf="r.intento">Intento {{ r.intento }}</span>

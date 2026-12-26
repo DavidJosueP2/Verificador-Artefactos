@@ -70,18 +70,24 @@
             </span>
             <span class="flex min-w-0 flex-1 flex-col justify-between gap-x-5 gap-y-2 sm:flex-row sm:items-center">
               <span class="min-w-0 space-y-1.5">
-                <span class="block text-sm font-semibold">{{ origen(r) }}</span>
-                <span *ngIf="r.rama || r.ramaDestino || r.pr" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <lucide-icon [img]="rama" [size]="14" aria-hidden="true"></lucide-icon>
-                  <span class="sr-only">Rama de origen</span>
-                  <span class="break-all font-mono text-foreground">{{ r.rama || 'Sin registro' }}</span>
-                  <ng-container *ngIf="r.pr">
-                    <lucide-icon [img]="hacia" [size]="13" aria-hidden="true"></lucide-icon>
-                    <span class="sr-only">Rama de destino</span>
-                    <span class="break-all" [class.font-mono]="r.ramaDestino" [class.text-foreground]="r.ramaDestino">{{ r.ramaDestino || 'Destino sin registro' }}</span>
-                  </ng-container>
+                <span class="block break-words text-sm font-semibold">
+                  {{ datosPulls.obtener(r.pr)?.titulo || origen(r) }}
+                  <span *ngIf="datosPulls.obtener(r.pr)" class="whitespace-nowrap font-normal text-muted-foreground">#{{ r.pr }}</span>
                 </span>
-                <span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span *ngIf="r.rama || r.ramaDestino || r.pr" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span class="inline-flex min-w-0 items-start gap-1.5">
+                    <lucide-icon [img]="rama" [size]="14" class="mt-0.5 shrink-0" aria-hidden="true"></lucide-icon>
+                    <span class="sr-only">Rama de origen</span>
+                    <span class="min-w-0 break-all font-mono text-foreground">{{ r.rama || 'Sin registro' }}</span>
+                  </span>
+                  <span *ngIf="r.pr" class="inline-flex min-w-0 items-start gap-1.5">
+                    <lucide-icon [img]="hacia" [size]="13" class="mt-0.5 shrink-0" aria-hidden="true"></lucide-icon>
+                    <span class="sr-only">Rama de destino</span>
+                    <span class="min-w-0 break-all" [class.font-mono]="r.ramaDestino" [class.text-foreground]="r.ramaDestino">{{ r.ramaDestino || 'Destino sin registro' }}</span>
+                  </span>
+                </span>
+                <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <app-autor-pull-request [datos]="datosPulls.obtener(r.pr)"></app-autor-pull-request>
                   <span *ngIf="r.commit" [title]="r.commit">{{ r.commitDeCheck ? 'Commit del check' : 'Commit' }} <code>{{ r.commit | slice:0:8 }}</code></span>
                   <time *ngIf="r.fecha" [attr.datetime]="r.fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</time>
                   <span>{{ r.tipo === 'servidor' ? 'Servidor propio' : 'GitHub Actions' }}</span>

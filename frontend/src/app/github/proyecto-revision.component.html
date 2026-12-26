@@ -22,9 +22,9 @@
             <ng-container *ngTemplateOutlet="volverHistorial"></ng-container>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <h1 id="titulo-revision" class="min-w-0 break-words font-serif text-3xl font-medium leading-tight tracking-tight sm:text-4xl">
+                <h1 id="titulo-revision" class="min-w-0 break-words font-serif text-2xl font-medium leading-tight tracking-tight sm:text-3xl">
                   {{ datosPr?.titulo || origen(r) }}
-                  <span *ngIf="datosPr" class="whitespace-nowrap font-sans text-xl font-medium text-muted-foreground sm:text-2xl">#{{ datosPr.numero }}</span>
+                  <span *ngIf="datosPr" class="whitespace-nowrap font-sans text-lg font-medium text-muted-foreground sm:text-xl">#{{ datosPr.numero }}</span>
                 </h1>
                 <ng-container *ngIf="vista !== 'resultado' || !r.entrega || r.estado === 'FALLIDA' ||
                     r.estado === 'VERIFICANDO' || r.estado === 'ESPERA_REVISION'">

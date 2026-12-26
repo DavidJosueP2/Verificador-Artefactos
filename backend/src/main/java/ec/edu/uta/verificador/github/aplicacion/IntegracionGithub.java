@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,19 +60,74 @@ public class IntegracionGithub {
     }
 
     public PullRequestGithub consultarPull(ProyectoGithub proyecto, int numero) throws IOException {
-        String clave = proyecto.id + ":" + proyecto.instalacion + ":" + proyecto.repositorio + ":" + numero;
+        return consultarPulls(proyecto, Collections.singletonList(numero)).stream().findFirst()
+            .orElseThrow(() -> new IOException("No se pudieron consultar los datos del pull request."));
+    }
+
+    public List<PullRequestGithub> consultarPulls(ProyectoGithub proyecto, List<Integer> numeros) {
+        Map<Integer, PullRequestGithub> resultado = new LinkedHashMap<>();
+        List<Integer> pendientes = new ArrayList<>();
         synchronized (pulls) {
-            PullConsultado anterior = pulls.get(clave);
-            if (anterior != null && anterior.vence.isAfter(Instant.now())) return anterior.datos;
+            for (int numero : numeros) {
+                PullConsultado anterior = pulls.get(clavePull(proyecto, numero));
+                if (anterior != null && anterior.vence.isAfter(Instant.now())) {
+                    resultado.put(numero, anterior.datos);
+                } else {
+                    pendientes.add(numero);
+                }
+            }
+        }
+        if (pendientes.isEmpty()) return new ArrayList<>(resultado.values());
+
+        String token;
+        String nombre;
+        try {
+            token = github.tokenInstalacion(proyecto);
+            JsonNode repo = github.repositorioInstalado(proyecto, token);
+            nombre = repo.path("full_name").asText();
+            if (repo.path("id").asLong() != proyecto.repositorio || nombre.isEmpty()) {
+                throw new IOException("GitHub devolvió otro repositorio.");
+            }
+        } catch (IOException error) {
+            return new ArrayList<>(resultado.values());
         }
 
-        String token = github.tokenInstalacion(proyecto);
-        JsonNode repo = github.repositorioInstalado(proyecto, token);
-        String nombre = repo.path("full_name").asText();
-        if (repo.path("id").asLong() != proyecto.repositorio || nombre.isEmpty()) {
-            throw new IOException("GitHub devolvió otro repositorio.");
+        if (pendientes.size() > 1) {
+            // Una página de GitHub resuelve la mayoría de los PR recientes.
+            try {
+                JsonNode recientes = github.pullsRecientes(nombre, token);
+                if (recientes != null && recientes.isArray()) {
+                    for (JsonNode pr : recientes) {
+                        int numero = pr.path("number").asInt();
+                        if (!pendientes.contains(numero)) continue;
+                        try {
+                            resultado.put(numero, registrarPull(proyecto, numero, nombre, pr));
+                        } catch (IOException incompleto) {
+                            // La consulta individual permite recuperar los datos que falten.
+                        }
+                    }
+                }
+            } catch (IOException error) {
+                // Se conservan los datos disponibles y se consultan por número los restantes.
+            }
         }
-        JsonNode pr = github.pull(nombre, token, numero);
+        for (int numero : pendientes) {
+            if (resultado.containsKey(numero)) continue;
+            try {
+                resultado.put(numero, registrarPull(proyecto, numero, nombre, github.pull(nombre, token, numero)));
+            } catch (IOException error) {
+                // Una incidencia de GitHub no impide mostrar los demás pull requests.
+            }
+        }
+        return new ArrayList<>(resultado.values());
+    }
+
+    private static String clavePull(ProyectoGithub proyecto, int numero) {
+        return proyecto.id + ":" + proyecto.instalacion + ":" + proyecto.repositorio + ":" + numero;
+    }
+
+    private PullRequestGithub registrarPull(ProyectoGithub proyecto, int numero, String nombre, JsonNode pr)
+            throws IOException {
         String titulo = pr.path("title").asText("").trim();
         if (pr.path("number").asInt() != numero || titulo.isEmpty()
                 || pr.path("base").path("repo").path("id").asLong() != proyecto.repositorio) {
@@ -82,7 +139,7 @@ public class IntegracionGithub {
             urlGithub(usuario.path("avatar_url").asText(null), "avatars[0-9]*\\.githubusercontent\\.com"),
             urlGithub(usuario.path("html_url").asText(null), "github\\.com"), nombre);
         synchronized (pulls) {
-            pulls.put(clave, new PullConsultado(datos));
+            pulls.put(clavePull(proyecto, numero), new PullConsultado(datos));
         }
         return datos;
     }

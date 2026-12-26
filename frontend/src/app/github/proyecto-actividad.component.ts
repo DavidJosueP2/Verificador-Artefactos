@@ -7,11 +7,14 @@ import { catchError, EMPTY, exhaustMap, finalize, timer } from 'rxjs';
 import { UiBadge, UiButton } from '../ui/primitives';
 import { VolverComponent } from '../ui/volver.component';
 import { IconoProyectoComponent } from './icono-proyecto.component';
+import { AutorPullRequestComponent } from './autor-pull-request.component';
+import { DatosPullRequests } from './datos-pull-requests';
 import { Actividad, Proyecto, ProyectosApi, autorizarGithub, errorProyecto, estadoActividad, origenActividad, proyectoActivo } from './proyectos.api';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton, IconoProyectoComponent, VolverComponent],
+  imports: [CommonModule, RouterLink, LucideAngularModule, UiBadge, UiButton, IconoProyectoComponent, VolverComponent, AutorPullRequestComponent],
+  providers: [DatosPullRequests],
   templateUrl: './proyecto-actividad.component.html',
 })
 export class ProyectoActividadComponent implements OnInit {
@@ -32,7 +35,8 @@ export class ProyectoActividadComponent implements OnInit {
     return 'https://github.com/' + proyecto.nombreRepositorio + '/commit/' + encodeURIComponent(sha);
   }
 
-  constructor(private api: ProyectosApi, protected ruta: ActivatedRoute, private router: Router, private destroy: DestroyRef) {
+  constructor(private api: ProyectosApi, protected ruta: ActivatedRoute, private router: Router,
+              private destroy: DestroyRef, protected datosPulls: DatosPullRequests) {
     this.proyecto = proyectoActivo(ruta.snapshot).proyecto;
     this.vista = ruta.snapshot.data['vista'];
   }
@@ -63,6 +67,9 @@ export class ProyectoActividadComponent implements OnInit {
         porNumero.set(registro.pr, anteriores);
       }
       this.prs = Array.from(porNumero, ([numero, revisiones]) => ({ numero, revisiones }));
+      const visibles = this.vista === 'resumen' ? registros.slice(0, 1)
+        : this.vista === 'pr' ? this.revisionesPr : registros;
+      this.datosPulls.actualizar(id, visibles);
     });
   }
 

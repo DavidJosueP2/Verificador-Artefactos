@@ -45,6 +45,7 @@
     @apply bg-background font-sans text-foreground antialiased;
     font-optical-sizing: auto;
     scrollbar-color: var(--muted-foreground) var(--muted);
+    scrollbar-gutter: stable;
   }
 
   body { @apply m-0 min-w-0; }
@@ -52,6 +53,10 @@
   :focus-visible { @apply outline outline-2 outline-offset-2 outline-ring; }
   ::selection { @apply bg-accent text-accent-foreground; }
   [hidden] { display: none !important; }
+}
+
+@supports not (scrollbar-gutter: stable) {
+  html { overflow-y: scroll; }
 }
 
 .ui-input-otp {

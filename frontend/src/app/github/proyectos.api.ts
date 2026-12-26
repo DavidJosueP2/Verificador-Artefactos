@@ -201,6 +201,12 @@ export class ProyectosApi {
       this.ruta(id) + '/revisiones/' + encodeURIComponent(revision) + '/pull-request');
   }
 
+  datosPulls(id: string, numeros: number[]) {
+    return this.http.get<PullRequestGithub[]>(this.ruta(id) + '/pull-requests/datos', {
+      params: { numeros: numeros.join(',') },
+    });
+  }
+
   rutaBitacora(id: string, revision: string) {
     return this.ruta(id) + '/revisiones/' + encodeURIComponent(revision) + '/bitacora';
   }

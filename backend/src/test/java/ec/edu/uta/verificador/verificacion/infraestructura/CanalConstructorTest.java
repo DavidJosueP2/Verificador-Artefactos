@@ -136,6 +136,9 @@ class CanalConstructorTest {
         UUID primera = evidencia(uno, null, "1.0", true, 1);
         evidencia(dos,null,"1.0",false,2);
         evidencia(uno,23,"3.0",true,3);
+        assertEquals(java.util.Collections.singletonList(23),
+            proyectos.pullsRegistrados(uno, java.util.Arrays.asList(23, 99)));
+        assertTrue(proyectos.pullsRegistrados(dos, java.util.Arrays.asList(23, 99)).isEmpty());
         inventario.indexar();
         inventario.indexar();
         String api = "/api/inventario";

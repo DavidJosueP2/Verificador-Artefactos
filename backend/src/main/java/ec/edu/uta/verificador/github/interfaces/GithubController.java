@@ -262,6 +262,17 @@ class GithubController {
         return sinCache(integracion.consultarPull(proyecto, numero));
     }
 
+    @GetMapping("/proyectos/{id}/pull-requests/datos")
+    ResponseEntity<List<PullRequestGithub>> datosPulls(@PathVariable UUID id,
+                                                      @RequestParam List<Integer> numeros, HttpServletRequest req) {
+        ProyectoGithub proyecto = proyectoPropio(id, exigirIdentidadGithub(req));
+        if (numeros.isEmpty() || numeros.size() > 100 || numeros.stream().anyMatch(n -> n == null || n <= 0)) {
+            throw new IllegalArgumentException("Indica entre uno y cien números de pull request válidos.");
+        }
+        exigirConfiguracion();
+        return sinCache(integracion.consultarPulls(proyecto, repositorio.pullsRegistrados(id, numeros)));
+    }
+
     @GetMapping("/proyectos/{id}/historial")
     ResponseEntity<PaginaHistorial> historial(@PathVariable UUID id, HttpServletRequest req,
             @RequestParam(defaultValue = "1") int pagina, @RequestParam(defaultValue = "10") int tamano,

@@ -221,6 +221,11 @@ class GithubHttp implements GithubRemoto {
     }
 
     @Override
+    public JsonNode pullsRecientes(String repo, String token) throws IOException {
+        return get(ruta(repo) + "/pulls?state=all&sort=updated&direction=desc&per_page=50", token);
+    }
+
+    @Override
     public List<JsonNode> pulls(String repo, String token, String sha) throws IOException {
         return paginas(ruta(repo) + "/commits/" + sha + "/pulls", "", token);
     }

@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
@@ -147,6 +148,46 @@ class GithubControllerTest {
         mvc.perform(get(ruta + ejecucion + "/pull-request").session(titular))
             .andExpect(status().isOk()).andExpect(jsonPath("$.titulo").value("Prueba de los controles"));
         verify(github, times(1)).pull("eeasa/portal", "token", 27);
+    }
+
+    @Test
+    void consultaEnLoteLosPullsRegistradosYReutilizaLosDatos() throws Exception {
+        UUID id = UUID.randomUUID();
+        ProyectoGithub proyecto = new ProyectoGithub(id, 9, 10, 20, "eeasa/portal", "Portal",
+            30, "eeasa-entrega-{intento}", true);
+        MockHttpSession titular = sesion(new Cuenta(51, "Titular", 9L));
+        when(repo.proyecto(id)).thenReturn(Optional.of(proyecto));
+        when(repo.pullsRegistrados(id, Arrays.asList(27, 28, 99))).thenReturn(Arrays.asList(27, 28));
+        when(github.habilitado()).thenReturn(true);
+        when(github.tokenInstalacion(proyecto)).thenReturn("token");
+        ObjectMapper json = new ObjectMapper();
+        when(github.repositorioInstalado(proyecto, "token")).thenReturn(
+            json.readTree("{\"id\":20,\"full_name\":\"eeasa/portal\"}"));
+        when(github.pullsRecientes("eeasa/portal", "token")).thenReturn(json.readTree(
+            "[{\"number\":27,\"title\":\"PR reciente\",\"base\":{\"repo\":{\"id\":20}},\"user\":{\"login\":\"ana\"}}," +
+            "{\"number\":99,\"title\":\"PR ajeno al historial\",\"base\":{\"repo\":{\"id\":20}}}]"));
+        when(github.pull("eeasa/portal", "token", 28)).thenReturn(json.readTree(
+            "{\"number\":28,\"title\":\"PR anterior\",\"base\":{\"repo\":{\"id\":20}},\"user\":{\"login\":\"luis\"}}"));
+
+        String ruta = "/api/github/proyectos/" + id + "/pull-requests/datos";
+        mvc.perform(get(ruta).param("numeros", "27,28,99")).andExpect(status().isUnauthorized());
+        mvc.perform(get(ruta).param("numeros", "27,28,99").session(sesion(new Cuenta(52, "Otra", 8L))))
+            .andExpect(status().isNotFound());
+        verifyNoInteractions(github);
+
+        for (int intento = 0; intento < 2; intento++) {
+            mvc.perform(get(ruta).param("numeros", "27,28,99").session(titular))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].titulo").value("PR reciente"))
+                .andExpect(jsonPath("$[0].autor").value("ana"))
+                .andExpect(jsonPath("$[1].titulo").value("PR anterior"))
+                .andExpect(jsonPath("$[1].numero").value(28));
+        }
+        verify(github, times(1)).tokenInstalacion(proyecto);
+        verify(github, times(1)).pullsRecientes("eeasa/portal", "token");
+        verify(github, times(1)).pull("eeasa/portal", "token", 28);
+        verify(github, never()).pull("eeasa/portal", "token", 27);
+        verify(github, never()).pull("eeasa/portal", "token", 99);
     }
 
     @Test
