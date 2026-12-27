@@ -135,7 +135,7 @@ class ConstruirEnServidorTest {
         ArgumentCaptor<String> resumen = ArgumentCaptor.forClass(String.class);
         verify(github).completarCheck(eq(proyecto.nombreRepositorio), eq("token-de-prueba"),
             eq(23L), eq(conclusion), resumen.capture(), eq(proyecto.id), eq(id));
-        assertEquals(15, Arrays.stream(resumen.getValue().split("\n")).filter(fila -> fila.startsWith("| CV-")
+        assertEquals(20, Arrays.stream(resumen.getValue().split("\n")).filter(fila -> fila.startsWith("| CV-")
             || fila.startsWith("| LOCAL-")).count());
         assertTrue(resumen.getValue().contains("| CV-B09.1 | " + estado + " |"));
         verify(cola).confirmarCheck(id);

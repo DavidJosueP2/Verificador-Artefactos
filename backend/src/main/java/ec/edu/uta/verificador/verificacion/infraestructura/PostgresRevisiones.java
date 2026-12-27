@@ -33,6 +33,23 @@ class PostgresRevisiones implements RepositorioRevisiones {
     }
 
     @Override
+    public void registrarPublicacion(Entrega entrega, long bytes, String producto, String mensaje) {
+        jdbc.update("INSERT INTO verificacion_entrega (id,nombre,bytes,estado,publicacion) " +
+            "VALUES (?,?,?,'EN_COLA',jsonb_build_object('revision',?::uuid,'producto',?::text," +
+            "'sha256Producto',?::text,'publicadaEn',clock_timestamp(),'modalidad','individual'," +
+            "'archivos',jsonb_build_array(jsonb_build_object('nombre','procedencia.json'," +
+            "'ruta',?::text,'sha256',?::text))))",
+            entrega.id, entrega.nombre, bytes, entrega.id, entrega.nombre, producto,
+            "/verificaciones/" + entrega.id + "/evidencias/procedencia.json", mensaje);
+    }
+
+    @Override
+    public Optional<JsonNode> publicacion(UUID id) {
+        return jdbc.query("SELECT publicacion FROM verificacion_entrega WHERE id=? AND publicacion IS NOT NULL",
+            (fila, n) -> leer(fila.getString(1)), id).stream().findFirst();
+    }
+
+    @Override
     public Optional<Long> propietario(UUID id) {
         return jdbc.query("SELECT cuenta FROM verificacion_entrega WHERE id=? AND cuenta IS NOT NULL",
             (fila, n) -> fila.getLong(1), id).stream().findFirst();

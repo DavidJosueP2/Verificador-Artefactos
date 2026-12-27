@@ -1,8 +1,9 @@
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { RouterTestingModule } from '@angular/router/testing';
 import { AutorizacionComponent } from './autorizacion.component';
-import { comprobarClave, crearClave, firmar } from './clave-autorizacion';
+import { cambiarFrase, comprobarClave, crearClave, firmar, importarClave } from './clave-autorizacion';
 import { githubApi } from './proyectos.api';
 
 describe('Autorización de firma', () => {
@@ -31,14 +32,35 @@ describe('Autorización de firma', () => {
     const verificar = (dato: string) => crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'}, spki, firma, new TextEncoder().encode(dato));
     expect(await verificar('aprobación')).toBeTrue();
     expect(await verificar('revocación')).toBeFalse();
+    expect(copia.pem).toContain('-----BEGIN ENCRYPTED PRIVATE KEY-----');
+    const importada=await importarClave(copia.pem,frase,huella);
+    const actualizada=await cambiarFrase(importada,frase,'Otra frase de prueba');
+    expect(await comprobarClave(actualizada,huella)).toBe(huella);
+    await expectAsync(firmar(actualizada,frase,'prueba')).toBeRejected();
+    expect(await firmar(actualizada,'Otra frase de prueba','prueba')).toBeTruthy();
+  });
+
+  it('convierte un respaldo anterior AES-GCM en PEM sin cambiar su clave pública', async () => {
+    const par=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+    const sal=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+    const spki=await crypto.subtle.exportKey('spki',par.publicKey);
+    const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(frase),'PBKDF2',false,['deriveKey']);
+    const proteccion=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:sal},material,
+      {name:'AES-GCM',length:256},false,['wrapKey']);
+    const cifrada=await crypto.subtle.wrapKey('pkcs8',par.privateKey,proteccion,{name:'AES-GCM',iv,additionalData:spki});
+    const base64=(b: ArrayBuffer | Uint8Array)=>btoa(String.fromCharCode(...new Uint8Array(b)));
+    const antigua={version:1,publica:base64(spki),sal:base64(sal),iv:base64(iv),cifrada:base64(cifrada)};
+    const copia=await importarClave(JSON.stringify(antigua),frase,'');
+    const pem=await cambiarFrase(copia,frase,frase);
+    expect(pem.publica).toBe(antigua.publica);
+    expect(await firmar(pem,frase,'Prueba de migración')).toBeTruthy();
   });
 
   it('requiere revisión y firma explícitas para aprobar y revocar sin enviar secretos', async () => {
     await TestBed.configureTestingModule({
-      imports: [AutorizacionComponent, HttpClientTestingModule],
+      imports: [AutorizacionComponent, HttpClientTestingModule, RouterTestingModule],
       providers: [
         {provide: ActivatedRoute, useValue:{snapshot:{data:{proyecto:{proyecto}}}}},
-        {provide: Router, useValue:{url:'/proyectos/prueba/autorizacion'}},
       ],
     }).compileComponents();
     const http = TestBed.inject(HttpTestingController);
@@ -57,17 +79,12 @@ describe('Autorización de firma', () => {
       await vista.whenStable();
       vista.detectChanges();
     };
-    vista.detectChanges();
-    http.expectOne(url).flush(estado);
-    await esperar();
-    const entradas = elemento.querySelectorAll<HTMLInputElement>('input[type=password]');
-    escribir(entradas[0],frase);
-    escribir(entradas[1],frase);
-    boton('Crear clave').click();
-    await esperar();
-    const copia = JSON.parse(localStorage.getItem(almacenamiento)!);
-    expect(copia.cifrada).toBeTruthy();
+    const copia = await crearClave(frase);
+    localStorage.setItem(almacenamiento,JSON.stringify(copia));
     const pin = await comprobarClave(copia, '');
+    vista.detectChanges();
+    http.expectOne(url).flush({...estado,pin});
+    await esperar();
     let version = 0;
     for (const aprobar of [true,false]) {
       escribir(elemento.querySelector('input[maxlength="300"]')!,'Prueba del flujo');
@@ -91,7 +108,7 @@ describe('Autorización de firma', () => {
       expect(envio.request.body.documento).toEqual(documento);
       expect(envio.request.body.firma).toBeTruthy();
       expect(JSON.stringify(envio.request.body)).not.toContain(frase);
-      expect(JSON.stringify(envio.request.body)).not.toContain(copia.cifrada);
+      expect(JSON.stringify(envio.request.body)).not.toContain(copia.pem);
       envio.flush({});
       await ciclo();
       http.expectOne(url).flush({...estado, pin, estado:aprobar?'VIGENTE':'REVOCADA',historial:[datos]});

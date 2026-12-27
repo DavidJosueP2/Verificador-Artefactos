@@ -8,7 +8,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UiButton, UiInput } from '../ui/primitives';
 import { Proyecto, autorizarGithub, errorProyecto, githubApi, proyectoActivo } from './proyectos.api';
-import { Respaldo, comprobarClave, crearClave, firmar } from './clave-autorizacion';
+import { Respaldo, claveLocal, firmar } from './clave-autorizacion';
 
 type Accion = 'APROBAR' | 'REVOCAR';
 type Perfil = 'npm' | 'spring-angular' | 'componentes';
@@ -69,6 +69,7 @@ export class AutorizacionComponent implements OnInit {
   protected readonly estados: Record<string,string> = {
     PENDIENTE: 'Pendiente', VIGENTE: 'Vigente', VENCIDA: 'Vencida', REVOCADA: 'Revocada',
     CAMBIOS: 'Configuración modificada', IMAGEN_CAMBIADA: 'Imagen modificada',
+    CLAVE_RETIRADA: 'Clave de autorización retirada',
   };
   protected estado?: Estado;
   protected revision?: Revision;
@@ -78,7 +79,6 @@ export class AutorizacionComponent implements OnInit {
   protected dias = 90;
   protected motivo = '';
   protected frase = '';
-  protected repetida = '';
   protected aviso = '';
   protected error = '';
   protected ocupado = false;
@@ -110,15 +110,13 @@ export class AutorizacionComponent implements OnInit {
     }
   }
 
-  private get almacenamiento(): string { return 'consta.autorizacion.v1.' + this.estado?.cuenta; }
-
   private async ejecutar(accion: () => Promise<void>, defecto: string): Promise<void> {
     if (this.ocupado) return;
     this.ocupado = true;
     this.error = this.aviso = '';
     try { await accion(); }
     catch (e) { this.error = e instanceof HttpErrorResponse ? errorProyecto(e, defecto) : defecto; }
-    finally { this.ocupado = false; this.frase = this.repetida = ''; }
+    finally { this.ocupado = false; this.frase = ''; }
   }
 
   protected cargar(): Promise<void> {
@@ -136,45 +134,7 @@ export class AutorizacionComponent implements OnInit {
       this.ramas = anterior.referencias.map(r => r.replace(/^refs\/heads\//, '')).join('\n');
     }
     if (!estado.operador || !this.seguro) return;
-    try {
-      const local = localStorage.getItem(this.almacenamiento);
-      if (local) {
-        const copia: Respaldo = JSON.parse(local);
-        await comprobarClave(copia, estado.pin);
-        this.clave = copia;
-      }
-    } catch { this.error = 'No se pudo verificar la clave local. Importa tu copia cifrada.'; }
-  }
-
-  protected crear(): Promise<void> {
-    return this.ejecutar(async () => {
-      if (!this.estado || this.estado.pin || this.clave || this.frase !== this.repetida) throw new Error();
-      const copia = await crearClave(this.frase);
-      localStorage.setItem(this.almacenamiento, JSON.stringify(copia));
-      this.clave = copia;
-      this.aviso = 'Clave creada en este navegador. Descarga la copia cifrada y guárdala junto a tus respaldos.';
-    }, 'Comprueba que las dos frases coincidan y tengan al menos 12 caracteres. El navegador debe permitir almacenamiento local.');
-  }
-
-  protected descargar(): void {
-    const enlace = document.createElement('a');
-    enlace.href = URL.createObjectURL(new Blob([JSON.stringify(this.clave)], {type:'application/octet-stream'}));
-    enlace.download = 'consta-' + this.estado?.cuenta + '.clave';
-    enlace.click();
-    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
-  }
-
-  protected importar(input: HTMLInputElement): Promise<void> {
-    return this.ejecutar(async () => {
-      const archivo = input.files?.[0];
-      if (!archivo || archivo.size > 4096 || !this.estado) throw new Error();
-      const copia: Respaldo = JSON.parse(await archivo.text());
-      await comprobarClave(copia, this.estado.pin);
-      await firmar(copia, this.frase, 'Validar respaldo local de Consta Origen');
-      localStorage.setItem(this.almacenamiento, JSON.stringify(copia));
-      this.clave = copia;
-      this.aviso = 'Copia verificada y guardada en este navegador.';
-    }, 'Comprueba la frase y que la copia corresponda a tu cuenta.');
+    this.clave = await claveLocal(estado.cuenta,estado.pin);
   }
 
   protected preparar(accion: Accion): Promise<void> {

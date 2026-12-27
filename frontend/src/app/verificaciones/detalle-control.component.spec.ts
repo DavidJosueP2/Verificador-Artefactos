@@ -75,6 +75,7 @@ describe('DetalleControlComponent', () => {
     const vista = fixture.nativeElement as HTMLElement;
     expect(vista.textContent).toContain('urn:uuid:' + id);
     expect(vista.textContent).toContain('Prueba · FR.03 · FR.04');
+    expect(vista.querySelector('a[download]')?.getAttribute('href')).toBe(base + '/evidencias/construccion.json');
     await abrir('evidencias');
     fixture.detectChanges();
     expect(vista.querySelector('a[download]')?.getAttribute('href')).toBe(base + '/evidencias/construccion.json');

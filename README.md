@@ -10,7 +10,7 @@ Este arranque presupone el entorno del piloto ya instalado, incluido `.env`, las
 
 Marco de verificación previa a la liberación de software para la tesis de EEASA. La aplicación vincula repositorios de GitHub, obtiene las salidas de compilación en un WAR, JAR o ZIP y conserva el veredicto, las versiones del perfil y las huellas de las evidencias.
 
-[Continuidad de la tesis y decisiones del software](docs/continuidad-tesis.md) · [Guía para implementar los siguientes controles](docs/implementacion-controles.md) · [Selección y validación del lote 2](docs/lote-2-controles.md)
+[Continuidad de la tesis y decisiones del software](docs/continuidad-tesis.md) · [Guía para implementar los siguientes controles](docs/implementacion-controles.md) · [Selección y validación de controles](docs/lote-3-controles.md)
 
 ## Inicio local
 
@@ -29,7 +29,7 @@ docker compose ps
 
 ## Controles del perfil
 
-Las nuevas construcciones de **Servidor propio** autorizadas con clave interna emplean el perfil `/2` con quince controles. El operador configura repositorios, comandos, referencias y salidas. Actualiza el worker junto con el backend para registrar el recibo de la fuente y del producto. Los expedientes `/1`, las entregas de Actions y las cargas de diagnóstico conservan el contrato de diez controles.
+Las nuevas construcciones de **Servidor propio** autorizadas con clave interna emplean el perfil `/3` con veinte controles. El operador configura repositorios, comandos, referencias y salidas. Actualiza el worker junto con el backend para registrar la fuente, la ejecución, las dependencias observables, el producto y la publicación. Los expedientes históricos `/1` y `/2` conservan sus contratos de diez y quince controles. Las entregas de Actions y las cargas de diagnóstico emplean su contrato de diez controles.
 
 [Selección, versiones, evidencias y reproducción del segundo lote](docs/lote-2-controles.md)
 
@@ -61,6 +61,18 @@ Los resultados distinguen `ACREDITADO`, `REFUTADO`, `INDETERMINADO`, `NO_APLICA`
 | CV-B21.1 | Invocación y tiempos presentes | UUID y eventos de la cola |
 | CV-B04.2 | Producto emitido por el trabajo | Recibo de empaquetado, raíces autorizadas e inventario |
 | CV-B09.1 | Recuperación de la procedencia para el propietario | Huella de recepción, canal e índice de publicación del expediente |
+
+### Emisión, proceso, dependencias y distribución
+
+| Control | Afirmación comprobada | Referencia |
+|---|---|---|
+| CV-B03.1 | Emisión del Statement por la ejecución | Evento del servicio y huellas de producto y mensaje |
+| CV-B03.2 | Descripción del proceso de producción | Plan aprobado, recibo por componente y fuente |
+| CV-B20.1 | Registro de dependencias observadas | Imágenes y recursos de preparación npm, Maven y Gradle |
+| CV-B10.2 | Resolución del acompañante | Asociación única en el índice privado de publicación |
+| CV-B11.1 | Conservación de la declaración durante el intervalo observado | Constancia previa de publicación y lectura posterior |
+
+La declaración incorpora los recursos registrados durante la preparación aislada. El alcance de mejor esfuerzo depende de las entradas observables y el registro de cada componente. El índice de publicación se fija al registrar la revisión. Las fichas y evidencias se consultan desde el expediente autorizado. [Selección, especificaciones y reproducción](docs/lote-3-controles.md).
 
 ### Política y confianza
 
@@ -182,15 +194,15 @@ La revisión conserva un único SBOM de manifiestos del repositorio, una entrega
 
 Al instalar el servidor Windows por primera vez, ejecuta `./scripts/proteger-autoridad.ps1 -CuentaGithub 123456` con el ID numérico real de la cuenta autorizadora. Hazlo como el usuario del backend. El script limita el acceso a las credenciales del piloto, a los antiguos archivos de configuración y al directorio de confianza `~/.consta/autoridad`. El archivo `operadores` identifica a los autorizadores permitidos, con un ID por línea. La asignación de este rol es una operación de administración del servidor. Es independiente de cada alta de proyecto.
 
-1. Vincula tu cuenta GitHub y guarda un proyecto de **Servidor propio**. En **Autorización de firma**, Consta Origen exige ser titular del proyecto, tener el rol local y administrar el repositorio en GitHub.
-2. En localhost o HTTPS, crea una clave por cuenta con una frase privada. Descarga la copia cifrada y conserva la frase por separado. Si cambias de navegador u origen, usa **Importar copia cifrada**. Perder ambas copias o la frase impide volver a firmar con esa clave. La interfaz no permite sustituir la clave registrada.
+1. Vincula tu cuenta GitHub. En **Mi perfil → Clave de autorización**, registra una clave personal o importa una clave EC P-256 en PKCS#8 cifrado. El registro exige el rol local de autorizador y una prueba de posesión de la clave privada. Descarga el PEM y conserva la frase por separado. Los respaldos anteriores `.clave` se pueden importar y convertir a PEM con la misma identidad.
+2. Desde el perfil puedes cambiar la frase del respaldo local, renovar la clave (firmas de la clave anterior y de la nueva) o revocarla (firma de la clave activa). Si se perdió la clave o la frase, la revocación de emergencia requiere reconectar GitHub, confirmar la decisión y registrar el motivo. Después se puede inscribir una clave nueva. Renovar o revocar suspende las autorizaciones que utilizaban la clave retirada y conserva sus expedientes históricos. Las claves retiradas no pueden volver a inscribirse. El perfil también enlaza las autorizaciones de proyectos.
 3. Selecciona el perfil, las ramas de origen exactas, la vigencia de 1 a 365 días y el motivo. Para un PR interno indica la rama de origen. Para la compilación manual añade la rama predeterminada. Un patrón como `prueba/*` permite todas las ramas de ese grupo. El worker comunica al backend los identificadores de las imágenes locales al iniciar y aproximadamente cada minuto mientras consulta la cola.
-4. Revisa los datos y pulsa **Firmar y aprobar** en los cinco minutos siguientes. La primera aprobación vincula la huella pública a la cuenta. El servidor registra cada versión y rechaza una revisión obsoleta. Puedes revisar el historial, descargar los documentos firmados, sustituir la autorización con otra versión o revocarla indicando el motivo y firmando.
+4. En **Autorización de firma**, revisa los datos y pulsa **Firmar y aprobar** en los cinco minutos siguientes. Consta Origen exige ser titular del proyecto, tener el rol local y administrar el repositorio en GitHub. El servidor utiliza la clave activa de tu perfil, registra cada versión y rechaza una revisión obsoleta. Puedes revisar el historial, descargar los documentos firmados, sustituir la autorización con otra versión o revocarla indicando el motivo y firmando.
 5. La siguiente compilación consulta la política al reclamar el trabajo y antes de firmarlo. Si cambias las salidas, el comando o desactivas el proyecto, debes aprobar de nuevo. La sustitución de imagen o la expiración también impiden firmar. Sin aprobación vigente la verificación queda en el flujo preliminar. Los proyectos que utilizaban JSON o variables por repositorio requieren una primera aprobación explícita. El backend ya no lee esas reglas.
 
-El navegador [firma con Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign) mediante ECDSA P-256/SHA-256. Usa [derivación de clave](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveKey) PBKDF2-SHA256 con 600 000 iteraciones y AES-GCM para cifrar la clave privada local. La clave privada de aprobación y la frase permanecen en el navegador. Esta protección presupone un navegador y una aplicación de confianza. La clave institucional de Cosign es independiente.
+El navegador [firma con Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign) mediante ECDSA P-256/SHA-256. El PEM `ENCRYPTED PRIVATE KEY` usa PKCS#8, PBES2, PBKDF2-HMAC-SHA256 (600 000 iteraciones al generar o actualizar la protección) y AES-256-CBC según [RFC 8018](https://www.rfc-editor.org/rfc/rfc8018.html). La importación admite esta combinación y un máximo de dos millones de iteraciones. La huella SHA-256 de la clave pública registrada identifica la clave; al firmar se comprueba la correspondencia criptográfica. Los respaldos `.clave` antiguos usan AES-GCM y se conservan únicamente para compatibilidad de importación. La clave privada y la frase permanecen en el navegador. Esta protección presupone un navegador y una aplicación de confianza. La clave institucional de Cosign es independiente.
 
-PostgreSQL guarda documentos, firmas y claves públicas en un historial de solo inserción. El backend compara la cadena con la última huella en el directorio de confianza, fuera de la base. Respalda ambos juntos. Si difieren tras una restauración o un corte, la firma se bloquea hasta que el operador reconcilie el historial con una copia verificada. No borres las anclas para forzar una nueva inscripción. Un administrador con control de todo el servidor permanece en el perímetro de confianza.
+PostgreSQL guarda documentos, firmas y claves públicas en historiales de solo inserción para las claves de cuenta y las autorizaciones del proyecto. El backend compara ambas cadenas con sus últimas huellas en el directorio de confianza, fuera de la base. Respalda ambos juntos. Las huellas antiguas de cuenta permiten validar las firmas anteriores a la migración. Si las anclas difieren tras una restauración o un corte, la firma se bloquea hasta que el operador reconcilie el historial con una copia verificada. No borres las anclas para forzar una nueva inscripción. Un administrador con control de todo el servidor permanece en el perímetro de confianza.
 
 La procedencia incluye `authorizationSha256` e `image`. El expediente conserva `autorizacion.json` con el documento y la firma del autorizador. Se comprueban ambas firmas y su correspondencia con el trabajo. Una revocación posterior no reescribe expedientes históricos.
 

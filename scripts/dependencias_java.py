@@ -8,7 +8,7 @@ import struct
 import subprocess
 import threading
 import uuid
-from dependencias import atomico, descargar, exclusivo, podar, sha
+from dependencias import atomico, descargar, exclusivo, podar, registrar, sha
 
 CENTRAL = "https://repo.maven.apache.org/maven2"
 RUTA = re.compile(r"/(?:[a-zA-Z0-9_][a-zA-Z0-9._+-]*/)+[a-zA-Z0-9_][a-zA-Z0-9._+-]*\.(?:jar|pom|module|xml|aar|war)(?:\.sha(?:1|256|512)|\.md5)?")
@@ -46,7 +46,7 @@ projectsEvaluated {
 """
 
 
-def recurso(raiz, ruta, contadores):
+def recurso(raiz, ruta, contadores, traza=None):
     if not RUTA.fullmatch(ruta) or "SNAPSHOT" in ruta or "maven-metadata" in ruta:
         return None
     clave = hashlib.sha256((CENTRAL + ruta).encode()).hexdigest()
@@ -55,13 +55,16 @@ def recurso(raiz, ruta, contadores):
     if sello.is_file() and objeto.is_file() and sello.read_bytes() == sha(objeto).encode():
         objeto.touch()
         sello.touch()
+        registrar(traza, CENTRAL + ruta, "sha256", sello.read_text("ascii"), True)
         contadores[0] += 1
         return objeto
     try:
         atomico(raiz, objeto, lambda p: descargar(CENTRAL + ruta, p))
     except FileNotFoundError:
         return None
-    atomico(raiz, sello, lambda p: p.write_bytes(sha(objeto).encode()))
+    digest = sha(objeto)
+    atomico(raiz, sello, lambda p: p.write_bytes(digest.encode()))
+    registrar(traza, CENTRAL + ruta, "sha256", digest, False)
     contadores[1] += 1
     return objeto
 
@@ -95,12 +98,15 @@ def tareas(espacio, java, copia, comando):
     return " && ".join(pendientes)
 
 
-def preparar_java(espacio, java, imagen, raiz, copia, semilla, avisar, comando, cuota):
+def preparar_java(espacio, java, imagen, raiz, copia, semilla, avisar, comando, cuota, traza=None):
     from constructor import preparar_volumen, recuperar_salidas
     # No copiar ajustes, credenciales, init scripts ni repositorios privados del operador.
     for carpeta in ("gradle/wrapper/dists", ".m2/wrapper/dists"):
         if semilla and (semilla / carpeta).is_dir():
             shutil.copytree(semilla / carpeta, copia / carpeta)
+            if traza is not None and ((carpeta.startswith("gradle") and "gradlew" in comando)
+                                      or (carpeta.startswith(".m2") and "mvnw" in comando)):
+                traza["parcial"] = True
     pasos = tareas(espacio, java, copia, comando)
     nombre = "consta-java-" + uuid.uuid4().hex
     trabajo = "/trabajo/proyecto"
@@ -134,7 +140,7 @@ def preparar_java(espacio, java, imagen, raiz, copia, semilla, avisar, comando, 
                     if len(linea) > 1024:
                         raise ValueError("Solicitud de dependencia Java inválida.")
                     with exclusivo(raiz):
-                        archivo = recurso(raiz, linea.decode("ascii", "replace").strip(), contadores)
+                        archivo = recurso(raiz, linea.decode("ascii", "replace").strip(), contadores, traza)
                         cantidad = archivo.stat().st_size if archivo else 0
                         enviados += cantidad
                         if enviados > 1024 ** 3:

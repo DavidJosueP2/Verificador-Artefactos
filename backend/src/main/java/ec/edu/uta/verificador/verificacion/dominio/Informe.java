@@ -14,6 +14,9 @@ public final class Informe {
     public static final String INTERNO_V2 = "eeasa-build-v1/constructor-clave-interna/2";
     public static final String SPRING_V2 = "eeasa-build-v1/spring-angular-clave-interna/2";
 
+    public static final String INTERNO_V3 = "eeasa-build-v1/constructor-clave-interna/3";
+    public static final String SPRING_V3 = "eeasa-build-v1/spring-angular-clave-interna/3";
+
     public enum Decision {
         SATISFACE_PERFIL, NO_SATISFACE_PERFIL, NO_DETERMINADA
     }
@@ -44,11 +47,22 @@ public final class Informe {
     public static Set<Resultado.Control> obligatorios(String perfil) {
         Set<Resultado.Control> controles = EnumSet.of(ENVASE, INVENTARIO, TIPO, ESTRUCTURA, IDENTIDAD_CONSTRUCTOR,
             HUELLA, FIRMA, PAREJA, INVOCACION, PARAMETROS);
-        if (INTERNO_V2.equals(perfil) || SPRING_V2.equals(perfil)) {
-            controles.addAll(EnumSet.of(ORIGEN, RESOLUCION, METADATOS, PRODUCTO, DISPONIBILIDAD));
-        } else if (!"eeasa-build-v1/1".equals(perfil) && !"eeasa-build-v1/constructor-clave-interna/1".equals(perfil)
-                && !"eeasa-build-v1/spring-angular-clave-interna/1".equals(perfil)) {
-            return Collections.emptySet();
+        switch (perfil == null ? "" : perfil) {
+            case INTERNO_V3:
+            case SPRING_V3:
+                controles.addAll(EnumSet.of(EMISION, PROCESO, DEPENDENCIAS, ACOMPANANTES, PERMANENCIA));
+                controles.addAll(EnumSet.of(ORIGEN, RESOLUCION, METADATOS, PRODUCTO, DISPONIBILIDAD));
+                break;
+            case INTERNO_V2:
+            case SPRING_V2:
+                controles.addAll(EnumSet.of(ORIGEN, RESOLUCION, METADATOS, PRODUCTO, DISPONIBILIDAD));
+                break;
+            case "eeasa-build-v1/1":
+            case "eeasa-build-v1/constructor-clave-interna/1":
+            case "eeasa-build-v1/spring-angular-clave-interna/1":
+                break;
+            default:
+                return Collections.emptySet();
         }
         return controles;
     }

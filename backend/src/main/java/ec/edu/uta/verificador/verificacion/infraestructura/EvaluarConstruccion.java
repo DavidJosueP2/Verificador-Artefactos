@@ -37,6 +37,11 @@ final class EvaluarConstruccion {
     private RegistroConstruccion trabajo;
     private boolean errorLectura;
     private boolean autenticada;
+    private Instant lecturaCanal;
+    private boolean errorCanal;
+
+    Instant lecturaCanal() { return lecturaCanal; }
+    boolean errorCanal() { return errorCanal; }
 
     EvaluarConstruccion(ArchivosRevision archivos, RepositorioConstrucciones construcciones, ObjectMapper json,
                         RegistroEvaluaciones registro, Entrega entrega, PerfilVerificacion perfil) {
@@ -63,19 +68,23 @@ final class EvaluarConstruccion {
         JsonNode predicado = declaracion.path("predicate");
         JsonNode definicion = predicado.path("buildDefinition");
         JsonNode metadata = predicado.at("/runDetails/metadata");
-        resultados.add(origen(declaracion));
-        resultados.add(resolucion(definicion));
-        resultados.add(metadatos(metadata));
-        resultados.add(producto(declaracion, huella, acreditado(resultados, ENVASE)));
-        resultados.add(disponibilidad(huella, evidencias, acreditado(resultados, HUELLA),
-            metadata.path("invocationId").asText("")));
+        if (perfil.exige(ORIGEN)) resultados.add(origen(declaracion));
+        if (perfil.exige(RESOLUCION)) resultados.add(resolucion(definicion));
+        if (perfil.exige(METADATOS)) resultados.add(metadatos(metadata));
+        if (perfil.exige(PRODUCTO)) resultados.add(producto(declaracion, huella, acreditado(resultados, ENVASE)));
+        if (perfil.exige(DISPONIBILIDAD)) {
+            resultados.add(disponibilidad(huella, evidencias, acreditado(resultados, HUELLA),
+                metadata.path("invocationId").asText("")));
+        }
     }
 
-    private static boolean acreditado(List<Resultado> resultados, Resultado.Control control) {
+    RegistroConstruccion registroTrabajo() { return trabajo; }
+
+    static boolean acreditado(List<Resultado> resultados, Resultado.Control control) {
         return resultados.stream().anyMatch(r -> r.id.equals(control.id) && r.estado == Resultado.Estado.ACREDITADO);
     }
 
-    private boolean preparar(Medicion medida, boolean exigeFirma) {
+    boolean preparar(Medicion medida, boolean exigeFirma) {
         if (errorLectura) {
             medida.paso(1, ERROR, "No se pudo verificar el registro de construcción.", "REGISTRO_LECTURA", PERFIL);
         } else if (trabajo == null || trabajo.trabajo == null || trabajo.proyecto == null) {
@@ -120,7 +129,7 @@ final class EvaluarConstruccion {
     }
 
     private Resultado resolucion(JsonNode definicion) {
-        Medicion medida = registro.medir(RESOLUCION, 4);
+        Medicion medida = registro.medir(RESOLUCION, 4, perfil.exige(DEPENDENCIAS) ? "1.1.0" : "1.0.0");
         if (preparar(medida, true)) {
             JsonNode parametros = definicion.path("externalParameters");
             String repo = parametros.path("repository").asText();
@@ -135,6 +144,15 @@ final class EvaluarConstruccion {
                     "Solicitud " + trabajo.nombreFuente + "@" + trabajo.revision + ". ZIP de GitHub " + trabajo.commitFuente
                         + ". Parámetro " + repo + "@" + revision + ".", "FUENTE_DISTINTA", ARCHIVO);
                 JsonNode recursos = definicion.path("resolvedDependencies");
+                if (perfil.exige(DEPENDENCIAS) && recursos.isArray()) {
+                    com.fasterxml.jackson.databind.node.ArrayNode fuentes = json.createArrayNode();
+                    for (JsonNode recurso : recursos) {
+                        if (recurso.path("uri").asText().startsWith("git+") || recurso.path("digest").has("gitCommit")) {
+                            fuentes.add(recurso);
+                        }
+                    }
+                    recursos = fuentes;
+                }
                 if (!recursos.isArray() || recursos.size() == 0) {
                     medida.paso(3, INDETERMINADA, "Falta la dependencia de la fuente principal.", "SIN_DEPENDENCIA", PROCEDENCIA);
                 } else {
@@ -282,6 +300,7 @@ final class EvaluarConstruccion {
                 return;
             }
             byte[] copia = archivos.leerConstancia(entrega.id, PROCEDENCIA, trabajo.sha256Procedencia);
+            lecturaCanal = Instant.now();
             medida.paso(3, ACREDITADA, "Canal del propietario · " + entrega.id + "/evidencias/" + PROCEDENCIA
                 + " · " + copia.length + " bytes · SHA-256 " + trabajo.sha256Procedencia, null, PROCEDENCIA);
             if (!autenticada || !sujetoValido) {
@@ -293,10 +312,12 @@ final class EvaluarConstruccion {
                         + evidencias.get(PROCEDENCIA), "INDICE_DISTINTO", PROCEDENCIA);
             }
         } catch (NoSuchFileException | ArchivosRevision.HuellaDistinta error) {
+            lecturaCanal = Instant.now();
             evidencias.remove(PROCEDENCIA);
             medida.paso(3, REFUTADA, "Falta la copia comprometida o difiere de la huella de recepción.",
                 "COPIA_NO_DISPONIBLE", ARCHIVO);
         } catch (IOException | DataAccessException error) {
+            errorCanal = true;
             medida.paso(3, ERROR, "Se interrumpió la consulta del canal del propietario.", "CANAL_LECTURA", ARCHIVO);
         }
     }

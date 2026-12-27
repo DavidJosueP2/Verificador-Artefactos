@@ -21,14 +21,16 @@ public final class Resultado {
         this.detalle = detalle;
     }
 
-    /** En el perfil interno /2 sólo el cotejo de fechas puede quedar fuera de alcance. */
+    /** Sólo se admiten exclusiones en los pasos condicionales de las fichas. */
     public static Estado determinar(Control control, VerificacionControl[] pasos) {
         Estado estado = Estado.ACREDITADO;
         for (int i = 0; i < pasos.length; i++) {
             VerificacionControl paso = pasos[i];
             if (paso != null && paso.estado == VerificacionControl.Estado.REFUTADA) return Estado.REFUTADO;
             if (paso != null && paso.estado == VerificacionControl.Estado.ERROR) estado = Estado.ERROR;
-            boolean opcional = control == Control.METADATOS && i == 2 && paso != null
+            boolean opcional = ((control == Control.METADATOS && i == 2)
+                || ((control == Control.ACOMPANANTES || control == Control.PERMANENCIA) && i == 3))
+                && paso != null
                 && paso.estado == VerificacionControl.Estado.NO_APLICA;
             if (!opcional && estado == Estado.ACREDITADO && (paso == null || paso.estado != VerificacionControl.Estado.ACREDITADA))
                 estado = Estado.INDETERMINADO;
@@ -51,7 +53,12 @@ public final class Resultado {
         RESOLUCION("CV-B19.1", "FE.12 FE.13 FC.07 FC.06"),
         METADATOS("CV-B21.1", "FR.03 FR.04 FR.05"),
         PRODUCTO("CV-B04.2", "DP.01 FP.02 BC1.02"),
-        DISPONIBILIDAD("CV-B09.1", "BP3.01 BP3.02 DP.05 DL.01");
+        DISPONIBILIDAD("CV-B09.1", "BP3.01 BP3.02 DP.05 DL.01"),
+        EMISION("CV-B03.1", "BC1.01 BB1.01"),
+        PROCESO("CV-B03.2", "BC1.03 BB1.01"),
+        DEPENDENCIAS("CV-B20.1", "FE.09 FP.04 FI.05"),
+        ACOMPANANTES("CV-B10.2", "DP.06 DL.04 AS.02"),
+        PERMANENCIA("CV-B11.1", "DF.01 DF.02 DL.05");
 
         public final String id;
         private final String disposiciones;

@@ -56,7 +56,7 @@
         {
           "id": "CV-B03.1",
           "nombre": "Emisión vinculada al trabajo",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "BC1.01",
             "BB1.01"
@@ -65,7 +65,7 @@
         {
           "id": "CV-B03.2",
           "nombre": "Descripción del proceso de producción",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "BC1.03",
             "BB1.01"
@@ -257,7 +257,7 @@
         {
           "id": "CV-B10.2",
           "nombre": "Resolución de archivos acompañantes",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "DP.06",
             "DL.04",
@@ -273,7 +273,7 @@
         {
           "id": "CV-B11.1",
           "nombre": "Permanencia de la declaración publicada",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "DF.01",
             "DF.02",
@@ -533,7 +533,7 @@
         {
           "id": "CV-B20.1",
           "nombre": "Registro de dependencias observables",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "FE.09",
             "FP.04",

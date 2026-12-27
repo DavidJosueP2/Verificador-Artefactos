@@ -54,7 +54,11 @@ public final class RevisarEntrega {
         long bytes = anexos.isEmpty() ? archivos.recibir(entrega, archivo, procedencia, firma, confianza)
             : archivos.recibir(entrega, archivo, procedencia, firma, confianza, anexos);
         try {
-            repositorio.registrar(entrega, bytes, cuenta);
+            if (confianza != null && confianza.mensajePublicado != null) {
+                repositorio.registrarPublicacion(entrega, bytes, confianza.productoPublicado, confianza.mensajePublicado);
+            } else {
+                repositorio.registrar(entrega, bytes, cuenta);
+            }
         } catch (RuntimeException error) {
             // Al quedar incierto el resultado del INSERT, conservar el objeto para que una fila confirmada pueda procesarlo.
             LOG.error("No se confirmó el registro de {}", entrega.id, error);
@@ -65,6 +69,10 @@ public final class RevisarEntrega {
 
     public Optional<VistaRevision> consultar(UUID id) {
         return repositorio.consultar(id);
+    }
+
+    public Optional<String> huellaPublicada(UUID id) {
+        return repositorio.publicacion(id).map(indice -> indice.at("/archivos/0/sha256").asText());
     }
 
     public Optional<Long> propietario(UUID id) {

@@ -390,7 +390,7 @@ export class ProyectoFormularioComponent implements OnInit {
     filas.push(paso('Rutas de salida', errorRutas ? 'Revisar' : 'Por verificar', errorRutas ? 'warning' : 'info',
       errorRutas || 'Rutas relativas sin solapamientos. Se comprobarán los archivos realmente generados durante la compilación.'));
     const sinCambios = this.proyecto && this.proyecto.activo && JSON.stringify(this.partes) === JSON.stringify(this.proyecto.componentes);
-    const estadosFirma: Record<string, string> = { VIGENTE: 'Vigente', PENDIENTE: 'Pendiente', VENCIDA: 'Vencida', REVOCADA: 'Revocada', CAMBIOS: 'Configuración modificada', IMAGEN_CAMBIADA: 'Imagen modificada' };
+    const estadosFirma: Record<string, string> = { VIGENTE: 'Vigente', PENDIENTE: 'Pendiente', VENCIDA: 'Vencida', REVOCADA: 'Revocada', CAMBIOS: 'Configuración modificada', IMAGEN_CAMBIADA: 'Imagen modificada', CLAVE_RETIRADA: 'Clave retirada' };
     const estadoFirma = sinCambios ? estadosFirma[this.estadoFirma ?? ''] ?? 'Revisar' : 'Pendiente';
     filas.push(paso('Autorización de firma', estadoFirma, estadoFirma === 'Vigente' ? 'success' : estadoFirma === 'Pendiente' ? 'secondary' : 'warning',
       estadoFirma === 'Vigente' ? 'Autorización registrada para la configuración actual.' : 'Revisa y firma la autorización después de guardar el proyecto.'));

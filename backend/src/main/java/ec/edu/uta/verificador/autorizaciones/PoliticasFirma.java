@@ -23,16 +23,18 @@ public class PoliticasFirma {
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final Autoridad autoridad;
+    private final ClavesFirma claves;
     private final RepositorioGithub proyectos;
     private final String constructor;
     private final CatalogoEntornos catalogo;
 
-    public PoliticasFirma(JdbcTemplate db,ObjectMapper json,Autoridad autoridad,RepositorioGithub proyectos,
+    public PoliticasFirma(JdbcTemplate db,ObjectMapper json,Autoridad autoridad,ClavesFirma claves,RepositorioGithub proyectos,
                           CatalogoEntornos catalogo, @Value("${verificador.constructor.firma.huella:}") String constructor) {
         this.catalogo=catalogo;
         this.db=db;
         this.json=json;
         this.autoridad=autoridad;
+        this.claves=claves;
         this.proyectos=proyectos;
         this.constructor=constructor;
     }
@@ -161,7 +163,7 @@ public class PoliticasFirma {
         return ESQUEMA.equals(d.path("esquema").asText()) && proyecto.toString().equals(d.path("proyecto").asText())
             && Autoridad.verifica(publica,documento,firma)
             && Autoridad.huella(publica).equals(d.path("clave").asText())
-            && autoridad.pin(d.path("responsable").asLong()).equals(d.path("clave").asText());
+            && claves.historica(d.path("responsable").asLong(),d.path("clave").asText(),Instant.parse(d.path("fecha").asText()));
     }
 
     private List<ObjectNode> historial(UUID proyecto) throws IOException {
@@ -187,9 +189,10 @@ public class PoliticasFirma {
         return eventos.isEmpty()?json.createObjectNode():eventos.get(0);
     }
 
-    private String vigencia(ProyectoGithub p,UUID config,JsonNode d) {
+    private String vigencia(ProyectoGithub p,UUID config,JsonNode d) throws IOException {
         if (!d.has("accion")) return "PENDIENTE";
         if ("REVOCAR".equals(d.path("accion").asText())) return "REVOCADA";
+        if (!d.path("clave").asText().equals(claves.activa(p.usuario))) return "CLAVE_RETIRADA";
         if (!p.activo || p.comando==null || !p.id.toString().equals(d.path("proyecto").asText())
                 || p.repositorio!=d.path("repositorio").asLong() || p.instalacion!=d.path("instalacion").asLong()
                 || !config.toString().equals(d.path("configuracion").asText()) || !p.nombreRepositorio.equals(d.path("nombre").asText())
@@ -206,12 +209,13 @@ public class PoliticasFirma {
         return "VIGENTE";
     }
 
-    @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    @Transactional(readOnly=true)
     public ObjectNode consultar(ProyectoGithub p,boolean conectado) throws IOException {
+        claves.bloquear(p.usuario);
         List<ObjectNode> lista=historial(p.id);
         ObjectNode respuesta=json.createObjectNode().put("estado",vigencia(p,configuracion(p.id,false),ultima(lista)))
             .put("operador",autoridad.operador(p.usuario)).put("conectado",conectado)
-            .put("pin",autoridad.pin(p.usuario)).put("cuenta",p.usuario).put("claveConstructor",constructor);
+            .put("pin",claves.activa(p.usuario)).put("cuenta",p.usuario).put("claveConstructor",constructor);
         respuesta.set("imagenes",imagenes(p));
         respuesta.set("historial",json.valueToTree(lista));
         return respuesta;
@@ -224,6 +228,7 @@ public class PoliticasFirma {
         ProyectoGithub p=proyectos.proyecto(proyecto.id).orElseThrow(IllegalStateException::new);
         if (p.usuario!=proyecto.usuario || !p.nombreRepositorio.equals(proyecto.nombreRepositorio))
             throw new IllegalStateException("El proyecto cambió.");
+        claves.bloquear(p.usuario);
         List<ObjectNode> eventos=historial(p.id);
         Instant fecha=Instant.now();
         if (confirmar) {
@@ -233,8 +238,8 @@ public class PoliticasFirma {
             exigir(!fecha.isAfter(Instant.now()) && fecha.isAfter(Instant.now().minusSeconds(300)),"La revisión caducó. Vuelve a prepararla.");
         }
         ObjectNode d=construir(p,config,login,s,fecha,ultima(eventos));
-        String pin=autoridad.pin(p.usuario);
-        if (!pin.isEmpty() && !pin.equals(d.path("clave").asText())) throw new SecurityException("Importa la clave original de tu cuenta.");
+        String pin=claves.activa(p.usuario);
+        if (pin.isEmpty() || !pin.equals(d.path("clave").asText())) throw new SecurityException("Registra o importa la clave vigente en Mi perfil.");
         String texto=json.writeValueAsString(d);
         String huella=hash(texto);
         if (confirmar) {
@@ -242,7 +247,7 @@ public class PoliticasFirma {
                 throw new SecurityException("Firma inválida o configuración modificada. Vuelve a revisar la política.");
             db.update("INSERT INTO autorizacion_firma(proyecto,version,huella,documento,firma,publica) VALUES (?,?,?,?,?,?)",
                 p.id,s.version+1,huella,texto,s.firma,s.publica);
-            autoridad.anclar(p.usuario,Autoridad.huella(s.publica),p.id,d.path("anterior").asText(),huella);
+            autoridad.anclar(p.usuario,p.id,d.path("anterior").asText(),huella);
         }
         return json.createObjectNode().put("documento",texto).put("huella",huella);
     }
@@ -252,6 +257,7 @@ public class PoliticasFirma {
     public JsonNode aplicar(Construccion c,boolean reclamar) throws IOException {
         UUID config=configuracion(c.proyecto,true);
         ProyectoGithub p=proyectos.proyecto(c.proyecto).orElseThrow(IllegalStateException::new);
+        claves.bloquear(p.usuario);
         JsonNode d=ultima(historial(p.id));
         if (!"VIGENTE".equals(vigencia(p,config,d)) || !incluye(d,c.referencia)
             || !c.comando.equals(p.comando) || !c.salidas.equals(p.salidas)

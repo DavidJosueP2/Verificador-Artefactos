@@ -1,0 +1,146 @@
+{
+  "id": "CV-B20.1",
+  "version": "1.0.0",
+  "nombre": "Registro de dependencias observables",
+  "unidad": "B20",
+  "dimension": "Procedencia",
+  "descripcion": "Cruzar fuentes de resolución y trazas disponibles con las dependencias declaradas. Separar orquestación, caché e insumos del producto.",
+  "objetivo": "La procedencia representa las imágenes y cada recurso observado por el intermediario de preparación.",
+  "justificacion": "El criterio de mejor esfuerzo obliga a delimitar visibilidad y restricciones. Las influencias sobre la definición y las versiones internas opcionales se clasifican por su función efectiva.",
+  "riesgo": "Perder la identidad de paquetes suministrados desde el registro o una caché.",
+  "obligatoriedad": "Obligatorio en los dos perfiles internos /3. Las recomendaciones se aplican con el alcance del contrato local.",
+  "responsabilidades": "El operador aprueba el plan. El worker documenta la preparación y ejecución. El servicio emite, publica y verifica. El titular revisa las discrepancias.",
+  "objeto": "Recursos de preparación por módulo y resolvedDependencies.",
+  "aplicabilidad": "ZIP de Servidor propio con clave interna. Entradas resueltas durante el trabajo y componentes relevantes del orquestador.",
+  "precondiciones": "Captura completa dentro del límite, por módulo, con plan cuando hay gestores, origen, reutilización y digest.",
+  "momento": "Durante la revisión, tras la publicación privada y la autenticación del Statement.",
+  "dependencias": "CV-B03.2 CV-B19.1. Se requiere además la estructura Build v1 y CV-B14.2.",
+  "limitaciones": "Mejor esfuerzo. Se observa la preparación, sin inferir consumo final, transitividad, ausencia de influencias de caché, seguridad del paquete ni procedencia recursiva. FI.05 es opcional.",
+  "metodo": "Examen y Prueba según SP 800-53A. La entrevista institucional queda pendiente para EEASA.",
+  "herramientas": "Jackson y SHA-256, registro PostgreSQL, Cosign y política OPA de la revisión.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "procedencia.json",
+      "formato": "JSON",
+      "fuente": "Constructor interno y verificación Cosign",
+      "requisito": "Bytes autenticados del Statement Build v1."
+    },
+    {
+      "id": "E2",
+      "nombre": "construccion.json",
+      "formato": "JSON",
+      "fuente": "Cola, worker y emisor del servicio",
+      "requisito": "Captura completa dentro del límite, por módulo, con plan cuando hay gestores, origen, reutilización y digest."
+    },
+    {
+      "id": "E3",
+      "nombre": "perfil.json",
+      "formato": "JSON",
+      "fuente": "Operador del servicio",
+      "requisito": "Política de la revisión y huella del registro."
+    }
+  ],
+  "parametros": [
+    "Captura completa dentro del límite, por módulo, con plan cuando hay gestores, origen, reutilización y digest.",
+    "Revisión, perfil, SHA-256 del ZIP y de la declaración."
+  ],
+  "salidas": "Estado, razón, valores observados, duración y evidencias por revisión.",
+  "reevaluacion": "Corrige la causa indicada en el paso y genera una nueva revisión.",
+  "relacionados": [
+    {
+      "id": "CV-B03.2",
+      "relacion": "Descripción del proceso de producción"
+    },
+    {
+      "id": "CV-B19.1",
+      "relacion": "Resolución de recursos de entrada"
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · FE.09 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L219-L229",
+      "uso": "Formato Build · Plataforma y consumidor. En resolvedDependencies recoger, cuando sea viable, los artefactos obtenidos directa e indirectamente durante la construcción. La colección carece de orden significativo."
+    },
+    {
+      "nombre": "SLSA v1.2 · FP.04 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L89-L96",
+      "uso": "Formato Build · Emisor y consumidor. La comunicación interna con el plano de control o la caché no debería alterar la definición de construcción. Si influye, recoger la información en resolvedDependencies."
+    },
+    {
+      "nombre": "SLSA v1.2 · FI.05 · Permiso u opción",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L371-L386",
+      "uso": "Formato Build · Plataforma y consumidor. Se pueden registrar dependencias del orquestador relevantes para la procedencia o seguridad en builderDependencies y un mapa de versiones de componentes en version."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Objetivo, objeto, métodos y determinaciones por paso."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "construccion.json",
+    "perfil.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "La procedencia representa las imágenes y cada recurso observado por el intermediario de preparación."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "Se omite, repite o altera una imagen o un recurso observado o aparece un descriptor adicional."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Sin observación independiente no se transforma la lista declarada en inventario exhaustivo. También cuando falta una referencia obligatoria."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control completo es obligatorio."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Se interrumpió la lectura o validación técnica de los registros."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B20.1.01",
+      "nombre": "Trabajo y confianza",
+      "metodo": "Examen",
+      "esperado": "La revisión corresponde al trabajo. El Statement Build v1 está autenticado y se acreditan CV-B03.2 CV-B19.1.",
+      "remediacion": "Comprueba el registro, la firma y las evaluaciones requeridas.",
+      "disposiciones": [
+        "FE.09",
+        "FP.04",
+        "FI.05"
+      ]
+    },
+    {
+      "id": "CV-B20.1.02",
+      "nombre": "Resolución observada",
+      "metodo": "Prueba",
+      "esperado": "Cada módulo registra imagen, gestores, estado de cobertura y recursos de preparación con sus huellas y reutilización.",
+      "remediacion": "Actualiza el worker y comprueba el límite del recibo y la resolución aislada.",
+      "disposiciones": [
+        "FE.09",
+        "FP.04"
+      ]
+    },
+    {
+      "id": "CV-B20.1.03",
+      "nombre": "Cobertura declarada",
+      "metodo": "Prueba",
+      "esperado": "Coincide el multiconjunto por módulo, URI y digest, sin imponer orden. El detalle del orquestador es opcional.",
+      "remediacion": "Regenera los descriptores a partir de los recursos verificados.",
+      "disposiciones": [
+        "FE.09",
+        "FP.04",
+        "FI.05"
+      ]
+    }
+  ]
+}

@@ -13,6 +13,9 @@ public final class SesionGithub {
         final long id;
         final String login;
         final String token;
+        final long autenticada = System.currentTimeMillis();
+
+        boolean reciente() { return System.currentTimeMillis()-autenticada < 5*60*1000; }
 
         Usuario(long id, String login, String token) {
             this.id = id;

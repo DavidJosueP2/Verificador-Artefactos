@@ -63,6 +63,16 @@ public class Autoridad {
         return leer(raiz.resolve(proyecto+".sha256"));
     }
 
+    String ultimaClave(long usuario) throws IOException {
+        return leer(raiz.resolve("claves-"+usuario+".sha256"));
+    }
+
+    void anclarClave(long usuario,String anterior,String siguiente) throws IOException {
+        Path cabeza=raiz.resolve("claves-"+usuario+".sha256");
+        if (!ultimaClave(usuario).equals(anterior)) throw new IllegalStateException("El historial de claves cambió.");
+        anclarHistorial(cabeza,anterior,siguiente);
+    }
+
     private String leer(Path archivo) throws IOException {
         if (Files.notExists(archivo,LinkOption.NOFOLLOW_LINKS)) return "";
         if (!Files.isRegularFile(archivo,LinkOption.NOFOLLOW_LINKS) || Files.size(archivo)!=64)
@@ -72,17 +82,14 @@ public class Autoridad {
         return valor;
     }
 
-    void anclar(long usuario,String huella,UUID proyecto,String anterior,String siguiente) throws IOException {
+    void anclar(long usuario,UUID proyecto,String anterior,String siguiente) throws IOException {
         if (!operador(usuario)) throw new SecurityException("No tienes el rol de autorizador.");
-        Path clave = raiz.resolve("cuenta-"+usuario+".sha256");
-        if (pin(usuario).isEmpty()) {
-            // Una inscripción concurrente nunca reemplaza la clave ya anclada.
-            try { Files.write(clave,huella.getBytes(StandardCharsets.US_ASCII),StandardOpenOption.CREATE_NEW); }
-            catch (FileAlreadyExistsException existente) { /* Se comprueba a continuación. */ }
-        }
-        if (!pin(usuario).equals(huella)) throw new SecurityException("La clave no pertenece al autorizador.");
         if (!ultima(proyecto).equals(anterior)) throw new IllegalStateException("La política cambió. Actualiza la vista.");
         Path cabeza = raiz.resolve(proyecto+".sha256");
+        anclarHistorial(cabeza,anterior,siguiente);
+    }
+
+    private void anclarHistorial(Path cabeza,String anterior,String siguiente) throws IOException {
         reemplazar(cabeza,siguiente);
         // El bloqueo de proyecto se mantiene hasta commit. Un corte entre archivos y SQL
         // deja una divergencia detectable que impide firmar, nunca una reversión silenciosa.
@@ -90,7 +97,7 @@ public class Autoridad {
             @Override public void afterCompletion(int estado) {
                 if (estado != STATUS_ROLLED_BACK) return;
                 try {
-                    if (!ultima(proyecto).equals(siguiente)) return;
+                    if (!leer(cabeza).equals(siguiente)) return;
                     if (anterior.isEmpty()) Files.deleteIfExists(cabeza);
                     else reemplazar(cabeza,anterior);
                 } catch (IOException e) { throw new IllegalStateException("Revisar ancla de autorización.",e); }

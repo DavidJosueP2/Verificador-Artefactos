@@ -33,6 +33,10 @@
             <dt class="text-xs text-muted-foreground">{{ etiquetas[total.estado] }}</dt>
             <dd class="mt-1 text-base font-semibold tabular-nums">{{ total.cantidad }}</dd>
           </div>
+          <div *ngIf="evaluacion.duracionMs != null">
+            <dt class="text-xs text-muted-foreground">Duración</dt>
+            <dd class="mt-1 text-base font-semibold tabular-nums">{{ evaluacion.duracionMs | number }} ms</dd>
+          </div>
           <div *ngIf="evaluacion.archivosInventariados != null">
             <dt class="text-xs text-muted-foreground">Archivos inventariados</dt>
             <dd class="mt-1 text-base font-semibold tabular-nums">{{ evaluacion.archivosInventariados | number }}</dd>
@@ -57,8 +61,12 @@
               <p *ngIf="paso.codigo" class="mt-3 text-sm text-destructive">
                 <code class="break-all text-xs">{{ paso.codigo }}</code> · {{ v.remediacion }}
               </p>
-              <a *ngIf="paso.evidencia && d.evidencias[paso.evidencia]" [routerLink]="[]" [queryParams]="{seccion: 'evidencias'}"
-                class="mt-3 inline-block text-sm underline underline-offset-4">Consultar {{ paso.evidencia }}</a>
+              <a *ngIf="paso.evidencia && d.evidencias[paso.evidencia]" [href]="descarga(paso.evidencia)"
+                [attr.download]="d.nombresDescarga?.[paso.evidencia] || ''"
+                class="mt-3 inline-block break-all text-sm underline underline-offset-4">Descargar {{ paso.evidencia }}</a>
+              <p *ngIf="paso.evidencia && !d.evidencias[paso.evidencia]" class="mt-3 break-all text-xs text-muted-foreground">
+                Evidencia no disponible: {{ paso.evidencia }}
+              </p>
             </ng-container>
           </li>
         </ol>

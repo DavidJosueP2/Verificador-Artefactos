@@ -117,6 +117,7 @@ class ConstructorController {
     ResponseEntity<Void> resultado(@PathVariable UUID id, @RequestHeader("X-Reclamo") UUID reclamo,
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestPart(value = "entrega", required = false) MultipartFile entrega,
+            @RequestPart(value = "ejecucion", required = false) MultipartFile ejecucion,
             @RequestPart(value = "sbomWorkspace", required = false) MultipartFile sbomWorkspace,
             @RequestParam(value = "imagen", required = false) String imagen,
             @RequestParam(value = "autorizacion", required = false) String autorizacion,
@@ -142,6 +143,21 @@ class ConstructorController {
             recibo.sha256Fuente = fuente;
             recibo.sha256Producto = producto;
             recibo.sha256Salidas = salidas;
+            if (ejecucion != null) {
+                if (ejecucion.getSize() > 1024 * 1024) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Registro de ejecución demasiado grande.");
+                }
+                try {
+                    recibo.ejecucion = new com.fasterxml.jackson.databind.ObjectMapper()
+                        .readerFor(RegistroConstruccion.Modulo[].class)
+                        .with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                        .with(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+                        .readValue(ejecucion.getBytes());
+                    validarEjecucion(recibo.ejecucion);
+                } catch (IOException | IllegalArgumentException error) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Registro de ejecución inválido.");
+                }
+            }
         }
         String huella = null;
         if (entrega != null) {
@@ -159,6 +175,27 @@ class ConstructorController {
             servicio.resultado(id, reclamo, in, huella, bitacora, sbomWorkspace == null ? null : sbomWorkspace.getBytes(), recibo);
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private static void validarEjecucion(RegistroConstruccion.Modulo[] modulos) {
+        if (modulos == null || modulos.length < 1 || modulos.length > 12) throw new IllegalArgumentException();
+        for (RegistroConstruccion.Modulo modulo : modulos) {
+            if (modulo == null || modulo.directorio == null || modulo.directorio.length() > 1600
+                    || modulo.directorio.chars().anyMatch(Character::isISOControl)
+                    || modulo.imagen == null || !modulo.imagen.matches("sha256:[a-f0-9]{64}")
+                    || !"none".equals(modulo.red) || !digestValido(modulo.sha256Comando)
+                    || !digestValido(modulo.sha256Salidas) || modulo.parcial == null
+                    || modulo.gestores == null || modulo.recursos == null
+                    || (modulo.plan != null && !digestValido(modulo.plan))) {
+                throw new IllegalArgumentException();
+            }
+            for (String gestor : modulo.gestores) {
+                if (!Arrays.asList("npm", "maven", "gradle").contains(gestor)) throw new IllegalArgumentException();
+            }
+            for (RegistroConstruccion.Recurso recurso : modulo.recursos) {
+                if (recurso == null || !recurso.identificable()) throw new IllegalArgumentException();
+            }
+        }
     }
 
     @ExceptionHandler(FileNotFoundException.class)

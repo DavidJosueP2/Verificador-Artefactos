@@ -124,7 +124,7 @@ class DiscoEvidencias implements ArchivosRevision {
 
     @Override
     public byte[] leerConstancia(UUID id, String nombre, String sha256) throws IOException {
-        if (!PROCEDENCIA.equals(nombre) && !AUTORIZACION.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre)
+        if (!"publicacion.json".equals(nombre) && !PROCEDENCIA.equals(nombre) && !AUTORIZACION.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre)
                 && !SBOM.equals(nombre) && !SBOM_WORKSPACE.equals(nombre))
             throw new IllegalArgumentException("Constancia desconocida.");
         if (!Files.readAttributes(carpeta(id), java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS)

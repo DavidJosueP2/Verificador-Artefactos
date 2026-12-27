@@ -400,13 +400,13 @@ class GithubController {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
-    private static long exigirIdentidadGithub(HttpServletRequest req) {
+    static long exigirIdentidadGithub(HttpServletRequest req) {
         Long github = exigirCuenta(req).github;
         if (github == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return github;
     }
 
-    private static void exigirOperacion(HttpServletRequest req) {
+    static void exigirOperacion(HttpServletRequest req) {
         if (!"1".equals(req.getHeader(ACCION))) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }
 

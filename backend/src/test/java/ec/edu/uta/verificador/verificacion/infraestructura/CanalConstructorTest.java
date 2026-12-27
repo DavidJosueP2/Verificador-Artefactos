@@ -20,6 +20,7 @@ import ec.edu.uta.verificador.verificacion.dominio.Informe;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import org.flywaydb.core.Flyway;
 import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
+import ec.edu.uta.verificador.autorizaciones.ClavesFirma;
 import ec.edu.uta.verificador.entornos.CatalogoEntornos;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -58,10 +59,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-// src/test/python/lote_dos.py crea la base desechable y la clave de prueba.
-@EnabledIfEnvironmentVariable(named = "LOTE_DOS_JDBC", matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres")
+// src/test/python/integracion_constructor.py crea la base desechable y la clave de prueba.
+@EnabledIfEnvironmentVariable(named = "CONSTA_PRUEBA_JDBC", matches = "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "verificador.evidencias.directorio=build/lote2", "verificador.sca.automatico=false"
+    "verificador.evidencias.directorio=build/integracion-constructor", "verificador.sca.automatico=false"
 })
 @AutoConfigureMockMvc
 class CanalConstructorTest {
@@ -69,6 +70,7 @@ class CanalConstructorTest {
     @LocalServerPort int puerto;
     @Autowired ConstruirEnServidor constructor;
     @Autowired PoliticasFirma politicas;
+    @Autowired ClavesFirma clavesFirma;
     @Autowired CatalogoEntornos catalogo;
     @Autowired RepositorioGithub proyectos;
     @Autowired RevisarEntrega revisiones;
@@ -83,6 +85,7 @@ class CanalConstructorTest {
     @MockBean MotorGrype grype;
     private static Path autoridadPrueba;
     private static final UUID ANTERIOR = UUID.randomUUID();
+    private static final UUID ANTERIOR_QUINCE = UUID.randomUUID();
     private static final UUID PARCIAL = UUID.randomUUID();
     private static final UUID PENDIENTE = UUID.randomUUID();
 
@@ -91,8 +94,8 @@ class CanalConstructorTest {
         Path directorio = autoridadPrueba = Files.createTempDirectory("consta-prueba-");
         Files.write(directorio.resolve("operadores"), "75".getBytes(StandardCharsets.UTF_8));
         propiedades.add("verificador.autoridad.directorio", directorio::toString);
-        propiedades.add("spring.datasource.url", () -> System.getenv("LOTE_DOS_JDBC"));
-        Flyway anterior = Flyway.configure().dataSource(System.getenv("LOTE_DOS_JDBC"), "postgres",
+        propiedades.add("spring.datasource.url", () -> System.getenv("CONSTA_PRUEBA_JDBC"));
+        Flyway anterior = Flyway.configure().dataSource(System.getenv("CONSTA_PRUEBA_JDBC"), "postgres",
             System.getenv("SPRING_DATASOURCE_PASSWORD")).target("8").load();
         anterior.migrate();
         ObjectMapper mapper = new ObjectMapper();
@@ -109,6 +112,16 @@ class CanalConstructorTest {
             insertar.setString(2, informe.toString());
             insertar.setString(3, "[{\"id\":\"CV-B14.2\",\"version\":\"2.0.0\",\"estado\":\"ACREDITADO\"}]");
             insertar.executeUpdate();
+            ObjectNode informeQuince = mapper.createObjectNode()
+                .put("perfil", Informe.INTERNO_V2).put("decision", "SATISFACE_PERFIL");
+            ArrayNode controlesQuince = informeQuince.putArray("controles");
+            for (Resultado.Control c : Informe.obligatorios(Informe.INTERNO_V2)) {
+                controlesQuince.addObject().put("id",c.id).put("estado","ACREDITADO");
+            }
+            insertar.setObject(1, ANTERIOR_QUINCE);
+            insertar.setString(2, informeQuince.toString());
+            insertar.setString(3, "[{\"id\":\"CV-B19.1\",\"version\":\"1.0.0\",\"estado\":\"ACREDITADO\"}]");
+            insertar.executeUpdate();
             insertar.setObject(1, PARCIAL);
             insertar.setString(2, "{\"controles\":[{\"id\":\"CV-B14.2\",\"estado\":\"INDETERMINADO\"}]}");
             insertar.setString(3, null);
@@ -119,6 +132,7 @@ class CanalConstructorTest {
             db.createStatement().executeUpdate("INSERT INTO github_construccion " +
                 "(id,proyecto,clave,revision,referencia,comando,salidas,estado,entrega) VALUES " +
                 "('" + ANTERIOR + "','" + ANTERIOR + "','previa','" + SHA + "','main','build','dist','COMPLETADA','" + ANTERIOR + "')," +
+                "('" + ANTERIOR_QUINCE + "','" + ANTERIOR + "','previa-quince','" + SHA + "','main','build','dist','COMPLETADA','" + ANTERIOR_QUINCE + "')," +
                 "('" + PARCIAL + "','" + ANTERIOR + "','parcial','" + SHA + "','main','build','dist','COMPLETADA','" + PARCIAL + "')," +
                 "('" + PENDIENTE + "','" + ANTERIOR + "','cola','" + SHA + "','main','build','dist','EN_COLA',null)");
         }
@@ -234,6 +248,16 @@ class CanalConstructorTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.resultado.estado").value("INDETERMINADO"))
             .andExpect(jsonPath("$.evaluacion").doesNotExist());
         mvc.perform(get(base + ANTERIOR + "/controles/CV-B19.1").session(sesion(75))).andExpect(status().isNotFound());
+        assertEquals(15, json.valueToTree(revisiones.consultar(ANTERIOR_QUINCE).get().informe).path("controles").size());
+        mvc.perform(get(base + ANTERIOR_QUINCE + "/controles/CV-B19.1").session(sesion(75)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.especificacion.version").value("1.0.0"));
+        mvc.perform(get(base + ANTERIOR_QUINCE + "/controles/CV-B03.1").session(sesion(75))).andExpect(status().isNotFound());
+        assertFalse(expedientes.publicacion(ANTERIOR_QUINCE).isPresent());
+        // El expediente histórico con sólo el resumen conserva la interpretación aplicable.
+        jdbc.update("UPDATE verificacion_entrega SET evaluaciones_controles=NULL WHERE id=?",ANTERIOR_QUINCE);
+        mvc.perform(get(base + ANTERIOR_QUINCE + "/controles/CV-B19.1").session(sesion(75)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.especificacion.version").value("1.0.0"))
+            .andExpect(jsonPath("$.evaluacion").doesNotExist());
         CompletableFuture<Optional<Construccion>> paralelo = CompletableFuture.supplyAsync(cola::reclamar);
         Optional<Construccion> primero = cola.reclamar();
         Optional<Construccion> segundo = paralelo.get(15, TimeUnit.SECONDS);
@@ -293,10 +317,10 @@ class CanalConstructorTest {
     void desdeLaSolicitudManualHastaLaDescargaDelTitular() throws Exception {
         comprobarMigracion();
         ProyectoGithub.Componente api = new ProyectoGithub.Componente(), web = new ProyectoGithub.Componente();
-        api.nombre="API"; api.directorio=""; api.comando="node construir.js api"; api.salidas="dist/api"; api.entorno="node18";
-        web.nombre="Web"; web.directorio=""; web.comando="node construir.js web"; web.salidas="dist/web"; web.entorno="node18";
+        api.nombre="API"; api.directorio=""; api.comando="npm ci --offline --no-audit --no-fund && node construir.js api"; api.salidas="dist/api"; api.entorno="node18";
+        web.nombre="Web"; web.directorio=""; web.comando="npm ci --offline --no-audit --no-fund && node construir.js web"; web.salidas="dist/web"; web.entorno="node18";
         ProyectoGithub proyecto = proyectos.guardar(new ProyectoGithub(UUID.randomUUID(), 75, 1, 321,
-            "sintetico/lote2", "Prueba sintética", 0, "entrega-{intento}", true,null,null,null,null,new ProyectoGithub.Componente[]{api,web}));
+            "sintetico/constructor", "Prueba sintética", 0, "entrega-{intento}", true,null,null,null,null,new ProyectoGithub.Componente[]{api,web}));
         assertEquals(2,proyecto.componentes.length);
         mvc.perform(get("/api/github/entornos").session(sesion(75))).andExpect(status().isOk())
             .andExpect(jsonPath("$.operador").value(true)).andExpect(jsonPath("$.entornos.length()").value(17));
@@ -307,7 +331,7 @@ class CanalConstructorTest {
         CatalogoEntornos.Informe parte = new CatalogoEntornos.Informe();
         parte.solicitud = 1;
         parte.estado = "LISTO";
-        parte.imagen = System.getenv("LOTE_DOS_IMAGEN");
+        parte.imagen = System.getenv("CONSTA_PRUEBA_IMAGEN_NPM");
         catalogo.gestionar(75,"node18","preparar");
         catalogo.informar("node18",parte);
         assertNull(catalogo.imagen("node18","npm",true));
@@ -325,7 +349,7 @@ class CanalConstructorTest {
             return null;
         }).when(github).descargarFuente(eq(proyecto.nombreRepositorio), anyString(), eq(SHA), any());
 
-        politicas.informarImagenes(System.getenv("LOTE_DOS_IMAGEN"), null);
+        politicas.informarImagenes(System.getenv("CONSTA_PRUEBA_IMAGEN_NPM"), null);
         assertEquals("PENDIENTE", politicas.consultar(proyecto,true).path("estado").asText());
         ProyectoGithub sinRol = new ProyectoGithub(UUID.randomUUID(), 87, 2, 22, "org/otro", "Otro",
             0, "entrega-{intento}", true, "npm run build", "dist");
@@ -334,6 +358,14 @@ class CanalConstructorTest {
         KeyPairGenerator generador = KeyPairGenerator.getInstance("EC");
         generador.initialize(256);
         KeyPair clave = generador.generateKeyPair();
+        jdbc.update("INSERT INTO cuenta(id,github_id,usuario) VALUES (75,75,'prueba') ON CONFLICT (id) DO NOTHING");
+        ClavesFirma.Solicitud registroClave=new ClavesFirma.Solicitud();
+        registroClave.accion="REGISTRAR";
+        registroClave.motivo="Prueba de inscripción";
+        registroClave.publicaNueva=Base64.getEncoder().encodeToString(clave.getPublic().getEncoded());
+        registroClave.documento=clavesFirma.gestionar(75,"prueba",registroClave,false,true).path("documento").asText();
+        registroClave.firmaNueva=firmar(registroClave.documento,clave);
+        clavesFirma.gestionar(75,"prueba",registroClave,true,true);
         PoliticasFirma.Solicitud s = new PoliticasFirma.Solicitud();
         s.perfil = "componentes";
         s.ramas = "main\nprueba/*";
@@ -376,11 +408,11 @@ class CanalConstructorTest {
         }
         assertEquals(Estado.COMPLETADA, vista.estado);
         assertNull(vista.progreso);
-        assertEquals(Boolean.TRUE, jdbc.queryForObject("SELECT controles_evaluados=15 AND controles_total=15 " +
+        assertEquals(Boolean.TRUE, jdbc.queryForObject("SELECT controles_evaluados=20 AND controles_total=20 " +
             "AND control_actual IS NULL FROM verificacion_entrega WHERE id=?", Boolean.class, id));
         JsonNode informe = json.valueToTree(vista.informe);
-        assertEquals(Informe.INTERNO_V2, informe.path("perfil").asText());
-        assertEquals(15, vista.controlesDetallados.size());
+        assertEquals(Informe.INTERNO_V3, informe.path("perfil").asText());
+        assertEquals(20, vista.controlesDetallados.size());
         assertEquals("SATISFACE_PERFIL", informe.path("decision").asText(), informe.path("controles").toString());
         String ruta = "/api/verificaciones/" + id;
         MockHttpSession titular = sesion(75);
@@ -392,11 +424,24 @@ class CanalConstructorTest {
                 .andExpect(jsonPath("$.evaluacion.estado").value("ACREDITADO"))
                 .andExpect(jsonPath("$.especificacion.verificaciones.length()").value(evaluacion.path("verificaciones").size()));
         }
-        for (String nombre : new String[]{"procedencia.json", "construccion.json"}) {
+        JsonNode publicacion = expedientes.publicacion(id).get();
+        assertEquals(id.toString(),publicacion.path("revision").asText());
+        assertEquals(informe.path("evidencias").path("procedencia.json").asText(),publicacion.at("/archivos/0/sha256").asText());
+        assertThrows(org.springframework.dao.DataAccessException.class,
+            () -> jdbc.update("UPDATE verificacion_entrega SET publicacion=NULL WHERE id=?",id));
+        JsonNode recibo = json.readTree(disco.evidencia(id,"construccion.json").toFile()).at("/recibo/ejecucion");
+        assertEquals(2,recibo.size());
+        assertEquals("514056e65d3e9d2c5658713f2eff5399110f7033efc1922bb3d92c5e1735a4e3d23bb1a20c61647c646c857d53d57e97e6469ab00f3fa0b72ab440f0dd3e3a3f",
+            recibo.at("/0/recursos/0/huella").asText());
+        assertFalse(recibo.at("/0/recursos/0/reutilizado").asBoolean());
+        assertTrue(recibo.at("/1/recursos/0/reutilizado").asBoolean());
+        for (String nombre : new String[]{"procedencia.json", "construccion.json", "publicacion.json"}) {
             String url = ruta + "/evidencias/" + nombre;
             Path archivo = disco.evidencia(id, nombre);
             assertEquals(informe.path("evidencias").path(nombre).asText(), DiscoEvidencias.sha256(archivo));
-            mvc.perform(get(url).session(titular)).andExpect(status().isOk()).andExpect(content().bytes(Files.readAllBytes(archivo)));
+            mvc.perform(get(url).session(titular)).andExpect(status().isOk()).andExpect(content().bytes(Files.readAllBytes(archivo)))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"Prueba-sintetica-" + SHA.substring(0,8)
+                    + "-" + id.toString().substring(0,8) + "-" + nombre + "\""));
             mvc.perform(get(url).session(sesion(76))).andExpect(status().isNotFound());
             mvc.perform(get(url)).andExpect(status().isNotFound());
         }
@@ -440,26 +485,58 @@ class CanalConstructorTest {
         parte.imagen = "sha256:" + String.join("", java.util.Collections.nCopies(64,"0"));
         catalogo.informar("node18",parte);
         assertEquals("IMAGEN_CAMBIADA", politicas.consultar(proyecto,true).path("estado").asText());
-        parte.imagen = System.getenv("LOTE_DOS_IMAGEN");
+        parte.imagen = System.getenv("CONSTA_PRUEBA_IMAGEN_NPM");
         catalogo.informar("node18",parte);
+        assertEquals("VIGENTE",politicas.consultar(proyecto,true).path("estado").asText());
+        KeyPair renovada=generador.generateKeyPair();
+        ClavesFirma.Solicitud cambio=new ClavesFirma.Solicitud();
+        cambio.accion="RENOVAR";
+        cambio.version=1;
+        cambio.motivo="Rotación de prueba";
+        cambio.publicaAnterior=s.publica;
+        cambio.publicaNueva=Base64.getEncoder().encodeToString(renovada.getPublic().getEncoded());
+        cambio.documento=clavesFirma.gestionar(75,"prueba",cambio,false,true).path("documento").asText();
+        cambio.firmaAnterior=firmar(cambio.documento,clave);
+        cambio.firmaNueva="falsa";
+        assertThrows(SecurityException.class,()->clavesFirma.gestionar(75,"prueba",cambio,true,true));
+        cambio.firmaNueva=firmar(cambio.documento,renovada);
+        clavesFirma.gestionar(75,"prueba",cambio,true,true);
+        assertEquals("CLAVE_RETIRADA",politicas.consultar(proyecto,true).path("estado").asText());
+        assertTrue(politicas.comprobarHistorica(evidencia,declaracion,claveConstructor,false));
+        assertNull(politicas.aplicar(cola.buscar(proyecto.id,id).get(),false));
+        s.publica=cambio.publicaNueva;
+        s.version=1;
+        s.documento=politicas.gestionar(proyecto,"prueba",s,false).path("documento").asText();
+        s.firma=firmar(s.documento,renovada);
+        politicas.gestionar(proyecto,"prueba",s,true);
         assertEquals("VIGENTE",politicas.consultar(proyecto,true).path("estado").asText());
         jdbc.update("UPDATE github_proyecto SET comando='node otra.js' WHERE id=?", proyecto.id);
         jdbc.update("UPDATE github_proyecto SET comando=? WHERE id=?", proyecto.comando, proyecto.id);
         assertEquals("CAMBIOS", politicas.consultar(proyecto,true).path("estado").asText());
         assertThrows(org.springframework.dao.DataAccessException.class,
             () -> jdbc.update("DELETE FROM autorizacion_firma WHERE proyecto=?",proyecto.id));
-        s.version = 1;
+        s.version = 2;
         s.accion = "REVOCAR";
         s.documento = politicas.gestionar(proyecto,"prueba",s,false).path("documento").asText();
-        s.firma = firmar(s.documento, clave);
+        s.firma = firmar(s.documento, renovada);
         politicas.gestionar(proyecto,"prueba",s,true);
         assertEquals("REVOCADA", politicas.consultar(proyecto,true).path("estado").asText());
         assertTrue(politicas.comprobarHistorica(evidencia,declaracion,claveConstructor,false));
         assertNull(politicas.aplicar(cola.buscar(proyecto.id,id).get(),false));
-        s.version = 2;
+        s.version = 3;
         s.publica = Base64.getEncoder().encodeToString(generador.generateKeyPair().getPublic().getEncoded());
         s.accion = "APROBAR";
         assertThrows(SecurityException.class, () -> politicas.gestionar(proyecto,"prueba",s,false));
+        ClavesFirma.Solicitud retirar=new ClavesFirma.Solicitud();
+        retirar.accion="REVOCAR";
+        retirar.version=2;
+        retirar.motivo="Revocación de clave de prueba";
+        retirar.publicaAnterior=cambio.publicaNueva;
+        retirar.documento=clavesFirma.gestionar(75,"prueba",retirar,false,true).path("documento").asText();
+        retirar.firmaAnterior=firmar(retirar.documento,renovada);
+        clavesFirma.gestionar(75,"prueba",retirar,true,true);
+        assertEquals("",clavesFirma.consultar(75,true,true).path("pin").asText());
+        assertTrue(politicas.comprobarHistorica(evidencia,declaracion,claveConstructor,false));
         Path caso = disco.carpeta(id).resolve("caso-sintetico.json");
         ObjectNode resultado = json.createObjectNode().put("id", id.toString())
             .put("inicio", vista.creadaEn.toString()).put("fin", vista.actualizadaEn.toString())
@@ -479,7 +556,7 @@ class CanalConstructorTest {
     }
 
     private void ejecutarWorker() throws Exception {
-        ProcessBuilder proceso = new ProcessBuilder("python", "src/test/python/lote_dos.py",
+        ProcessBuilder proceso = new ProcessBuilder("python", "src/test/python/integracion_constructor.py",
             "http://127.0.0.1:" + puerto + "/verificador-artefactos/api/constructor");
         proceso.environment().keySet().removeIf(k -> k.startsWith("VERIFICADOR_CONSTRUCTOR_FIRMA_")
             || k.startsWith("SPRING_DATASOURCE_") || k.startsWith("POSTGRES_"));
@@ -495,10 +572,11 @@ class CanalConstructorTest {
     private static void fuente(Path destino) throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(destino))) {
             zip.setComment(SHA);
-            agregar(zip, "package.json", "{\"name\":\"sintetico\",\"version\":\"1.0.0\",\"workspaces\":[\"apps/*\"]}");
+            agregar(zip, "package.json", "{\"name\":\"sintetico\",\"version\":\"1.0.0\",\"dependencies\":{\"demo\":\"1.0.0\"}}");
             agregar(zip, "package-lock.json", "{\"name\":\"sintetico\",\"lockfileVersion\":3,\"packages\":{" +
-                "\"\":{\"name\":\"sintetico\",\"version\":\"1.0.0\"},\"node_modules/demo\":{\"version\":\"1.0.0\"}}}");
-            agregar(zip, "construir.js", "const fs=require('fs'); if(fs.existsSync('dist'))process.exit(1); for(const dir of ['dist/'+process.argv[2]]){" +
+                "\"\":{\"name\":\"sintetico\",\"version\":\"1.0.0\",\"dependencies\":{\"demo\":\"1.0.0\"}},\"node_modules/demo\":{\"version\":\"1.0.0\"," +
+                "\"resolved\":\"https://registry.npmjs.org/demo/-/demo-1.0.0.tgz\",\"integrity\":\"sha512-UUBW5l0+nSxWWHE/Lv9TmREPcDPvwZIrs9ksXhc1pOPSO7GiDGFkfGRshX1T1X6X5kaasA8/oLcqtEDw3T46Pw==\"}}}");
+            agregar(zip, "construir.js", "const fs=require('fs'); if(require('demo')!==42 || fs.existsSync('dist'))process.exit(1); for(const dir of ['dist/'+process.argv[2]]){" +
                 "fs.mkdirSync(dir,{recursive:true}); fs.writeFileSync(dir+'/index.js','console.log(42)');}");
         }
     }

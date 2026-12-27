@@ -123,16 +123,23 @@ def paquetes(lock):
                 raise ValueError()
         except ValueError:
             raise ValueError("Integridad npm mal formada.") from None
-        yield digest, (sri[0], url)
+        yield (url, sri[0], digest)
 
 
 def contenido(raiz, algoritmo, digest):
     return raiz / "npm" / "_cacache" / "content-v2" / algoritmo / digest[:2] / digest[2:4] / digest[4:]
 
 
-def preparar_npm(raiz, copia, semilla, requeridos, avisar):
+def registrar(traza, url, algoritmo, digest, reutilizado):
+    if traza is None:
+        return
+    recurso = {"uri": url, "algoritmo": algoritmo, "huella": digest, "reutilizado": reutilizado}
+    traza["recursos"].append(recurso)
+
+
+def preparar_npm(raiz, copia, semilla, requeridos, avisar, traza=None):
     def obtener(par):
-        digest, (algoritmo, url) = par
+        url, algoritmo, digest = par
         clave = hashlib.sha256((url + digest).encode()).hexdigest()
         entrada = raiz / "npm" / (clave + ".cache")
         descarga = False
@@ -152,23 +159,25 @@ def preparar_npm(raiz, copia, semilla, requeridos, avisar):
                     raise ValueError("Falló la verificación de integridad de un paquete npm.")
             atomico(raiz, entrada, proveer)
         entrada.touch()
-        destino = contenido(copia, algoritmo, digest)
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(entrada, destino)
-        return descarga
+        return descarga, url, algoritmo, digest, entrada
 
     total = len(requeridos)
     avisar(f"npm · {total} paquetes requeridos por los lockfiles.")
     descargas = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        for i, nuevo in enumerate(pool.map(obtener, requeridos.items()), 1):
+        for i, (nuevo, url, algoritmo, digest, entrada) in enumerate(pool.map(obtener, requeridos), 1):
+            destino = contenido(copia, algoritmo, digest)
+            if not destino.is_file():
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(entrada, destino)
+            registrar(traza, url, algoritmo, digest, not nuevo)
             descargas += nuevo
             if i % max(25, total // 10) == 0 or i == total:
                 avisar(f"npm · {i}/{total} verificados · {i-descargas} reutilizados · {descargas} descargados.")
     return descargas
 
 
-def preparar(espacio, job, imagen, semilla, raiz, cuota, avisar, validar):
+def preparar(espacio, job, imagen, semilla, raiz, cuota, avisar, validar, traza=None):
     inicio = time.monotonic()
     archivos = list(manifiestos(espacio))
     java = [p for p in archivos if p.name in ("pom.xml", "build.gradle", "build.gradle.kts",
@@ -181,6 +190,14 @@ def preparar(espacio, job, imagen, semilla, raiz, cuota, avisar, validar):
             npm |= any(paquete.get(k) for k in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"))
     locks = [p for p in archivos if p.name in LOCKS and
              (p.name == LOCKS[0] or not p.with_name(LOCKS[0]).exists())]
+    if traza is not None:
+        traza.update(recursos=[], parcial=False, gestores=[])
+        if npm:
+            traza["gestores"].append("npm")
+        if any(p.name == "pom.xml" for p in java):
+            traza["gestores"].append("maven")
+        if any(p.name != "pom.xml" for p in java):
+            traza["gestores"].append("gradle")
     if not npm and not java:
         return None
     if npm and not locks:
@@ -200,14 +217,16 @@ def preparar(espacio, job, imagen, semilla, raiz, cuota, avisar, validar):
                         r"[;#].*|(?:legacy-peer-deps|strict-peer-deps|install-links|fund|audit|engine-strict)\s*=\s*(?:true|false)"
                         r"|registry\s*=\s*https://registry\.npmjs\.org/?", linea.strip()):
                     raise ValueError("Configuración .npmrc no admitida durante la preparación controlada.")
+    if traza is not None:
+        traza["plan"] = huella.hexdigest()
     copia = espacio.parent / "dependencias"
     copia.mkdir()
-    requeridos = dict(par for lock in locks for par in paquetes(lock))
+    requeridos = sorted({par for lock in locks for par in paquetes(lock)})
     marca = raiz / "planes" / (huella.hexdigest() + ".cache")
     if npm:
         with exclusivo(raiz):
             try:
-                nuevos = preparar_npm(raiz, copia, semilla, requeridos, avisar)
+                nuevos = preparar_npm(raiz, copia, semilla, requeridos, avisar, traza)
                 reutilizar = not nuevos and marca.is_file() and marca.read_bytes() == huella.digest()
                 if reutilizar:
                     marca.touch()
@@ -223,6 +242,6 @@ def preparar(espacio, job, imagen, semilla, raiz, cuota, avisar, validar):
                 podar(raiz, cuota)
     if java:
         from dependencias_java import preparar_java
-        preparar_java(espacio, java, imagen, raiz, copia, semilla, avisar, comando, cuota)
+        preparar_java(espacio, java, imagen, raiz, copia, semilla, avisar, comando, cuota, traza)
     avisar(f"Dependencias preparadas en {time.monotonic()-inicio:.1f} s · huella {huella.hexdigest()[:12]}.")
     return copia

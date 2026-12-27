@@ -180,6 +180,7 @@ public class ConstruirEnServidor {
                 registro = cola.registro(id, reclamo).orElseThrow(FileNotFoundException::new);
                 registro.repositorio = p.repositorio;
                 registro.recibo = recibo;
+                describirEjecucion(declaracion, recibo.ejecucion);
                 registro.entrega = id;
                 registro.producto = "entrega.zip";
                 registro.sha256Producto = huella;
@@ -191,8 +192,17 @@ public class ConstruirEnServidor {
             if (sbom != null) evidencias.put(FirmaDeConstruccion.SBOM_WORKSPACE, new ByteArrayInputStream(sbom));
             if (registro != null) {
                 registro.sha256Procedencia = sha256(new ByteArrayInputStream(procedencia));
+                RegistroConstruccion.Emision evento = new RegistroConstruccion.Emision();
+                evento.instante = java.time.Instant.now().toString();
+                evento.trabajo = c.id;
+                evento.emisor = BUILDER_ID;
+                evento.mecanismo = "automatico/statement-v1";
+                evento.producto = "entrega.zip";
+                evento.sha256Producto = huella;
+                evento.sha256Mensaje = registro.sha256Procedencia;
+                registro.emision = evento;
                 byte[] bytes = json.writeValueAsBytes(registro);
-                confianza = confianza.conRegistro(sha256(new ByteArrayInputStream(bytes)));
+                confianza = confianza.conPublicacion(registro, sha256(new ByteArrayInputStream(bytes)));
                 evidencias.put(RegistroConstruccion.ARCHIVO, new ByteArrayInputStream(bytes));
                 try {
                     firmante.firmar(c, procedencia, confianza).forEach((nombre, datos) -> evidencias.put(nombre, new ByteArrayInputStream(datos)));
@@ -232,6 +242,31 @@ public class ConstruirEnServidor {
                 .putObject("digest").put("sha256", sha256(new ByteArrayInputStream(sbom)));
         }
         return statement;
+    }
+
+    private void describirEjecucion(ObjectNode declaracion, RegistroConstruccion.Modulo[] modulos) {
+        if (modulos == null) return;
+        ObjectNode definicion = (ObjectNode) declaracion.at("/predicate/buildDefinition");
+        com.fasterxml.jackson.databind.node.ArrayNode recursos = definicion.withArray("resolvedDependencies");
+        com.fasterxml.jackson.databind.node.ArrayNode proceso = definicion.putObject("internalParameters")
+            .put("ejecutor", "docker/offline-v1").putArray("modulos");
+        for (int i = 0; i < modulos.length; i++) {
+            RegistroConstruccion.Modulo modulo = modulos[i];
+            if (modulo == null || modulo.imagen == null || !modulo.imagen.matches("sha256:[a-f0-9]{64}")) {
+                throw new IllegalArgumentException("Falta la imagen de ejecución.");
+            }
+            proceso.addObject().put("directorio", modulo.directorio).put("imagen", modulo.imagen)
+                .put("red", modulo.red).put("sha256Comando", modulo.sha256Comando)
+                .put("sha256Salidas", modulo.sha256Salidas).put("plan", modulo.plan);
+            String nombre = "modulo-" + (i + 1);
+            recursos.addObject().put("name", nombre).put("uri", "urn:docker:" + modulo.imagen)
+                .putObject("digest").put("sha256", modulo.imagen.substring(7));
+            if (modulo.recursos == null) continue;
+            for (RegistroConstruccion.Recurso recurso : modulo.recursos) {
+                recursos.addObject().put("name", nombre).put("uri", recurso.uri)
+                    .putObject("digest").put(recurso.algoritmo, recurso.huella);
+            }
+        }
     }
 
     private static String sha256(InputStream datos) throws IOException {

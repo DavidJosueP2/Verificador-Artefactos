@@ -3,6 +3,7 @@ package ec.edu.uta.verificador.verificacion.infraestructura;
 import ec.edu.uta.verificador.github.aplicacion.RepositorioConstrucciones;
 import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import com.fasterxml.jackson.core.JsonParser;
+import ec.edu.uta.verificador.verificacion.aplicacion.RepositorioRevisiones;
 import ec.edu.uta.verificador.autorizaciones.PoliticasFirma;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.JsonToken;
@@ -64,12 +65,14 @@ class EvaluadorSlsa implements EvaluadorEntrega {
     private final String cosign;
     private final String opa;
     private final RepositorioConstrucciones construcciones;
+    private final RepositorioRevisiones revisiones;
 
     EvaluadorSlsa(DiscoEvidencias disco, ProcesosVerificacion procesos, PerfilVerificacion perfil, ObjectMapper json,
                  @Value("${verificador.herramientas.syft:syft}") String syft,
                  @Value("${verificador.herramientas.cosign:cosign}") String cosign,
                  @Value("${verificador.herramientas.opa:opa}") String opa,
-                 RepositorioConstrucciones construcciones, PoliticasFirma politicas) {
+                 RepositorioConstrucciones construcciones, PoliticasFirma politicas, RepositorioRevisiones revisiones) {
+        this.revisiones = revisiones;
         this.politicas = politicas;
         this.construcciones = construcciones;
         this.disco = disco;
@@ -139,9 +142,11 @@ class EvaluadorSlsa implements EvaluadorEntrega {
                 Path ruta = carpeta.resolve(evidencia);
                 if (Files.isRegularFile(ruta)) evidencias.put(evidencia, DiscoEvidencias.sha256(ruta));
             }
-            if (confianza.huellaRegistro != null) {
-                EvaluarConstruccion lote = new EvaluarConstruccion(disco, construcciones, json, registro, entrega, confianza);
-                lote.evaluar(declaracion, huella, resultados, evidencias);
+            if (confianza.requiereRegistroConstruccion()) {
+                EvaluarConstruccion construccion = new EvaluarConstruccion(disco, construcciones, json, registro, entrega, confianza);
+                construccion.evaluar(declaracion, huella, resultados, evidencias);
+                new EvaluarProcedencia(disco, revisiones, json, registro, entrega, confianza)
+                    .evaluar(construccion, declaracion, huella, resultados, evidencias);
             }
             progreso.informar(null, registro.evaluaciones.size(), total);
             return new Informe(confianza.version(), huella, resultados, evidencias, registro.evaluaciones);

@@ -1,0 +1,110 @@
+<section class="grid gap-4" aria-labelledby="titulo-clave">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 id="titulo-clave" class="font-serif text-xl font-medium">Clave de autorización</h2>
+      <p class="mt-1 text-sm text-muted-foreground">Identidad criptográfica para autorizar las firmas de tus proyectos.</p>
+    </div>
+    <button uiButton type="button" variant="ghost" size="sm" (click)="cargar()" [disabled]="ocupado" aria-label="Actualizar clave">
+      <lucide-icon [img]="renovarIcono" [size]="16" aria-hidden="true"></lucide-icon>
+    </button>
+  </div>
+  <div class="grid gap-4 rounded-xl bg-card p-5 sm:p-6 text-sm">
+    <p *ngIf="error" class="text-destructive" role="alert">{{ error }}</p>
+    <p *ngIf="aviso" role="status">{{ aviso }}</p>
+    <p *ngIf="!estado && !error" class="text-muted-foreground">Consultando clave…</p>
+    <ng-container *ngIf="estado as e">
+      <div class="flex items-start gap-3">
+        <div class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary">
+          <lucide-icon [img]="iconoClave" aria-hidden="true"></lucide-icon>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="font-semibold">Firma personal</p>
+            <span uiBadge [variant]="e.pin ? 'success' : 'secondary'">{{ e.pin ? 'Vigente' : e.version ? 'Revocada' : 'Sin registrar' }}</span>
+          </div>
+          <p class="mt-1 text-muted-foreground">ECDSA P-256 · SHA-256</p>
+          <p *ngIf="e.pin" class="mt-2 break-all font-mono text-xs text-muted-foreground">{{ e.pin }}</p>
+          <p *ngIf="e.pin && !clave" class="mt-2 text-muted-foreground">Importa la clave privada de esta cuenta para firmar desde este navegador.</p>
+          <p *ngIf="clave?.version===1" class="mt-2 text-muted-foreground">Tu respaldo anterior se puede convertir a PKCS#8 PEM conservando la misma identidad.</p>
+          <p *ngIf="clave?.version===2" class="mt-2 text-muted-foreground">Clave privada cifrada PKCS#8 · Disponible en este navegador</p>
+        </div>
+      </div>
+      <p *ngIf="!e.operador" class="text-muted-foreground">Tu cuenta puede consultar su clave. Solo los autorizadores registrados pueden aprobar firmas.</p>
+      <p *ngIf="!seguro" role="alert">Abre Consta Origen en localhost o HTTPS para gestionar la clave.</p>
+      <ng-container *ngIf="e.operador && seguro">
+        <a *ngIf="!e.conectado" uiButton class="justify-self-start" [href]="autorizar">Conectar GitHub</a>
+        <ng-container *ngIf="e.conectado">
+          <div class="flex flex-wrap gap-2 border-t border-border pt-4" *ngIf="!modo">
+            <button *ngIf="!e.pin" uiButton type="button" (click)="abrir('REGISTRAR')">Crear clave</button>
+            <button *ngIf="!clave" uiButton type="button" variant="secondary" (click)="abrir('IMPORTAR')">
+              <lucide-icon [img]="importarIcono" aria-hidden="true"></lucide-icon> Importar clave
+            </button>
+            <button *ngIf="clave?.version===2" uiButton type="button" variant="secondary" (click)="descargar()">
+              <lucide-icon [img]="descargarIcono" aria-hidden="true"></lucide-icon> Descargar PEM
+            </button>
+            <button *ngIf="clave" uiButton type="button" variant="ghost" (click)="abrir('FRASE')">{{ clave.version===1 ? 'Convertir a PEM' : 'Cambiar frase' }}</button>
+            <button *ngIf="clave" uiButton type="button" variant="ghost" (click)="abrir('RENOVAR')">
+              <lucide-icon [img]="renovarIcono" aria-hidden="true"></lucide-icon> Renovar clave
+            </button>
+            <button *ngIf="clave" uiButton type="button" variant="ghost" class="text-destructive" (click)="abrir('REVOCAR')">
+              <lucide-icon [img]="revocarIcono" aria-hidden="true"></lucide-icon> Revocar
+            </button>
+            <button *ngIf="e.pin" uiButton type="button" variant="ghost" class="text-muted-foreground" (click)="abrir('PERDIDA')">He perdido mi clave</button>
+          </div>
+          <form *ngIf="modo" class="grid gap-3 border-t border-border pt-4" (ngSubmit)="confirmar()">
+            <h3 class="font-semibold">{{ modo==='IMPORTAR' ? 'Importar clave privada' : modo==='FRASE' ? 'Actualizar protección del PEM' : modo==='REGISTRAR' ? 'Crear clave' : modo==='RENOVAR' ? 'Renovar clave' : 'Revocar clave' }}</h3>
+            <p *ngIf="modo==='RENOVAR' || modo==='REVOCAR' || modo==='PERDIDA'" class="text-muted-foreground">Las autorizaciones de esta clave quedarán suspendidas. Podrás aprobarlas de nuevo con una clave vigente.</p>
+            <p *ngIf="modo==='FRASE'" class="text-muted-foreground">Se conserva la clave pública y su historial. Descarga una nueva copia después del cambio.</p>
+            <ng-container *ngIf="modo==='PERDIDA' && !e.reciente">
+              <p class="text-muted-foreground">Para revocar una clave sin su frase, vuelve a conectar tu cuenta de GitHub.</p>
+              <a uiButton variant="secondary" class="justify-self-start" [href]="autorizar">Verificar GitHub</a>
+            </ng-container>
+            <label *ngIf="modo==='IMPORTAR'" class="grid gap-2 font-semibold">Archivo de clave privada
+              <input type="file" accept=".pem,.clave" class="text-sm font-normal" (change)="seleccionarArchivo($event)">
+            </label>
+            <label *ngIf="requiereActual" class="grid max-w-md gap-2 font-semibold">{{ modo==='IMPORTAR' ? 'Frase del archivo' : 'Frase de la clave actual' }}
+              <input uiInput type="password" name="frase" autocomplete="current-password" [(ngModel)]="frase">
+            </label>
+            <ng-container *ngIf="modo==='IMPORTAR'">
+              <label class="grid max-w-md gap-2 font-semibold">Nueva frase de protección (opcional)
+                <input uiInput type="password" name="nuevaImportada" autocomplete="new-password" [(ngModel)]="nueva" placeholder="Mínimo 12 caracteres">
+              </label>
+              <label *ngIf="nueva" class="grid max-w-md gap-2 font-semibold">Repetir nueva frase
+                <input uiInput type="password" name="repetidaImportada" autocomplete="new-password" [(ngModel)]="repetida">
+              </label>
+              <p class="text-xs text-muted-foreground">Si la frase del archivo tiene menos de 12 caracteres, establece una nueva para proteger su copia local.</p>
+            </ng-container>
+            <ng-container *ngIf="requiereNueva">
+              <label class="grid max-w-md gap-2 font-semibold">{{ modo==='REGISTRAR' ? 'Frase de protección' : 'Nueva frase' }}
+                <input uiInput type="password" name="nueva" autocomplete="new-password" [(ngModel)]="nueva" placeholder="Mínimo 12 caracteres">
+              </label>
+              <label class="grid max-w-md gap-2 font-semibold">Repetir frase
+                <input uiInput type="password" name="repetida" autocomplete="new-password" [(ngModel)]="repetida">
+              </label>
+            </ng-container>
+            <label *ngIf="modo!=='IMPORTAR' && modo!=='FRASE'" class="grid gap-2 font-semibold">Motivo
+              <input uiInput name="motivo" maxlength="300" [(ngModel)]="motivo">
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <button uiButton type="submit" [disabled]="!puedeConfirmar">{{ modo==='RENOVAR' ? 'Confirmar renovación' : modo==='REVOCAR' || modo==='PERDIDA' ? 'Confirmar revocación' : modo==='IMPORTAR' ? 'Importar' : modo==='FRASE' ? 'Guardar PEM' : 'Crear y registrar' }}</button>
+              <button uiButton type="button" variant="ghost" (click)="cancelar()" [disabled]="ocupado">Cancelar</button>
+            </div>
+          </form>
+        </ng-container>
+      </ng-container>
+    </ng-container>
+  </div>
+  <div *ngIf="estado?.historial?.length || estado?.anterior" class="grid gap-2">
+    <h3 class="text-sm font-semibold">Historial de claves</h3>
+    <div class="divide-y divide-border text-sm">
+      <div *ngFor="let evento of estado?.historial" class="grid gap-1 py-3">
+        <div class="flex flex-wrap justify-between gap-2"><strong>{{ etiquetas[evento.accion] }}</strong><span class="text-muted-foreground">{{ evento.registrada | date:'dd/MM/yyyy HH:mm' }}</span></div>
+        <p>{{ evento.motivo }}</p>
+        <p class="break-all font-mono text-xs text-muted-foreground">{{ evento.nueva || evento.previa }}</p>
+      </div>
+      <div *ngIf="estado?.anterior" class="grid gap-1 py-3">
+        <strong>Registro anterior</strong><p class="break-all font-mono text-xs text-muted-foreground">{{ estado?.anterior }}</p>
+      </div>
+    </div>
+  </div>
+</section>

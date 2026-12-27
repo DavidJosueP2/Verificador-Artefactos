@@ -432,10 +432,13 @@ class Servicio:
         frontera = "eeasa-" + uuid.uuid4().hex
         prefijo = (f"--{frontera}\r\nContent-Disposition: form-data; name=\"bitacora\"\r\n"
                    "Content-Type: text/plain; charset=UTF-8\r\n\r\n").encode() + bitacora.encode("utf-8") + b"\r\n"
+        partes = []
         for campo, valor in (recibo or {}).items():
+            if campo == "ejecucion":
+                partes.append((campo, valor, "application/json"))
+                continue
             prefijo += (f'--{frontera}\r\nContent-Disposition: form-data; name="{campo}"\r\n\r\n'
                         f'{valor}\r\n').encode("ascii")
-        partes = []
         if entrega is not None:
             partes.append(("entrega", entrega, "application/zip"))
         if sbom is not None:
@@ -536,7 +539,28 @@ def validar_npm(espacio, locks, imagen):
         shutil.rmtree(prueba)
 
 
-def compilar_modulo(tarea, espacio, args, progreso, spring_angular):
+def guardar_ejecucion(base, modulos):
+    # Acotar el conjunto antes de enviarlo. La falta de cobertura queda explícita.
+    restante = 900 * 1024
+    for modulo in modulos:
+        # Las solicitudes repetidas de un mismo objeto (HEAD/GET) conservan una identidad.
+        unicos = {}
+        for recurso in modulo["recursos"]:
+            clave = (recurso["uri"], recurso["algoritmo"], recurso["huella"])
+            unicos.setdefault(clave, recurso)
+        recursos = modulo["recursos"] = list(unicos.values())
+        for indice, recurso in enumerate(recursos):
+            restante -= len(json.dumps(recurso)) + 2
+            if restante < 0:
+                modulo["parcial"] = True
+                del recursos[indice:]
+                break
+    archivo = base / "ejecucion.json"
+    archivo.write_text(json.dumps(modulos, separators=(",", ":")), encoding="utf-8")
+    return archivo
+
+
+def compilar_modulo(tarea, espacio, args, progreso, spring_angular, modulos):
     imagen = args.imagen_java if spring_angular else args.imagen
     cache = (args.cache_java or args.cache) if spring_angular else args.cache
     if not tarea.get("autorizacion") and not tarea.get("entorno") and not spring_angular and re.search(r"\b(?:gradlew?|mvnw?)\b", tarea["comando"]):
@@ -566,13 +590,17 @@ def compilar_modulo(tarea, espacio, args, progreso, spring_angular):
             raise ValueError("La imagen del constructor cambió. Revisa la autorización.")
         imagen = tarea["imagenAutorizada"]
     raiz = getattr(args, "dependencias", Path.home() / ".consta" / "dependencias")
+    traza = {"directorio": tarea.get("directorio", ""), "imagen": imagen, "red": args.red,
+             "sha256Comando": hashlib.sha256(tarea["comando"].encode()).hexdigest(),
+             "sha256Salidas": hashlib.sha256(tarea["salidas"].encode()).hexdigest()}
     cache = dependencias.preparar(
         espacio, tarea, imagen, cache, raiz, getattr(args, "cuota_mib", 4096) * 1024 ** 2,
         lambda mensaje: progreso.etapa("PREPARACION", mensaje),
-        lambda *datos: validar_npm(*datos, imagen))
+        lambda *datos: validar_npm(*datos, imagen), traza)
     codigo, _ = ejecutar(espacio, tarea["comando"], imagen, cache, args.red, tarea["salidas"], progreso)
     if codigo != 0:
         raise ValueError("Falló la compilación sin red de " + tarea.get("nombre","la entrega") + ".")
+    modulos.append(traza)
     return imagen
 
 
@@ -602,6 +630,7 @@ def procesar(servicio, job, args):
                     bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
                 progreso.etapa("PREPARACION", "Preparación de dependencias sin scripts npm.")
                 destinos = {}
+                modulos = []
                 if job.get("componentes"):
                     imagenes = []
                     for indice, componente in enumerate(job["componentes"]):
@@ -616,7 +645,7 @@ def procesar(servicio, job, args):
                         tarea = dict(componente, id=job["id"], proyecto=job["proyecto"])
                         if job.get("autorizacion"):
                             tarea.update(autorizacion=job["autorizacion"], imagenAutorizada=job["huellas"][indice])
-                        digest = compilar_modulo(tarea, modulo, args, progreso, not componente["entorno"].startswith("node"))
+                        digest = compilar_modulo(tarea, modulo, args, progreso, not componente["entorno"].startswith("node"), modulos)
                         imagenes.append(digest)
                         for salida in componente["salidas"].splitlines():
                             nombre = carpeta + "/" + salida if carpeta else salida
@@ -625,7 +654,7 @@ def procesar(servicio, job, args):
                     if job.get("autorizacion") and imagen != job["imagenAutorizada"]:
                         raise ValueError("El conjunto de imágenes no coincide con la autorización.")
                 else:
-                    imagen = compilar_modulo(job, espacio, args, progreso, spring_angular)
+                    imagen = compilar_modulo(job, espacio, args, progreso, spring_angular, modulos)
                 progreso.etapa("EMPAQUETADO", "Empaquetado de las salidas configuradas.")
                 emitidas = empaquetar(base / "salidas" if os.name == "nt" else espacio, job["salidas"], entrega, destinos)
                 recibo = {
@@ -635,7 +664,8 @@ def procesar(servicio, job, args):
                     "sha256Salidas": hashlib.sha256("\n".join(emitidas).encode("utf-8")).hexdigest(),
                 }
                 if job.get("autorizacion"):
-                    recibo.update(imagen=imagen, autorizacion=job["autorizacion"])
+                    recibo.update(imagen=imagen, autorizacion=job["autorizacion"],
+                                  ejecucion=guardar_ejecucion(base, modulos))
                 progreso.etapa("ENVIO", "Entrega preparada para el verificador.")
         except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
             # Registrar el tipo de fallo sin copiar URLs firmadas ni rutas privadas del host.

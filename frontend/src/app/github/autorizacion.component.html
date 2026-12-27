@@ -12,8 +12,14 @@
   <p *ngIf="aviso" class="rounded-xl bg-card p-4" role="status">{{ aviso }}</p>
   <p *ngIf="error" class="text-destructive" role="alert">{{ error }}</p>
   <ng-container *ngIf="estado as e">
-    <div class="grid min-w-0 gap-5 lg:grid-cols-3">
-      <div class="grid min-w-0 content-start gap-5 lg:col-span-2">
+    <div class="grid min-w-0 gap-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <p *ngIf="!e.operador" class="text-muted-foreground">Tu cuenta puede consultar el historial. Solo un autorizador puede firmar cambios.</p>
+        <p *ngIf="e.operador" class="text-muted-foreground">{{ clave ? 'Clave personal disponible' : 'Prepara tu clave personal para autorizar este proyecto.' }}</p>
+        <a *ngIf="e.operador" routerLink="/perfil" class="underline underline-offset-4">Gestionar clave en Mi perfil</a>
+        <a *ngIf="e.operador && !e.conectado" uiButton size="sm" [href]="autorizar">Conectar GitHub</a>
+      </div>
+      <div class="grid min-w-0 content-start gap-5">
         <article *ngIf="revision as r; else configurar" class="grid min-w-0 gap-4 rounded-xl border border-border p-5">
           <h3 class="text-base font-semibold">{{ r.solicitud.accion === 'REVOCAR' ? 'Revisar revocación' : 'Revisar autorización' }} · Versión {{ r.datos.version }}</h3>
           <p *ngIf="r.solicitud.accion === 'REVOCAR'">Se detendrá la firma de las compilaciones pendientes y futuras. Se conservarán las evidencias anteriores.</p>
@@ -106,45 +112,10 @@
                 <button *ngIf="e.historial[0]?.accion === 'APROBAR'" uiButton variant="secondary" (click)="preparar('REVOCAR')"
                   [disabled]="ocupado || !clave || motivo.trim().length < 3">Revisar revocación</button>
               </div>
-              <p *ngIf="!clave" class="text-muted-foreground">Primero prepara tu clave de autorización.</p>
             </ng-container>
           </article>
         </ng-template>
       </div>
-      <aside class="grid min-w-0 content-start gap-4 rounded-xl border border-border p-5">
-        <h3 class="text-base font-semibold">Tu clave de autorización</h3>
-        <p *ngIf="!e.operador">Tu cuenta puede consultar el historial. Solo un autorizador puede firmar cambios.</p>
-        <ng-container *ngIf="e.operador">
-          <a *ngIf="!e.conectado" uiButton [href]="autorizar">Autorizar GitHub</a>
-          <p *ngIf="!seguro" role="alert">Abre Consta Origen en localhost o por HTTPS para usar la firma del navegador.</p>
-          <p *ngIf="e.pin" class="break-all font-mono text-xs text-muted-foreground">SHA-256 · {{ e.pin }}</p>
-          <ng-container *ngIf="seguro && e.conectado">
-            <ng-container *ngIf="clave; else inicializar">
-              <p>{{ e.pin ? 'Clave registrada en esta cuenta.' : 'La primera aprobación registrará esta clave para todos tus proyectos.' }}</p>
-              <button uiButton variant="secondary" (click)="descargar()">Descargar copia cifrada</button>
-              <p class="text-xs text-muted-foreground">Guarda la copia y su frase por separado. Las necesitarás si cambias de navegador o borras sus datos.</p>
-            </ng-container>
-            <ng-template #inicializar>
-              <p *ngIf="e.pin">Tu cuenta ya tiene una clave. Importa la copia cifrada en este navegador.</p>
-              <p *ngIf="!e.pin">Crea una clave una sola vez para tus proyectos. Se guarda cifrada en este navegador.</p>
-              <label class="grid gap-2 font-semibold">Frase de la clave
-                <input uiInput type="password" autocomplete="new-password" [(ngModel)]="frase" placeholder="Mínimo 12 caracteres">
-              </label>
-              <ng-container *ngIf="!e.pin">
-                <label class="grid gap-2 font-semibold">Repite la frase
-                  <input uiInput type="password" autocomplete="new-password" [(ngModel)]="repetida">
-                </label>
-                <button uiButton [disabled]="ocupado || frase.trim().length < 12 || frase !== repetida" (click)="crear()">Crear clave</button>
-              </ng-container>
-              <details [open]="!!e.pin">
-                <summary class="cursor-pointer font-semibold">Importar copia cifrada</summary>
-                <input #archivo type="file" accept=".clave" class="my-3 w-full text-xs" aria-label="Copia cifrada">
-                <button uiButton variant="secondary" [disabled]="ocupado || !frase" (click)="importar(archivo)">Importar con la frase</button>
-              </details>
-            </ng-template>
-          </ng-container>
-        </ng-container>
-      </aside>
     </div>
     <section class="min-w-0">
       <h3 class="mb-2 text-base font-semibold">Historial de firma</h3>

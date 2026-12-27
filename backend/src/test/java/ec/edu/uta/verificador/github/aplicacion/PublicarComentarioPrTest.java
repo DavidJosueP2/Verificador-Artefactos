@@ -66,7 +66,7 @@ class PublicarComentarioPrTest {
             Estado.COMPLETADA, Instant.now(), Instant.now(), informe, null)));
         servicio.publicarPendiente();
         verify(github).actualizarComentarioPr(REPO, "token", 25, SHA, "**Consta Origen** · Resultado indeterminado\n\n" +
-            "Commit `e5312dde` · 14 de 15 controles acreditados\n\n[Ver expediente](https://verificador.example/revision)");
+            "Commit `e5312dde` · 19 de 20 controles acreditados\n\n[Ver expediente](https://verificador.example/revision)");
         verify(github).expediente(proyecto.id, trabajo.revision);
     }
 

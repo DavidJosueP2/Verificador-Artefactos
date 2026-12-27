@@ -16,6 +16,9 @@ public final class ContextoConfianza {
     public final String huellaClave;
     public final boolean springAngular;
     public final String huellaRegistro;
+    public final String productoPublicado;
+    public final String mensajePublicado;
+    public final String versionPerfil;
 
     public ContextoConfianza(String identidad, String emisor, String constructor, String tipo, Map<String, String> parametros) {
         this(identidad, emisor, constructor, tipo, parametros, null);
@@ -28,11 +31,17 @@ public final class ContextoConfianza {
 
     public ContextoConfianza(String identidad, String emisor, String constructor, String tipo,
                              Map<String, String> parametros, String huellaClave, boolean springAngular) {
-        this(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular, null);
+        this(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular, null, null, null, null);
     }
 
     public ContextoConfianza conRegistro(String huella) {
-        return new ContextoConfianza(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular, huella);
+        return new ContextoConfianza(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular, huella, null, null, null);
+    }
+
+    public ContextoConfianza conPublicacion(RegistroConstruccion registro, String huella) {
+        return new ContextoConfianza(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular,
+            huella, registro.sha256Producto, registro.sha256Procedencia,
+            springAngular ? Informe.SPRING_V3 : Informe.INTERNO_V3);
     }
 
     @JsonCreator
@@ -41,7 +50,13 @@ public final class ContextoConfianza {
                              @JsonProperty("parametros") Map<String, String> parametros,
                              @JsonProperty("huellaClave") String huellaClave,
                              @JsonProperty("springAngular") boolean springAngular,
-                             @JsonProperty("huellaRegistro") String huellaRegistro) {
+                             @JsonProperty("huellaRegistro") String huellaRegistro,
+                             @JsonProperty("productoPublicado") String productoPublicado,
+                             @JsonProperty("mensajePublicado") String mensajePublicado,
+                             @JsonProperty("versionPerfil") String versionPerfil) {
+        this.versionPerfil = versionPerfil;
+        this.productoPublicado = productoPublicado;
+        this.mensajePublicado = mensajePublicado;
         this.huellaRegistro = huellaRegistro;
         this.identidad = identidad;
         this.emisor = emisor;

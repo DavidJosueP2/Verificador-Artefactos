@@ -2,9 +2,9 @@
 
 ## 1. Estado y alcance del incremento
 
-Consta Origen evalúa una entrega vinculada a una revisión, un perfil y un conjunto conocido de evidencias. La [continuidad de la tesis](continuidad-tesis.md) contiene los quince controles existentes, el alcance de investigación, la arquitectura, los flujos de usuario y los pilotos. El lote 2 concluyó con `CV-T01.2`, `CV-B19.1`, `CV-B21.1`, `CV-B04.2` y `CV-B09.1`. Su [matriz](lote-2-controles.md) constituye el ejemplo de análisis previo y documentación del resultado.
+Consta Origen evalúa una entrega vinculada a una revisión, un perfil y un conjunto conocido de evidencias. La [continuidad de la tesis](continuidad-tesis.md) contiene los veinte controles existentes, el alcance de investigación, la arquitectura, los flujos de usuario y los pilotos. Las [matrices de selección](lote-2-controles.md) y [validación más reciente](lote-3-controles.md) constituyen precedentes de análisis y documentación.
 
-El siguiente incremento es el lote 3. Seleccionar los controles pendientes desde el catálogo OE1 y justificar cada incorporación. La cantidad de cinco fue el criterio de tamaño del lote anterior y se puede reutilizar cuando se solicite el siguiente grupo. Los candidatos cuyo diseño requiera evidencia institucional o otra plataforma permanecen pendientes hasta contar con ella.
+Seleccionar los controles pendientes desde el catálogo OE1 y justificar cada incorporación. La cantidad de cinco fue el criterio de tamaño del lote anterior y se puede reutilizar cuando se solicite el siguiente grupo. Los candidatos cuyo diseño requiera evidencia institucional o otra plataforma permanecen pendientes hasta contar con ella.
 
 ## 2. Fuentes de verdad y selección
 
@@ -27,7 +27,7 @@ Antes de programar, obtener del catálogo académico y del [catálogo de product
 - Condición concreta que puede cambiar una decisión previa a liberar, objeto y escenario donde aplica y diferencia respecto de controles existentes.
 - Datos observados, referencia de comparación independiente, su autoridad, momento de captura y mecanismo que garantiza que corresponde a la revisión.
 - Precondiciones, dependencias, pasos, condiciones de acreditación, contradicción, insuficiencia de evidencia, no aplicación y error. Justificar qué se puede evaluar en Servidor propio, GitHub Actions o ambos.
-- Candidatas alternativas y razón del orden. El lote 2 pospuso, entre otras, `CV-B03.1` por la necesidad de aislar el evento de emisión, `CV-B20.2` por la evidencia de procedencia de dependencias y las condiciones de verificación o Source que dependen de otras referencias. Reexaminar esas decisiones con las capacidades actuales.
+- Candidatas alternativas y razón del orden. `CV-B20.2` requiere evidencia de procedencia de dependencias y las condiciones de verificación o Source dependen de otras referencias. Reexaminar esas decisiones con las capacidades actuales y la matriz vigente.
 
 Registrar la matriz en `docs/lote-<n>-controles.md` antes de ampliar el perfil. Si falta evidencia, definir cómo capturarla en el flujo normal o describir el dato que se necesita. Consultar las fuentes específicas de cada disposición antes de incluir controles; evitar extender su significado por similitud de nombres. SLSA Build y Source tienen sus requisitos de nivel propios. La decisión de Consta Origen se expresa siempre respecto del perfil evaluado.
 
@@ -60,16 +60,20 @@ Los pasos siguen el esquema `<id>.01`, `<id>.02` y sucesivos, consistente con `R
 Los estados por paso (`ACREDITADA`, `REFUTADA`, `INDETERMINADA`, `NO_APLICA`, `ERROR`, `NO_EJECUTADA`) preservan la causa y el efecto de una precondición. Un paso obligatorio no ejecutado impide acreditar el control. Los pasos condicionales requieren una regla expresa y una justificación en la ficha. `Informe.obligatorios` contiene los conjuntos por versión:
 
 - `eeasa-build-v1/1`, `eeasa-build-v1/constructor-clave-interna/1`, `eeasa-build-v1/spring-angular-clave-interna/1` exigen los diez iniciales.
-- `eeasa-build-v1/constructor-clave-interna/2` y `eeasa-build-v1/spring-angular-clave-interna/2` exigen los quince actuales.
+- `eeasa-build-v1/constructor-clave-interna/2` y `eeasa-build-v1/spring-angular-clave-interna/2` exigen los quince históricos.
+- `eeasa-build-v1/constructor-clave-interna/3` y `eeasa-build-v1/spring-angular-clave-interna/3` exigen veinte.
 
 Para incorporar un nuevo conjunto obligatorio, definir una nueva versión, su selección desde `PerfilVerificacion` y el conjunto exacto en `Informe.obligatorios`. Mantener los conjuntos anteriores. Una refutación produce `NO_SATISFACE_PERFIL`; la acreditación de todos los miembros exactamente una vez produce `SATISFACE_PERFIL`; los restantes casos producen `NO_DETERMINADA`. La decisión persistida alimenta los checks y comentarios. Si una comprobación se incorpora como observación, delimitar su contrato y su relación con el veredicto. El análisis SCA actual es informativo, con resultados e historial propios.
 
 ## 4. Implementación de extremo a extremo
 
+**Regla de arquitectura y nomenclatura.** Los incrementos sirven para organizar el trabajo de investigación y desarrollo. Los identificadores y condiciones del código expresan funciones del dominio, como emisión, resolución de dependencias o publicación, y las pruebas describen las capacidades que ejercitan. El perfil se fija para una revisión y sus controles obligatorios determinan la evaluación, incluida la gestión de evidencias ausentes. Las versiones conservan los contratos históricos. En la implementación definitiva se puede consolidar la configuración vigente conforme a los expedientes que deban conservarse.
+
+
 | Responsabilidad | Puntos de entrada existentes |
 |---|---|
 | Dominio y decisión | `verificacion/dominio/Resultado`, `Informe`, `EvaluacionControl`, `VerificacionControl` |
-| Evaluación | `verificacion/infraestructura/EvaluadorSlsa`, `EvaluarConstruccion`, `EvaluarContenedor`, `RegistroEvaluaciones`, `PerfilVerificacion` |
+| Evaluación | `verificacion/infraestructura/EvaluadorSlsa`, `EvaluarConstruccion`, `EvaluarProcedencia`, `EvaluarContenedor`, `RegistroEvaluaciones`, `PerfilVerificacion` |
 | Evidencias y persistencia | `verificacion/aplicacion/ArchivosRevision`, `RevisarEntrega`, `verificacion/infraestructura/DiscoEvidencias`, `PostgresRevisiones`, migraciones Flyway |
 | Autoridad y trabajo | `github/aplicacion/ConstruirEnServidor`, `FirmaDeConstruccion`, `autorizaciones/PoliticasFirma`, `entornos/CatalogoEntornos`, `scripts/constructor.py`, `scripts/dependencias.py` |
 | Política y firma | `backend/src/main/resources/slsa/verificacion.rego`, Cosign, OPA |
@@ -93,7 +97,7 @@ Aplicar [UI.md](../frontend/UI.md). Una ficha nueva aparece como una fila del re
 
 Desde la raíz, `./iniciar.ps1 -Estado` diagnostica los servicios locales y `./iniciar.ps1` levanta o reutiliza los necesarios. Los pilotos [FORIS](../README.md#proyecto-piloto-foris) y [Overleaf](piloto-overleaf.md) permiten reproducir el flujo en repositorios de prueba. Una revisión real requiere la instalación GitHub y autorización vigentes.
 
-Ejecutar las pruebas de backend con `./gradlew.bat test` desde `backend/` y las de frontend con `npm test -- --watch=false --browsers=ChromeHeadless` y `npm run build` desde `frontend/`. `CanalConstructorTest` realiza la integración con PostgreSQL desechable cuando `LOTE_DOS_JDBC` apunta al entorno de prueba; consultar [reproducción del lote 2](lote-2-controles.md#reproducción). Las pruebas de trabajo del constructor pueden requerir Docker, Syft, Cosign, OPA y el worker.
+Ejecutar las pruebas de backend con `./gradlew.bat test` desde `backend/` y las de frontend con `npm test -- --watch=false --browsers=ChromeHeadless` y `npm run build` desde `frontend/`. `CanalConstructorTest` realiza la integración con PostgreSQL desechable cuando `CONSTA_PRUEBA_JDBC` apunta al entorno de prueba; consultar [reproducción](lote-3-controles.md#reproducción). Las pruebas de trabajo del constructor pueden requerir Docker, Syft, Cosign, OPA y el worker.
 
 Para cada control nuevo, comprobar el caso favorable, la contradicción, la evidencia ausente, la precondición incumplida, el estado no aplicable cuando corresponda y el fallo técnico. Verificar la cantidad de pasos, sus códigos y tiempos, y su correspondencia con la ficha. Probar perfiles históricos, nuevos y preliminares: controles faltantes, duplicados, errores y lectura de versión. Probar la API autorizada y el acceso ajeno, las huellas y nombres de las descargas y la vista en escritorio y móvil. En una ejecución representativa, recorrer la cola, construcción, registro, evaluación, expediente, check y comentario.
 

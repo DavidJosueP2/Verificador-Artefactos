@@ -66,6 +66,6 @@ La configuración sigue la [guía de análisis de SBOM](https://oss.anchore.com/
 
 ## Validación reproducible
 
-Desde la raíz ejecuta `python backend/src/test/python/test_dependencias.py`. Desde backend ejecuta `python src/test/python/lote_dos.py` con los requisitos indicados en [lote 2](lote-2-controles.md). Desde frontend ejecuta `npm test -- --watch=false --browsers=ChromeHeadless --progress=false` y `npm run build`.
+Desde la raíz ejecuta `python backend/src/test/python/test_dependencias.py`. Desde backend ejecuta `python src/test/python/integracion_constructor.py` con los requisitos indicados en [lote 2](lote-2-controles.md). Desde frontend ejecuta `npm test -- --watch=false --browsers=ChromeHeadless --progress=false` y `npm run build`.
 
 Las pruebas utilizan registros y avisos sintéticos para validar recuperación, corrupción, concurrencia, aislamiento, dos proyectos, sustitución de referencias, PR, deduplicación, permisos y cambios de conocimiento. Se simulan la ausencia de base, su vencimiento y una actualización fallida. El ensayo de canal conserva el recorrido por Docker, Syft, Cosign, OPA y PostgreSQL.

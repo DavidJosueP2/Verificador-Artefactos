@@ -15,6 +15,7 @@ import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
 import ec.edu.uta.verificador.verificacion.dominio.Estado;
+import ec.edu.uta.verificador.verificacion.dominio.Informe;
 import ec.edu.uta.verificador.verificacion.dominio.Resultado;
 import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import org.springframework.core.io.ClassPathResource;
@@ -140,9 +141,13 @@ class VerificacionesController {
                                                        HttpServletRequest solicitud) {
         VistaRevision revision = revisionAutorizada(id, solicitud);
         JsonNode evaluacion = revision.evaluacion(control);
-        String version = evaluacion == null ? null : evaluacion.path("version").asText();
-        JsonNode ficha = especificaciones.obtener(control, version);
         JsonNode informe = json.valueToTree(revision.informe);
+        String version = evaluacion == null ? null : evaluacion.path("version").asText(null);
+        if (version == null && Resultado.Control.RESOLUCION.id.equals(control)) {
+            version = Informe.obligatorios(informe.path("perfil").asText()).contains(Resultado.Control.DEPENDENCIAS)
+                ? "1.1.0" : "1.0.0";
+        }
+        JsonNode ficha = especificaciones.obtener(control, version);
         JsonNode resultado = resultado(informe, control);
         if (ficha == null || (evaluacion == null && resultado == null)) throw noDisponible();
 
@@ -216,19 +221,36 @@ class VerificacionesController {
 
     @GetMapping("/{id}/evidencias/{nombre:.+}")
     ResponseEntity<Resource> evidencia(@PathVariable UUID id, @PathVariable String nombre, HttpServletRequest solicitud) {
-        exigirAcceso(id, solicitud, "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre));
+        boolean indice = "publicacion.json".equals(nombre);
+        exigirAcceso(id, solicitud, indice || "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre));
         if (!Arrays.asList("sbom.cdx.json", "sbom.workspace.cdx.json", "firma.constructor.sig", "clave-constructor.pem",
                 "autorizacion.json", "inventario.json", "evaluacion-opa.json", "procedencia.json", RegistroConstruccion.ARCHIVO,
-                           "firma.sigstore.json", "perfil.json", "verificacion.rego").contains(nombre)) {
+                           "firma.sigstore.json", "perfil.json", "publicacion.json", "verificacion.rego").contains(nombre)) {
             return ResponseEntity.notFound().build();
         }
         VistaRevision revision = servicio.consultar(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Path ruta = archivos.evidencia(id, nombre);
-        if (revision.informe == null || !Files.isRegularFile(ruta, LinkOption.NOFOLLOW_LINKS)) throw noDisponible();
-        String huella = json.valueToTree(revision.informe).path("evidencias").path(nombre).asText();
+        if (!Files.isRegularFile(ruta, LinkOption.NOFOLLOW_LINKS)) throw noDisponible();
+        String huella = revision.informe == null ? ""
+            : json.valueToTree(revision.informe).path("evidencias").path(nombre).asText();
+        if ("procedencia.json".equals(nombre)) {
+            java.util.Optional<String> publicada;
+            try {
+                publicada = servicio.huellaPublicada(id);
+            } catch (org.springframework.dao.DataAccessException error) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo consultar la publicación.");
+            }
+            if (publicada.isPresent()) {
+                exigirAcceso(id, solicitud, true);
+                if (!huella.isEmpty() && !huella.equals(publicada.get())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "La evidencia difiere de la publicación.");
+                }
+                huella = publicada.get();
+            }
+        }
         if (!huella.matches("[a-f0-9]{64}")) throw noDisponible();
         Resource recurso;
-        if ("procedencia.json".equals(nombre) || "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre)) {
+        if (indice || "procedencia.json".equals(nombre) || "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre)) {
             try {
                 recurso = new ByteArrayResource(archivos.leerConstancia(id, nombre, huella));
             } catch (NoSuchFileException error) {

@@ -28,8 +28,20 @@ Se comprueban el JAR de Spring Boot y la aplicación Angular. El servicio de com
 
 ## Autorización y PR en borrador
 
-1. Guarda el proyecto. En **Autorización de firma**, crea tu clave si es la primera vez que apruebas un proyecto y descarga la copia cifrada. Si ya la registraste en otra sesión, puedes importar esa copia.
+1. Guarda el proyecto. En **Mi perfil → Clave de autorización**, registra tu clave personal si aún no tienes una, o importa tu respaldo PEM o `.clave` anterior. Descarga el PEM cifrado. Luego entra en **Autorización de firma** del proyecto (también accesible desde el perfil).
 2. Selecciona **Spring Boot y Angular**. Espera a que se preparen las dos imágenes en **Entornos**. La autorización registra las dos huellas. Si el constructor está desconectado, comprueba `./iniciar.ps1 -Estado`.
 3. Para limitar la prueba a un PR, reemplaza `main` por `prueba/consta-origen` en **Ramas autorizadas**. Indica el motivo y la vigencia. Revisa el comando y las dos salidas, pulsa **Firmar y aprobar** y comprueba que aparezca **Vigente**.
 4. Crea la rama `prueba/consta-origen` en el fork con un cambio de prueba. Abre un PR en borrador **dentro del fork**, con esa rama como origen y `DavidJosueP2/Overleaf-Project:main` como destino. Comprueba el repositorio base que propone GitHub antes de crear el PR. El constructor descarta PR cuyo origen pertenezca a otro repositorio.
 5. Comprueba el progreso en **Pull requests**. La primera ejecución puede tardar en preparar dependencias. Revisa el perfil, los controles y la evidencia **Autorización de firma**. Para repetir con otra política, envía un nuevo commit tras aprobarla. La compilación manual utiliza la rama predeterminada, que requiere su propia inclusión en las ramas autorizadas.
+
+## Criterios de aceptación del expediente
+
+Actualiza el backend, frontend y worker desde el mismo árbol de código antes de crear el PR. Comprueba `./iniciar.ps1 -Estado` desde la raíz. La migración V16 se aplica al iniciar el backend. Si actualizas el código con un worker anterior en ejecución, detén ese proceso cuando la cola esté libre y vuelve a ejecutar `./iniciar.ps1`. El catálogo debe mostrar 18 controles derivados disponibles, más los dos controles locales en el informe.
+
+- Verifica las dos rutas de salida completas del ZIP y sus SBOM disponibles. Comprueba el Statement, la firma y la autorización histórica.
+- En Resultado comprueba `eeasa-build-v1/spring-angular-clave-interna/3` y veinte controles. Consulta CV-B03.1, CV-B03.2, CV-B20.1, CV-B10.2 y CV-B11.1.
+- Descarga `construccion.json`, `procedencia.json` y `publicacion.json`. Coteja UUID, huellas, campos por componente, gestores, recursos servidos y estado de cobertura. Si una captura está incompleta, la evaluación indica el motivo.
+- Confirma que el check del PR enlaza a la misma revisión y expresa la decisión persistida. Conserva el UUID, el commit, los tiempos y las discrepancias desde la interfaz.
+- Si aparece un error o una indeterminación, conserva el expediente para diagnosticar el paso. Una nueva ejecución genera otra revisión.
+
+El piloto manual permanece pendiente hasta que el titular cree y autorice el proyecto, el PR y se observe el expediente. La validación institucional multisistema conserva sus propias referencias.
