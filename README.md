@@ -170,6 +170,12 @@ En FORIS, deja el directorio vacío en ambos componentes para acceder al archivo
 
 La interfaz propone versiones leyendo manifiestos de la rama predeterminada. Puedes ajustar la selección antes de guardar. En **Entornos** puedes preparar, verificar y pausar los perfiles de una sola herramienta. El worker mantiene las copias en `~/.consta/imagenes` y recupera las imágenes activas. Con una copia ausente o inválida, intenta descargar la versión correspondiente. Las configuraciones anteriores conservan su ejecución hasta guardar la separación. Un cambio de configuración o de huella requiere renovar la autorización.
 
+### Detección y validación previa al alta
+
+Al seleccionar un repositorio de **Servidor propio**, Consta Origen lee el árbol y hasta 36 manifiestos o configuraciones de la rama predeterminada (128 KiB por archivo). Propone componentes, entorno, comando y rutas de salida cuando puede derivarlas. Los comandos npm usan los scripts reconocidos del `package.json` y sus workspaces; los componentes Java con POM o Gradle usan las herramientas offline de la imagen seleccionada. Para las salidas se consultan `angular.json`, configuraciones Vite y TypeScript, los datos del POM y nombres de producto de Gradle. Las convenciones como `dist` y `build/libs` requieren revisión. Los proyectos con configuraciones dinámicas, herramientas fuera del catálogo o manifiestos insuficientes pueden requerir datos manuales.
+
+La sección **Validación previa** indica el acceso al repositorio, los manifiestos consultados, componentes, entornos, dependencias, comandos, rutas y autorización. Comprueba las rutas relativas y sus solapamientos, identifica lockfiles npm y manifiestos Java en el directorio de trabajo y señala las imágenes pendientes. Los comandos y salidas propuestos se pueden editar, recuperar uno por uno o volver a comprobar sin sustituir la configuración manual. El análisis es estático y se realiza sobre la rama predeterminada. La construcción aislada del commit concreto comprueba la ejecución, resolución de dependencias y salidas efectivamente generadas. Se requiere una autorización vigente para la firma interna.
+
 La revisión conserva un único SBOM de manifiestos del repositorio, una entrega y una autorización que vincula los componentes y las huellas ordenadas. Para la combinación Spring Boot y Angular conserva el perfil específico que exige evidencias de ambos. Para otras combinaciones selecciona **Por componentes**.
 
 ### Autorizaciones de firma desde la interfaz

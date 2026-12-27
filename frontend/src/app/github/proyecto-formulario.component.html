@@ -86,6 +86,7 @@
         <div>
           <h3 id="titulo-compilacion" class="text-lg font-semibold">Compilación</h3>
           <p class="mt-1 text-sm text-muted-foreground">Cada componente se compila de forma independiente.</p>
+          <p *ngIf="detectando" class="mt-1 text-xs text-muted-foreground" role="status">Detectando comandos, salidas y versiones del repositorio…</p>
         </div>
         <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1" role="group" aria-label="Componentes de la entrega">
@@ -137,13 +138,23 @@
                 </details>
               </div>
             </div>
-            <label class="grid min-w-0 content-start gap-2 font-semibold">Comando de compilación
-              <textarea uiTextarea class="font-mono font-normal" name="comando{{i}}" rows="3" [(ngModel)]="c.comando" (ngModelChange)="recomendar(c)" maxlength="2000" required></textarea>
-            </label>
-            <label class="grid min-w-0 content-start gap-2 font-semibold">Archivos o carpetas de salida
-              <textarea uiTextarea class="font-mono font-normal" name="salidas{{i}}" rows="3" [(ngModel)]="c.salidas" maxlength="1600" placeholder="dist" required></textarea>
+            <div class="grid min-w-0 content-start gap-2">
+              <label class="font-semibold" for="comando-componente">Comando de compilación</label>
+              <textarea uiTextarea id="comando-componente" class="font-mono font-normal" name="comando{{i}}" rows="3" [(ngModel)]="c.comando" (ngModelChange)="recomendar(c)" maxlength="2000" required></textarea>
+              <span *ngIf="propuestaParte(c) as p" class="flex flex-wrap items-center justify-between gap-2 text-xs font-normal text-muted-foreground">
+                <span>{{ p.comando ? (c.comando === p.comando ? 'Detectado a partir de ' + p.manifiesto : 'Comando sugerido disponible') : 'Introduce el comando de compilación de este componente.' }}</span>
+                <button *ngIf="p.comando && c.comando !== p.comando" uiButton type="button" variant="ghost" size="sm" (click)="aplicarComando(c)">Usar comando detectado</button>
+              </span>
+            </div>
+            <div class="grid min-w-0 content-start gap-2">
+              <label class="font-semibold" for="salidas-componente">Archivos o carpetas de salida</label>
+              <textarea uiTextarea id="salidas-componente" class="font-mono font-normal" name="salidas{{i}}" rows="3" [(ngModel)]="c.salidas" maxlength="1600" placeholder="dist" required></textarea>
               <span class="text-xs font-normal text-muted-foreground">Una ruta por línea, relativa al directorio de trabajo.</span>
-            </label>
+              <span *ngIf="propuestaParte(c) as p" class="flex flex-wrap items-center justify-between gap-2 text-xs font-normal text-muted-foreground">
+                <span>{{ p.salidas ? (p.certezaSalida === 'convencion' ? 'Salida estimada por la herramienta de compilación.' : 'Salida derivada de la configuración del repositorio.') : 'Completa las rutas de salida de este componente.' }}</span>
+                <button *ngIf="p.salidas && c.salidas !== p.salidas" uiButton type="button" variant="ghost" size="sm" (click)="aplicarSalidas(c)">Usar salida sugerida</button>
+              </span>
+            </div>
             <div *ngIf="partes.length>1" class="flex justify-end sm:col-span-2">
               <button type="button" uiButton variant="ghost" size="sm" (click)="quitarParte(c)" class="text-muted-foreground">
                 <lucide-icon [img]="quitar" aria-hidden="true"></lucide-icon>
@@ -166,6 +177,25 @@
         <input uiInput class="font-mono" name="patron" [(ngModel)]="patronArtefacto" maxlength="90" required>
       </label>
     </ng-template>
+    <section *ngIf="repositorio" class="grid min-w-0 gap-3 border-t border-border pt-5 sm:col-span-2" aria-labelledby="titulo-validacion-previa">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 id="titulo-validacion-previa" class="text-lg font-semibold">Validación previa</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Comprueba la configuración antes de solicitar una revisión.</p>
+        </div>
+        <button uiButton size="sm" variant="secondary" type="button" (click)="cargar(); cargarEntornos()" [disabled]="cargando || detectando || cargandoEntornos">
+          <lucide-icon [img]="recargar" aria-hidden="true" [class.motion-safe:animate-spin]="cargando || detectando || cargandoEntornos"></lucide-icon>
+          Volver a comprobar
+        </button>
+      </header>
+      <dl class="divide-y divide-border" aria-live="polite" aria-atomic="false">
+        <div *ngFor="let paso of validacionPrevia; trackBy: identificarPaso" class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto]">
+          <dt class="text-sm font-semibold">{{ paso.nombre }}</dt>
+          <dd class="col-span-2 row-start-2 min-w-0 break-words text-sm text-muted-foreground sm:col-span-1 sm:col-start-2 sm:row-start-1">{{ paso.detalle }}</dd>
+          <dd class="col-start-2 row-start-1 justify-self-end sm:col-start-3"><span uiBadge [variant]="paso.variante">{{ paso.estado }}</span></dd>
+        </div>
+      </dl>
+    </section>
     <div class="flex flex-wrap items-center gap-2 border-t border-border pt-4 sm:col-span-2">
       <button uiButton type="submit" [disabled]="!puedeGuardar">
         <lucide-icon *ngIf="!proyecto" [img]="agregar" aria-hidden="true"></lucide-icon>

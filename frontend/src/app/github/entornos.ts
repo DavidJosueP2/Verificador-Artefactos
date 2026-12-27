@@ -21,7 +21,29 @@ export interface Catalogo {
 
 export interface Requisitos {
   parcial?: boolean;
-  archivos: {ruta: string; herramienta?: string; java?: string; node?: string; angular?: string}[];
+  arbolParcial?: boolean;
+  presentes?: string[];
+  directorios?: string[];
+  archivos: ArchivoRequisito[];
+}
+
+export interface ArchivoRequisito {
+  ruta: string;
+  herramienta?: string;
+  java?: string;
+  node?: string;
+  angular?: string;
+  gestor?: string;
+  script?: string;
+  workspaces?: string[];
+  modulos?: string[];
+  tipoBuild?: string;
+  config?: string;
+  salida?: string;
+  certezaSalida?: 'declarada' | 'convencion';
+  proyectoAngular?: string;
+  configuracionAngular?: string;
+  proyectosAngular?: { nombre: string; salida?: string; configuraciones?: Record<string, string> }[];
 }
 
 export type EcosistemaEntorno = 'npm' | 'maven' | 'gradle';

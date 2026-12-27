@@ -149,6 +149,7 @@ export class ProyectosApi {
   listar() { return this.http.get<Proyecto[]>(githubApi + '/proyectos'); }
   obtener(id: string) { return this.http.get<Proyecto>(this.ruta(id)); }
   administrarInstalacion(id: string) { return this.ruta(id) + '/instalacion'; }
+  estadoAutorizacion(id: string) { return this.http.get<{ estado: string }>(this.ruta(id) + '/autorizacion'); }
   entornos() { return this.http.get<Catalogo>(githubApi + '/entornos'); }
 
   gestionarEntorno(id: string, accion: 'preparar' | 'pausar') {

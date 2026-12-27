@@ -6,14 +6,22 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ExternalLink, LucideAngularModule, Plus, RefreshCw, Trash2 } from 'lucide-angular';
 import { finalize, of, Subscription, switchMap } from 'rxjs';
-import { UiButton, UiInput } from '../ui/primitives';
+import { BadgeVariant, UiBadge, UiButton, UiInput } from '../ui/primitives';
 import { VolverComponent } from '../ui/volver.component';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { Componente, ConexionGithub, Proyecto, ProyectosApi, RepositorioGithub, autorizarGithub, avisoConexion, errorProyecto, proyectoActivo } from './proyectos.api';
+import { detectarCompilacion, nombresValidos, PropuestaCompilacion, validarRutasComponentes } from './deteccion-compilacion';
+
+interface ComprobacionPrevia {
+  nombre: string;
+  estado: string;
+  variante: BadgeVariant;
+  detalle: string;
+}
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, UiButton, UiInput, UiSelect, VolverComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, UiBadge, UiButton, UiInput, UiSelect, VolverComponent],
   templateUrl: './proyecto-formulario.component.html',
 })
 export class ProyectoFormularioComponent implements OnInit {
@@ -45,7 +53,11 @@ export class ProyectoFormularioComponent implements OnInit {
   protected guardando = false;
   protected entornos: Entorno[] = [];
   protected requisitos: Requisitos = { archivos: [] };
+  protected sugerencias: PropuestaCompilacion[] = [];
   protected detectando = false;
+  protected deteccionCompleta = false;
+  protected errorDeteccion = '';
+  protected estadoFirma?: string;
   private opcionesEntornoCache?: { entornos: Entorno[]; recomendado: string; opciones: UiOption[] };
   private deteccion?: Subscription;
   protected partes: Componente[] = [];
@@ -82,18 +94,41 @@ export class ProyectoFormularioComponent implements OnInit {
   }
 
   protected parteCompleta(parte: Componente): boolean {
-    return Boolean(parte.nombre.trim() && parte.entorno && parte.comando.trim() && parte.salidas.trim());
+    return Boolean(parte.nombre.trim() && parte.entorno && parte.comando.trim() && parte.comando.length <= 2000 &&
+      !parte.comando.includes('\0') && parte.salidas.trim());
   }
 
   protected sugerencia(c: Componente) {
     const raiz = c.directorio.trim();
-    const workspace = c.comando.match(/--workspace[= ]+([\w/-]+)/)?.[1];
+    const propuesta = this.propuestaParte(c);
+    const ruta = propuesta?.raiz ?? c.comando.match(/--workspace[= ]+([\w/.-]+)/)?.[1];
+    const workspace = ruta && raiz && !ruta.startsWith(raiz + '/') && ruta !== raiz ? raiz + '/' + ruta : ruta;
     const archivos = this.requisitos.archivos.filter(a => {
+      if (propuesta?.manifiesto.endsWith('package.json') && a.herramienta) return false;
+      if (propuesta?.manifiesto.endsWith('pom.xml') && a.herramienta === 'Gradle') return false;
+      if (propuesta?.manifiesto.includes('build.gradle') && a.herramienta === 'Maven') return false;
       const dir = a.ruta.split('/').slice(0,-1).join('/');
       return dir === raiz || dir === workspace || (!dir && (/^(?:\.nvmrc|\.node-version)$/.test(a.ruta) ||
         (a.ruta==='.java-version' && /\b(mvnw?|gradlew?)\b/.test(c.comando))));
     });
     return recomendar(this.entornos,{...this.requisitos,archivos},c.comando);
+  }
+
+  protected propuestaParte(c: Componente): PropuestaCompilacion | undefined {
+    const compatibles = this.sugerencias.filter(p => p.directorio === c.directorio.trim());
+    return compatibles.find(p => p.nombre === c.nombre.trim()) ??
+      compatibles.find(p => p.comando && p.comando === c.comando.trim()) ??
+      (compatibles.length === 1 ? compatibles[0] : undefined);
+  }
+
+  protected aplicarComando(c: Componente): void {
+    const p = this.propuestaParte(c);
+    if (p?.comando) { c.comando = p.comando; this.recomendar(c); }
+  }
+
+  protected aplicarSalidas(c: Componente): void {
+    const p = this.propuestaParte(c);
+    if (p?.salidas) c.salidas = p.salidas;
   }
 
   protected opcionesEntorno(sugerido: string): UiOption[] {
@@ -148,41 +183,37 @@ export class ProyectoFormularioComponent implements OnInit {
     this.partes = [];
     this.parteSeleccionada = undefined;
     this.manual.clear();
-    const rutas = this.requisitos.archivos.map(a => a.ruta);
-    const raizNpm = rutas.includes('package.json');
-    const carpetas = new Set(rutas.filter(r => /\/(pom\.xml|build\.gradle(\.kts)?|package\.json)$/.test(r))
-      .map(r => r.split('/').slice(0,-1).join('/')).filter(d => /(^|\/)(backend|frontend|api|web|client|server)$/i.test(d)));
-    for (const d of carpetas) {
-      const java = rutas.some(r => r.startsWith(d+'/') && /pom.xml|build.gradle/.test(r));
-      const workspace = raizNpm && !java && d.startsWith('apps/');
-      const salidas = this.salidas.split('\n').filter(r => r.startsWith(d+'/')).map(r => workspace ? r : r.slice(d.length+1)).join('\n');
-      const nombre = d.split('/').pop()!;
-      this.agregarParte(nombre,workspace ? '' : d, workspace ?
-        'npm ci --offline --no-audit --no-fund && npm run build --workspace '+d :
-        java ? (rutas.includes(d+'/pom.xml') ? 'mvn -B -o -DskipTests package' : 'gradle --offline build') :
-        'npm ci --offline --no-audit --no-fund && npm run build',salidas);
+    for (const p of this.sugerencias.slice(0, 12)) {
+      const anteriores = this.proyecto && (p.raiz || this.sugerencias.length === 1) ? this.salidas.split('\n')
+        .filter(r => r.trim() && (!p.raiz || r.startsWith(p.raiz + '/')))
+        .map(r => p.directorio && r.startsWith(p.directorio + '/') ? r.slice(p.directorio.length + 1) : r).join('\n') : '';
+      this.agregarParte(p.nombre, p.directorio, p.comando, anteriores || p.salidas);
     }
     if (!this.partes.length) this.agregarParte('Aplicación','',this.comando,this.salidas);
   }
 
   protected get valido(): boolean {
-    return !!this.partes.length && this.partes.every(c => this.parteCompleta(c));
+    return nombresValidos(this.partes) && this.partes.every(c => this.parteCompleta(c)) && !validarRutasComponentes(this.partes);
   }
 
-  private detectar(): void {
+  protected detectar(): void {
     this.deteccion?.unsubscribe();
     this.detectando = false;
+    this.deteccionCompleta = false;
+    this.errorDeteccion = '';
+    this.requisitos = {archivos: []};
+    this.sugerencias = [];
     const repo = this.repositorio;
     if (!repo || this.modo !== 'servidor') return;
     this.detectando = true;
-    this.requisitos = {archivos: []};
     this.deteccion = this.api.requisitos(repo).pipe(
       takeUntilDestroyed(this.destroy), finalize(() => this.detectando = false),
     ).subscribe({
-      next: datos => { this.requisitos = datos;
+      next: datos => { this.requisitos = datos; this.deteccionCompleta = true;
+        this.sugerencias = detectarCompilacion(datos);
         if (!this.proyecto && this.partes.length===1 && this.partes[0].nombre==='Aplicación' && !this.partes[0].comando && !this.partes[0].directorio && !this.partes[0].salidas && !this.manual.size) this.detectarPartes();
         this.recomendar(); },
-      error: () => { this.requisitos = {archivos: [], parcial:true}; this.recomendar(); },
+      error: () => { this.requisitos = {archivos: [], parcial:true}; this.errorDeteccion = 'No se pudieron consultar los manifiestos del repositorio.'; this.recomendar(); },
     });
   }
   protected cargandoWorkflows = false;
@@ -211,6 +242,9 @@ export class ProyectoFormularioComponent implements OnInit {
       this.patronArtefacto = p.patronArtefacto;
       this.modo = p.comando ? 'servidor' : 'actions';
       this.workflow = p.workflow || undefined;
+      if (p.comando) this.api.estadoAutorizacion(p.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: estado => this.estadoFirma = estado.estado, error: () => {},
+      });
     }
     if (!this.partes.length) this.agregarParte("Aplicación");
     this.separarAnterior();
@@ -292,7 +326,75 @@ export class ProyectoFormularioComponent implements OnInit {
 
   protected get puedeGuardar(): boolean {
     return Boolean(this.repositorio && this.nombre.trim() && !this.guardando && !this.cargando &&
-      (this.modo === 'servidor' ? this.valido && !this.detectando : this.workflow && !this.cargandoWorkflows));
+      (this.modo === 'servidor' ? this.valido && !this.detectando : !this.cargandoWorkflows &&
+        this.opcionesWorkflow.some(w => w.value === this.workflow) && /^[a-zA-Z0-9._-]{1,80}\{intento\}$/.test(this.patronArtefacto)));
+  }
+
+  protected identificarPaso(_: number, paso: ComprobacionPrevia): string { return paso.nombre; }
+
+  protected get validacionPrevia(): ComprobacionPrevia[] {
+    const paso = (nombre: string, estado: string, variante: BadgeVariant, detalle: string): ComprobacionPrevia => ({ nombre, estado, variante, detalle });
+    const filas = [paso('Repositorio', !this.repositorio ? 'Pendiente' : this.detectando ? 'Consultando' : this.errorDeteccion && this.modo === 'servidor' ? 'Revisar' : 'Accesible',
+      !this.repositorio ? 'secondary' : this.detectando ? 'info' : this.errorDeteccion && this.modo === 'servidor' ? 'warning' : 'success',
+      this.repositorio ? this.repositorio.nombre : 'Selecciona un repositorio con permisos de administración.')];
+    if (this.modo === 'actions') {
+      const workflow = this.opcionesWorkflow.find(w => w.value === this.workflow);
+      filas.push(paso('Workflow', workflow ? 'Configurado' : 'Pendiente', workflow ? 'success' : 'secondary', workflow?.label ?? 'Selecciona un workflow activo.'));
+      const patronValido = /^[a-zA-Z0-9._-]{1,80}\{intento\}$/.test(this.patronArtefacto);
+      filas.push(paso('Artefacto', patronValido ? 'Configurado' : 'Revisar', patronValido ? 'success' : 'warning',
+        patronValido ? 'El nombre se comprobará cuando GitHub publique la entrega.' : 'El patrón debe terminar en {intento}.'));
+      return filas;
+    }
+    filas.push(paso('Manifiestos', this.detectando ? 'Consultando' : this.errorDeteccion ? 'Revisar' : this.deteccionCompleta ? this.requisitos.parcial ? 'Parcial' : this.requisitos.archivos.length ? 'Consultados' : 'Sin manifiestos' : 'Pendiente',
+      this.detectando ? 'info' : this.deteccionCompleta && !this.requisitos.parcial && this.requisitos.archivos.length ? 'success' : 'warning',
+      this.errorDeteccion || (this.deteccionCompleta ? `${this.requisitos.archivos.length} archivos consultados.` : 'Se leen al seleccionar el repositorio.')));
+    const desconocidos = this.partes.filter(c => c.directorio.trim() && this.requisitos.directorios && !this.requisitos.arbolParcial &&
+      !this.requisitos.directorios.includes(c.directorio.trim()));
+    const nombresCorrectos = nombresValidos(this.partes);
+    filas.push(paso('Componentes', desconocidos.length || !nombresCorrectos || this.sugerencias.length > 12 ? 'Revisar' : 'Configurados', desconocidos.length || !nombresCorrectos || this.sugerencias.length > 12 ? 'warning' : 'success',
+      !nombresCorrectos ? 'Define nombres válidos y únicos.' : desconocidos.length ? `Directorio no encontrado: ${desconocidos.map(c => c.nombre).join(', ')}.` : this.sugerencias.length > 12 ? `Se detectaron ${this.sugerencias.length} candidatos; selecciona hasta doce componentes.` : `${this.partes.length} ${this.partes.length === 1 ? 'componente' : 'componentes'}.`));
+    const incompatibles = this.partes.filter(c => !c.entorno ||
+      (this.deteccionCompleta && !this.sugerencia(c).compatibles.includes(c.entorno)));
+    const pendientesImagen = this.partes.filter(c => {
+      const e = this.entornos.find(e => e.id === c.entorno);
+      return !e?.activo || !['LISTO','SIN_RESPALDO'].includes(e.estado);
+    });
+    const problemasImagen = this.partes.filter(c => this.entornos.some(e => e.id === c.entorno && ['ERROR','DISTINTA'].includes(e.estado)));
+    filas.push(paso('Entornos', this.cargandoEntornos ? 'Consultando' : incompatibles.length || problemasImagen.length || this.errorEntornos ? 'Revisar' : pendientesImagen.length ? 'Por preparar' : 'Disponibles',
+      this.cargandoEntornos ? 'info' : incompatibles.length || problemasImagen.length || this.errorEntornos ? 'warning' : pendientesImagen.length ? 'info' : 'success',
+      this.errorEntornos || (incompatibles.length ? `Comprueba las versiones de ${incompatibles.map(c => c.nombre).join(', ')}.` : problemasImagen.length ? `Revisa el estado de las imágenes de ${problemasImagen.map(c => c.nombre).join(', ')} en Entornos.` : pendientesImagen.length ? 'Las imágenes seleccionadas se preparan automáticamente al guardar.' : 'Entornos disponibles en el catálogo.')));
+    const dependencias = this.partes.flatMap(c => {
+      const p = this.propuestaParte(c);
+      const manifiesto = p && this.requisitos.archivos.find(a => a.ruta === p.manifiesto);
+      const rutas = this.requisitos.presentes;
+      if (!rutas) return [];
+      const prefijo = c.directorio.trim() ? c.directorio.trim() + '/' : '';
+      if (/\b(?:npm|npx)\b/.test(c.comando) || manifiesto?.ruta.endsWith('package.json')) {
+        if (!rutas.includes(prefijo + 'package-lock.json') && !rutas.includes(prefijo + 'npm-shrinkwrap.json')) return [`${c.nombre}: ${this.requisitos.arbolParcial ? 'lockfile npm no localizado en el árbol parcial' : 'falta lockfile npm en el directorio de trabajo'}`];
+      }
+      if (/\b(?:yarn|pnpm|bun)\b/.test(c.comando)) return [`${c.nombre}: gestor fuera de la preparación npm`];
+      if (/\b(?:mvnw|gradlew)\b/.test(c.comando)) return [`${c.nombre}: wrapper requiere distribución verificada`];
+      if (/\bmvn\b/.test(c.comando) && !rutas.includes(prefijo + 'pom.xml')) return [`${c.nombre}: POM no detectado en el directorio de trabajo`];
+      if (/\bgradle\b/.test(c.comando) && !rutas.some(r => [prefijo + 'build.gradle', prefijo + 'build.gradle.kts', prefijo + 'settings.gradle', prefijo + 'settings.gradle.kts'].includes(r)))
+        return [`${c.nombre}: manifiesto Gradle no detectado`];
+      return [];
+    });
+    const manifiestosIdentificados = this.deteccionCompleta && this.requisitos.presentes && this.sugerencias.length > 0;
+    filas.push(paso('Dependencias', dependencias.length ? 'Revisar' : manifiestosIdentificados ? 'Identificadas' : 'Pendiente',
+      dependencias.length ? 'warning' : manifiestosIdentificados ? 'success' : 'secondary',
+      dependencias.length ? dependencias.join(' · ') : 'El constructor comprobará y preparará los paquetes de la revisión durante el primer trabajo.'));
+    const comandos = this.partes.filter(c => !c.comando.trim() || c.comando.length > 2000 || c.comando.includes('\0'));
+    filas.push(paso('Comandos de compilación', comandos.length ? 'Pendiente' : 'Por verificar', comandos.length ? 'warning' : 'info',
+      comandos.length ? `Introduce el comando de ${comandos.map(c => c.nombre).join(', ')}.` : 'Comandos definidos. Su ejecución se comprobará en el entorno aislado.'));
+    const errorRutas = validarRutasComponentes(this.partes);
+    filas.push(paso('Rutas de salida', errorRutas ? 'Revisar' : 'Por verificar', errorRutas ? 'warning' : 'info',
+      errorRutas || 'Rutas relativas sin solapamientos. Se comprobarán los archivos realmente generados durante la compilación.'));
+    const sinCambios = this.proyecto && this.proyecto.activo && JSON.stringify(this.partes) === JSON.stringify(this.proyecto.componentes);
+    const estadosFirma: Record<string, string> = { VIGENTE: 'Vigente', PENDIENTE: 'Pendiente', VENCIDA: 'Vencida', REVOCADA: 'Revocada', CAMBIOS: 'Configuración modificada', IMAGEN_CAMBIADA: 'Imagen modificada' };
+    const estadoFirma = sinCambios ? estadosFirma[this.estadoFirma ?? ''] ?? 'Revisar' : 'Pendiente';
+    filas.push(paso('Autorización de firma', estadoFirma, estadoFirma === 'Vigente' ? 'success' : estadoFirma === 'Pendiente' ? 'secondary' : 'warning',
+      estadoFirma === 'Vigente' ? 'Autorización registrada para la configuración actual.' : 'Revisa y firma la autorización después de guardar el proyecto.'));
+    return filas;
   }
 
   protected guardar(): void {
