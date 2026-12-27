@@ -54,12 +54,14 @@
                 <span class="col-span-2 row-start-2 grid min-w-0 grid-cols-2 gap-3 border-t border-border/60 pt-3 lg:contents">
                   <span class="min-w-0 lg:col-start-2 lg:row-start-1">
                     <span class="block text-xs text-muted-foreground lg:hidden">Compilación</span>
-                    <span class="mt-1 block text-sm font-medium lg:mt-0">{{ fila.fuente === 'servidor' ? 'Servidor propio' : 'GitHub Actions' }}</span>
-                    <span *ngIf="fila.ecosistemas.length || fila.proyecto.componentes?.length" class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                      <img *ngFor="let e of fila.ecosistemas" [src]="e.icono" class="size-4 shrink-0 object-contain dark:invert"
-                        [alt]="e.label" [title]="e.label">
-                      <span *ngIf="fila.proyecto.componentes?.length as cantidad" class="whitespace-nowrap"><ng-container *ngIf="fila.ecosistemas.length">· </ng-container>{{ cantidad }} {{ cantidad === 1 ? 'componente' : 'componentes' }}</span>
+                    <span class="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-[13px] font-medium sm:gap-x-2 sm:text-sm lg:mt-0">
+                      <span class="whitespace-nowrap">{{ fila.fuente === 'servidor' ? 'Servidor propio' : 'GitHub Actions' }}</span>
+                      <span *ngIf="fila.ecosistemas.length" class="inline-flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+                        <img *ngFor="let e of fila.ecosistemas" [src]="e.icono" class="size-3.5 shrink-0 object-contain dark:invert sm:size-4"
+                          [alt]="e.label" [title]="e.label">
+                      </span>
                     </span>
+                    <span *ngIf="fila.proyecto.componentes?.length as cantidad" class="mt-1 block whitespace-nowrap text-xs text-muted-foreground">{{ cantidad }} {{ cantidad === 1 ? 'componente' : 'componentes' }}</span>
                   </span>
                   <span class="min-w-0 lg:col-start-3 lg:row-start-1">
                     <span class="mb-1 block text-xs text-muted-foreground lg:hidden">Última revisión</span>

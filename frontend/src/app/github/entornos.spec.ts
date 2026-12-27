@@ -1,4 +1,4 @@
-import { Entorno, recomendar } from './entornos';
+import { Entorno, ecosistemasConfigurados, recomendar } from './entornos';
 
 describe('Selección de entorno', () => {
   const disponibles = [
@@ -38,5 +38,20 @@ describe('Selección de entorno', () => {
     expect(r.id).toBe('');
     expect(r.aviso).toContain('Ningún entorno');
     expect(recomendar(disponibles,{archivos:[{ruta:'pom.xml',java:'25'}]},'mvn').id).toBe('');
+  });
+
+  it('identifica las herramientas de los proyectos anteriores al catálogo', () => {
+    expect(ecosistemasConfigurados({ comando:'npm ci --offline && npm run build', entorno:null, componentes:null })).toEqual(['npm']);
+    expect(ecosistemasConfigurados({ comando:'(cd backend && mvn -o package) && (cd frontend && npm run build)', entorno:null })).toEqual(['npm','maven']);
+    expect(ecosistemasConfigurados({ comando:'./gradlew --offline build', entorno:null })).toEqual(['gradle']);
+    expect(ecosistemasConfigurados({ comando:null })).toEqual([]);
+  });
+
+  it('reutiliza los entornos configurados y evita duplicar sus logotipos', () => {
+    expect(ecosistemasConfigurados({ comando:'compilación por componentes', componentes:[
+      { entorno:'node22', comando:'npm run build' }, { entorno:'node20', comando:'npm run build' },
+      { entorno:'maven21', comando:'mvn package' }, { entorno:'gradle17', comando:'gradle build' },
+    ] })).toEqual(['npm','maven','gradle']);
+    expect(ecosistemasConfigurados({ comando:'npm run build && mvn package', entorno:'java21-node22' })).toEqual(['npm','maven']);
   });
 });

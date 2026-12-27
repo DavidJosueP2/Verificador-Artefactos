@@ -58,6 +58,33 @@ export function iconoEcosistema(ecosistema: EcosistemaEntorno): string {
   return 'assets/ecosistemas/' + ecosistema + '.svg';
 }
 
+export function ecosistemasConfigurados(proyecto: {
+  comando: string | null;
+  entorno?: string | null;
+  componentes?: readonly { entorno: string; comando: string }[] | null;
+}): EcosistemaEntorno[] {
+  if (!proyecto.comando && !proyecto.componentes?.length) return [];
+  const usados = new Set<EcosistemaEntorno>();
+  const partes = proyecto.componentes?.length ? proyecto.componentes :
+    [{ entorno: proyecto.entorno ?? '', comando: proyecto.comando ?? '' }];
+  for (const { entorno, comando } of partes) {
+    const npm = /\b(?:npm|npx|node)(?:\.cmd)?\b/.test(comando);
+    const maven = /\bmvnw?\b/.test(comando);
+    const gradle = /\bgradlew?\b/.test(comando);
+    if (!entorno) {
+      // Los proyectos anteriores al catálogo conservan el comando y la imagen predeterminada del constructor.
+      if (npm || (!maven && !gradle)) usados.add('npm');
+      if (maven) usados.add('maven');
+      if (gradle) usados.add('gradle');
+      continue;
+    }
+    if (entorno.startsWith('node') || entorno.includes('-node')) usados.add('npm');
+    if (entorno.startsWith('gradle') || (entorno.startsWith('java') && gradle)) usados.add('gradle');
+    if (entorno.startsWith('maven') || (entorno.startsWith('java') && (maven || !gradle))) usados.add('maven');
+  }
+  return [...usados];
+}
+
 export function iconoEntorno(e: Entorno): string {
   return iconoEcosistema(ecosistemaEntorno(e));
 }

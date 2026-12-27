@@ -8,7 +8,7 @@ import { UiBadge, UiButton } from '../ui/primitives';
 import { UiClearFilters } from '../ui/clear-filters.component';
 import { UiOption, UiSelect } from '../ui/select.component';
 import { EstadoVisual } from '../verificaciones/estado-revision';
-import { EcosistemaEntorno, iconoEcosistema } from './entornos';
+import { EcosistemaEntorno, ecosistemasConfigurados, iconoEcosistema } from './entornos';
 import { IconoProyectoComponent } from './icono-proyecto.component';
 import { Proyecto, ProyectosApi, avisoConexion, errorProyecto, estadoActividad, origenActividad } from './proyectos.api';
 
@@ -104,15 +104,8 @@ export class ProyectosComponent implements OnInit {
   protected identificar(_: number, fila: FilaProyecto): string { return fila.proyecto.id; }
 
   private ecosistemasProyecto(proyecto: Proyecto): typeof ecosistemas {
-    const usados = new Set<EcosistemaEntorno>();
-    const entornos = proyecto.componentes?.length ? proyecto.componentes :
-      [{ entorno: proyecto.entorno ?? '', comando: proyecto.comando ?? '' }];
-    for (const { entorno, comando } of entornos) {
-      if (entorno.startsWith('node') || entorno.includes('-node')) usados.add('npm');
-      if (entorno.startsWith('gradle') || (entorno.startsWith('java') && /\bgradlew?\b/.test(comando))) usados.add('gradle');
-      if (entorno.startsWith('maven') || (entorno.startsWith('java') && !/\bgradlew?\b/.test(comando))) usados.add('maven');
-    }
-    return ecosistemas.filter(e => usados.has(e.value));
+    const usados = ecosistemasConfigurados(proyecto);
+    return ecosistemas.filter(e => usados.includes(e.value));
   }
 
   private normalizar(texto: string): string {
