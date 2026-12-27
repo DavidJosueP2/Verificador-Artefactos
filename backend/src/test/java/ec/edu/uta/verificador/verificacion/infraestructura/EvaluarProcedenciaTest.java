@@ -133,7 +133,7 @@ class EvaluarProcedenciaTest {
         doAnswer(c -> json.writeValueAsBytes(trabajo)).when(archivos)
             .leerConstancia(entrega.id,RegistroConstruccion.ARCHIVO,producto);
         ContextoConfianza confianza = new ContextoConfianza("","",ConstruirEnServidor.BUILDER_ID,
-            ConstruirEnServidor.BUILD_TYPE,parametros,producto).conPublicacion(trabajo,producto);
+            ConstruirEnServidor.BUILD_TYPE,parametros,producto).conPublicacion(trabajo,producto,Informe.INTERNO_V3);
         perfil = new PerfilVerificacion(json,"","","","","").para(confianza,json);
     }
 
@@ -280,7 +280,7 @@ class EvaluarProcedenciaTest {
         controles.add(controles.get(0));
         assertEquals(Informe.Decision.NO_DETERMINADA,new Informe(Informe.INTERNO_V3,producto,controles,Collections.emptyMap()).decision);
         ContextoConfianza spring = new ContextoConfianza("","",ConstruirEnServidor.BUILDER_ID,
-            ConstruirEnServidor.BUILD_TYPE,parametros,producto,true).conPublicacion(trabajo,producto);
+            ConstruirEnServidor.BUILD_TYPE,parametros,producto,true).conPublicacion(trabajo,producto,Informe.SPRING_V3);
         PerfilVerificacion perfilSpring = new PerfilVerificacion(json,"","","","","").para(spring,json);
         assertEquals(Informe.SPRING_V3,perfilSpring.version());
         assertTrue(perfilSpring.exige(DEPENDENCIAS));

@@ -7,6 +7,7 @@ import ec.edu.uta.verificador.github.dominio.Construccion;
 import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
 import ec.edu.uta.verificador.github.dominio.ProyectoGithub;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
+import ec.edu.uta.verificador.verificacion.aplicacion.ContratoConstruccion;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
 import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
 import ec.edu.uta.verificador.verificacion.dominio.Estado;
@@ -171,22 +172,38 @@ public class ConstruirEnServidor {
                     "Revisa la autorización de firma del proyecto, la rama y el recibo del constructor.", LIMITE_BITACORA);
             }
             Map<String, InputStream> evidencias = new LinkedHashMap<>();
-            ObjectNode declaracion = procedencia(c, p, huella, sbom);
+            Map<String, String> origenCampos = new LinkedHashMap<>();
+            String huellaSbom = sbom == null ? null : sha256(new ByteArrayInputStream(sbom));
+            ObjectNode declaracion = procedencia(c, p, huella, huellaSbom, origenCampos);
             RegistroConstruccion registro = null;
             if (confianza.huellaClave != null) {
                 ObjectNode parametros = (ObjectNode) declaracion.at("/predicate/buildDefinition/externalParameters");
                 parametros.put("authorizationSha256", confianza.parametros.get("authorizationSha256"));
                 parametros.put("image", confianza.parametros.get("image"));
+                origenCampos.put("/predicate/buildDefinition/externalParameters/authorizationSha256", "politica-operador");
+                origenCampos.put("/predicate/buildDefinition/externalParameters/image", "politica-operador");
                 registro = cola.registro(id, reclamo).orElseThrow(FileNotFoundException::new);
                 registro.repositorio = p.repositorio;
                 registro.recibo = recibo;
-                describirEjecucion(declaracion, recibo.ejecucion);
+                registro.sha256SbomWorkspace = huellaSbom;
+                describirEjecucion(declaracion, recibo.ejecucion, origenCampos);
+                byte[] contrato = ContratoConstruccion.documento();
+                registro.sha256Contrato = sha256(new ByteArrayInputStream(contrato));
+                registro.versionContrato = ContratoConstruccion.VERSION;
+                registro.origenCampos = origenCampos;
+                evidencias.put(ContratoConstruccion.ARCHIVO, new ByteArrayInputStream(contrato));
                 registro.entrega = id;
                 registro.producto = "entrega.zip";
                 registro.sha256Producto = huella;
                 ObjectNode metadata = (ObjectNode) declaracion.at("/predicate/runDetails/metadata");
-                if (registro.iniciadaEn != null) metadata.put("startedOn", registro.iniciadaEn);
-                metadata.put("finishedOn", registro.recibidaEn);
+                if (registro.iniciadaEn != null) {
+                    metadata.put("startedOn", registro.iniciadaEn);
+                    origenCampos.put("/predicate/runDetails/metadata/startedOn", "cola-autorizada");
+                }
+                if (registro.recibidaEn != null) {
+                    metadata.put("finishedOn", registro.recibidaEn);
+                    origenCampos.put("/predicate/runDetails/metadata/finishedOn", "cola-autorizada");
+                }
             }
             byte[] procedencia = json.writeValueAsBytes(declaracion);
             if (sbom != null) evidencias.put(FirmaDeConstruccion.SBOM_WORKSPACE, new ByteArrayInputStream(sbom));
@@ -197,6 +214,8 @@ public class ConstruirEnServidor {
                 evento.trabajo = c.id;
                 evento.emisor = BUILDER_ID;
                 evento.mecanismo = "automatico/statement-v1";
+                evento.autoridad = "servicio-constructor";
+                evento.canal = "resultado-worker-autenticado";
                 evento.producto = "entrega.zip";
                 evento.sha256Producto = huella;
                 evento.sha256Mensaje = registro.sha256Procedencia;
@@ -223,33 +242,51 @@ public class ConstruirEnServidor {
         }
     }
 
-    private ObjectNode procedencia(Construccion c, ProyectoGithub p, String huella, byte[] sbom) throws IOException {
+    private ObjectNode procedencia(Construccion c, ProyectoGithub p, String huella, String huellaSbom,
+                                   Map<String, String> origen) {
         ObjectNode statement = json.createObjectNode().put("_type", "https://in-toto.io/Statement/v1")
             .put("predicateType", "https://slsa.dev/provenance/v1");
+        origen.put("/_type", "contrato-servidor");
+        origen.put("/predicateType", "contrato-servidor");
         statement.putArray("subject").addObject().put("name", "entrega.zip").putObject("digest").put("sha256", huella);
+        origen.put("/subject/0/name", "contrato-servidor");
+        origen.put("/subject/0/digest/sha256", "recepcion-producto");
         ObjectNode predicado = statement.putObject("predicate");
         ObjectNode definicion = predicado.putObject("buildDefinition")
             .put("buildType", BUILD_TYPE);
+        origen.put("/predicate/buildDefinition/buildType", "contrato-servidor");
         definicion.putObject("externalParameters").put("repository", p.nombreRepositorio)
             .put("revision", c.revision).put("ref", c.referencia).put("command", c.comando).put("outputs", c.salidas);
+        origen.put("/predicate/buildDefinition/externalParameters/repository", "proyecto-autorizado");
+        for (String nombre : new String[]{"revision", "ref", "command", "outputs"}) {
+            origen.put("/predicate/buildDefinition/externalParameters/" + nombre, "cola-autorizada");
+        }
         definicion.putArray("resolvedDependencies").addObject().put("uri", "git+https://github.com/" + p.nombreRepositorio)
             .putObject("digest").put("gitCommit", c.revision);
+        origen.put("/predicate/buildDefinition/resolvedDependencies", "fuente-cola");
         ObjectNode ejecucion = predicado.putObject("runDetails");
         ejecucion.putObject("builder").put("id", BUILDER_ID);
         ejecucion.putObject("metadata").put("invocationId", "urn:uuid:" + c.id);
-        if (sbom != null) {
+        origen.put("/predicate/runDetails/builder/id", "contrato-servidor");
+        origen.put("/predicate/runDetails/metadata/invocationId", "cola-autorizada");
+        if (huellaSbom != null) {
             ejecucion.putArray("byproducts").addObject().put("name", FirmaDeConstruccion.SBOM_WORKSPACE)
-                .putObject("digest").put("sha256", sha256(new ByteArrayInputStream(sbom)));
+                .putObject("digest").put("sha256", huellaSbom);
+            origen.put("/predicate/runDetails/byproducts", "sbom-worker");
         }
         return statement;
     }
 
-    private void describirEjecucion(ObjectNode declaracion, RegistroConstruccion.Modulo[] modulos) {
+    private void describirEjecucion(ObjectNode declaracion, RegistroConstruccion.Modulo[] modulos,
+                                    Map<String, String> origen) {
         if (modulos == null) return;
         ObjectNode definicion = (ObjectNode) declaracion.at("/predicate/buildDefinition");
         com.fasterxml.jackson.databind.node.ArrayNode recursos = definicion.withArray("resolvedDependencies");
         com.fasterxml.jackson.databind.node.ArrayNode proceso = definicion.putObject("internalParameters")
             .put("ejecutor", "docker/offline-v1").putArray("modulos");
+        origen.put("/predicate/buildDefinition/internalParameters/ejecutor", "contrato-servidor");
+        origen.put("/predicate/buildDefinition/internalParameters/modulos", "recibo-worker");
+        origen.put("/predicate/buildDefinition/resolvedDependencies", "fuente-y-recibo-worker");
         for (int i = 0; i < modulos.length; i++) {
             RegistroConstruccion.Modulo modulo = modulos[i];
             if (modulo == null || modulo.imagen == null || !modulo.imagen.matches("sha256:[a-f0-9]{64}")) {

@@ -12,7 +12,7 @@ describe('Lista de controles evaluados', () => {
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const id = '00000000-0000-4000-8000-000000000001';
     const ruta = ['/proyectos', 'piloto', 'revisiones', id];
-    const controles = Array.from({ length: 20 }, (_, indice) => ({
+    const controles = Array.from({ length: 27 }, (_, indice) => ({
       id: indice === 10 ? 'CV-T01.2' : 'CV-B04.' + (indice + 1),
       detalle: indice === 10 ? 'Resultado de auditoría' : 'Resultado del control',
       estado: indice === 10 || indice === 12 ? 'REFUTADO' : 'ACREDITADO',
@@ -33,7 +33,7 @@ describe('Lista de controles evaluados', () => {
     http.expectOne(verificacionesApi + '/' + id).flush({
       id,
       estado: 'COMPLETADA',
-      informe: { perfil: 'eeasa-build-v1/constructor-clave-interna/3', decision: 'NO_SATISFACE_PERFIL', controles },
+      informe: { perfil: 'eeasa-build-v1/constructor-clave-interna/4', decision: 'NO_SATISFACE_PERFIL', controles },
     });
     fixture.detectChanges();
     tick();
@@ -51,11 +51,15 @@ describe('Lista de controles evaluados', () => {
     };
 
     expect(filas().length).toBe(10);
-    expect(vista.textContent).toContain('1–10 de 20 controles');
+    expect(vista.textContent).toContain('1–10 de 27 controles');
     vista.querySelector<HTMLButtonElement>('[aria-label="Página 2"]')!.click();
     fixture.detectChanges();
     expect(filas().length).toBe(10);
-    expect(vista.textContent).toContain('11–20 de 20 controles');
+    expect(vista.textContent).toContain('11–20 de 27 controles');
+    vista.querySelector<HTMLButtonElement>('[aria-label="Página 3"]')!.click();
+    fixture.detectChanges();
+    expect(filas().length).toBe(7);
+    expect(vista.textContent).toContain('21–27 de 27 controles');
 
     seleccionar('Estado', 'Refutado');
     expect(filas().length).toBe(2);
@@ -91,7 +95,7 @@ describe('Lista de controles evaluados', () => {
     expect(buscador.value).toBe('');
     expect(limpiar.disabled).toBeTrue();
     expect(filas().length).toBe(10);
-    expect(vista.textContent).toContain('18 de 20 acreditados');
+    expect(vista.textContent).toContain('25 de 27 acreditados');
     seleccionar('Estado', 'Refutado');
     vista.querySelector<HTMLButtonElement>('[aria-label="Quitar filtro de Estado"]')!.click();
     fixture.detectChanges();

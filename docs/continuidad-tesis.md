@@ -1,6 +1,6 @@
 # Consta Origen · Continuidad de la tesis y del software
 
-**Punto de partida para nuevos chats.** El producto dispone de 20 controles evaluables en el perfil interno `/3` (18 derivados del OE1 y 2 locales). Para ampliar el perfil, utilizar la [guía de implementación de nuevos controles](implementacion-controles.md), la [matriz de selección y validación más reciente](lote-3-controles.md) y [UI.md](../frontend/UI.md) para el diseño.
+**Punto de partida para nuevos chats.** El producto dispone de 27 controles evaluables en el perfil interno `/4` (25 derivados del OE1 y 2 locales). Hay 18 unidades representadas, seis completas en el alcance de los controles académicos y doce parcialmente implementadas. Para ampliar el perfil, utilizar la [guía de implementación de nuevos controles](implementacion-controles.md), la [matriz de selección y validación más reciente](lote-4-controles.md) y [UI.md](../frontend/UI.md) para el diseño.
 
 ## Alcance y decisiones de investigación
 
@@ -66,6 +66,22 @@ La [matriz y validación del lote 2](lote-2-controles.md) conserva la selección
 
 La [matriz de selección y validación](lote-3-controles.md) documenta fuentes, límites, casos sintéticos y tiempos. Los nuevos resultados requieren las referencias independientes y las precondiciones de sus fichas. Las claves y la autorización continúan siendo gestionadas por el operador. El identificador del perfil se registra con la revisión y el motor consulta sus controles obligatorios. Las fases de investigación se documentan según la regla de arquitectura de [AGENTS.md](../AGENTS.md) y la [guía](implementacion-controles.md).
 
+### Contrato, autoría y cobertura de la procedencia
+
+| Control | Condición de evaluación |
+|---|---|
+| CV-B18.1 | Definición versionada, esquemas, ejemplo e inicio autorizado |
+| CV-B18.2 | Clasificación interna, externa e implícita y correspondencia con la ejecución |
+| CV-B12.2 | Autoridad de emisión y recepción autenticada de la plataforma |
+| CV-B13.3 | Origen documentado y captura contemporánea de los campos |
+| CV-B21.2 | Utilidad y trazabilidad de los productos secundarios |
+| CV-B13.2 | Atribución y contraste de los grupos de campos emitidos |
+| CV-B06.2 | Cobertura de las categorías y hechos observables previstos |
+
+La [matriz de selección y validación](lote-4-controles.md) recoge las disposiciones, dependencias y casos del contrato. El servicio publica el documento versionado de la URN del tipo de construcción y conserva la copia fijada por huella junto con el mapa de orígenes. Los contrastes se reutilizan según los controles exigidos por el perfil persistido. La cobertura de las garantías de plataforma y las referencias institucionales conserva sus reservas.
+
+Se comprobó el PR real 1 del fork Overleaf en PostgreSQL para el commit `62341808c154ce67080a34fb9e2d333dcd2b3aee` y la revisión `18fad2d1-5bc9-496d-baa8-6c7cd9a8ebff`. Su perfil Spring Boot y Angular /3 acreditó veinte controles. El operador confirmó el éxito. El registro anterior contiene 1530 observaciones Maven, 955 npm y dos imágenes. Su Statement tiene 2488 descriptores de recursos incluyendo la fuente Git.
+
 ## Arquitectura y flujo normal
 
 El proyecto Codex **Tesis Desarrollo** abre `D:/Nine Semester/Tesis`. El repositorio está en `verificador-artefactos/`. Los materiales LaTeX y matrices están en dos carpetas hermanas. Revisar la rama y `git status` al retomar. Preservar el trabajo local existente.
@@ -95,7 +111,7 @@ El proyecto Codex **Tesis Desarrollo** abre `D:/Nine Semester/Tesis`. El reposit
 
 - La **especificación** está versionada en `backend/src/main/resources/controles/<id>-<versión>.json`. El resultado persistido es `EvaluacionControl` y cada paso es `VerificacionControl`. La ficha reutiliza estos contratos para mostrar resultado, especificación, evidencias y trazabilidad. La API resuelve la versión registrada y presenta expedientes antiguos según los datos disponibles. Las rutas que abren una ficha o descargan un archivo deben conservar autorización por cuenta, proyecto y revisión.
 - `ACREDITADO` expresa una condición respaldada. `REFUTADO` expresa una contradicción demostrada. `INDETERMINADO` indica evidencia insuficiente o sin autoridad. `NO_APLICA` exige una condición de aplicación comprobada. `ERROR` identifica un fallo técnico del procedimiento. El historial distingue el estado del trabajo del veredicto del perfil.
-- Los perfiles históricos `eeasa-build-v1/1`, `eeasa-build-v1/constructor-clave-interna/1` y `eeasa-build-v1/spring-angular-clave-interna/1` exigen diez controles. Los perfiles internos `eeasa-build-v1/constructor-clave-interna/2` y `eeasa-build-v1/spring-angular-clave-interna/2` exigen quince. Los perfiles internos `eeasa-build-v1/constructor-clave-interna/3` y `eeasa-build-v1/spring-angular-clave-interna/3` exigen veinte. `Informe.obligatorios` delimita por versión los miembros del perfil. `Informe.decidir` devuelve `NO_SATISFACE_PERFIL` ante una refutación y `SATISFACE_PERFIL` cuando cada miembro obligatorio está acreditado exactamente una vez. Los casos restantes quedan `NO_DETERMINADA`. Un nuevo conjunto obligatorio requiere su propia versión; los expedientes existentes se leen con el informe y la ficha persistidos.
+- Los perfiles históricos `eeasa-build-v1/1`, `eeasa-build-v1/constructor-clave-interna/1` y `eeasa-build-v1/spring-angular-clave-interna/1` exigen diez controles. Los perfiles internos `eeasa-build-v1/constructor-clave-interna/2` y `eeasa-build-v1/spring-angular-clave-interna/2` exigen quince. Los perfiles internos `eeasa-build-v1/constructor-clave-interna/3` y `eeasa-build-v1/spring-angular-clave-interna/3` exigen veinte. Los perfiles `eeasa-build-v1/constructor-clave-interna/4` y `eeasa-build-v1/spring-angular-clave-interna/4` exigen veintisiete. `Informe.obligatorios` delimita por versión los miembros del perfil. `Informe.decidir` devuelve `NO_SATISFACE_PERFIL` ante una refutación y `SATISFACE_PERFIL` cuando cada miembro obligatorio está acreditado exactamente una vez. Los casos restantes quedan `NO_DETERMINADA`. Un nuevo conjunto obligatorio requiere su propia versión; los expedientes existentes se leen con el informe y la ficha persistidos.
 - Los checks y comentarios deben usar el resultado persistido y el expediente correcto. Para actualizar el comentario de un PR, la instalación necesita permiso de escritura en Pull requests. El worker de comentarios mantiene su propio seguimiento. La comprobación de éxito de la integración distingue el estado del check, el comentario y la apertura del expediente.
 
 ## SBOM y decisiones de interfaz
@@ -119,13 +135,15 @@ El proyecto Codex **Tesis Desarrollo** abre `D:/Nine Semester/Tesis`. El reposit
 ## Qué retomar
 
 1. Ejecutar las pruebas de referencia y comprobar las versiones de fichas y perfiles en el estado real del árbol de trabajo.
-2. Ejecutar con el operador el [piloto técnico de Overleaf](piloto-overleaf.md). Para los siguientes controles, aplicar la [guía de implementación](implementacion-controles.md) desde la matriz académica, el código real y las evidencias disponibles.
+2. Repetir con el operador el [piloto técnico de Overleaf](piloto-overleaf.md) para obtener una revisión con el contrato vigente. La revisión previa de veinte controles ya se observó satisfactoria. Para los siguientes controles, aplicar la [guía de implementación](implementacion-controles.md) desde la matriz académica, el código real y las evidencias disponibles.
 3. Mantener como pendientes el piloto institucional multisistema, los criterios independientes de concordancia, el ejecutor de producción y la delimitación de las evidencias que aprobará EEASA. Actualizar esta continuidad y enlazar la matriz y los resultados de cada lote al cerrarlo.
 
 ### Validación del relevo
 
 El 26 de diciembre de 2026 se ejecutó el lanzador integrado `backend/src/test/python/lote_dos.py` con 62 pruebas de backend superadas, incluidas la base PostgreSQL desechable, el worker privado, los perfiles históricos y las descargas contextualizadas. Se superaron las 30 pruebas del frontend y la compilación Angular terminó correctamente con los avisos existentes de presupuesto de tamaño y dependencia CommonJS de semver. La navegación y las descargas de artefacto y evidencia se probaron en Chromium con datos sintéticos, en escritorio claro y móvil oscuro. Los documentos de selección y los resultados históricos de los lotes conservan sus propios registros y fechas de validación.
 
-El 27 de diciembre de 2026 se completó la suite de 72 pruebas de backend con PostgreSQL desechable, el constructor y las nuevas evidencias, y 37 pruebas de Angular. Se comprobó la compilación y las cinco fichas en navegador, en escritorio claro y móvil oscuro. Los lanzadores vigentes son `backend/src/test/python/integracion_constructor.py` e `integracion_resolucion.py`. Los resultados sintéticos, sus referencias, tiempos y procedimientos se encuentran en [la matriz y validación](lote-3-controles.md). El piloto de Overleaf sigue pendiente de la intervención del titular.
+El 27 de diciembre de 2026 se completó la suite de 72 pruebas de backend con PostgreSQL desechable, el constructor y las nuevas evidencias, y 37 pruebas de Angular. Se comprobó la compilación y las cinco fichas en navegador, en escritorio claro y móvil oscuro. Los lanzadores vigentes son `backend/src/test/python/integracion_constructor.py` e `integracion_resolucion.py`. Los resultados sintéticos, sus referencias, tiempos y procedimientos se encuentran en [la matriz y validación](lote-3-controles.md). En esa fecha quedó pendiente la ejecución real de Overleaf, confirmada posteriormente en el expediente indicado arriba.
 
-La instalación local registró V15 y V16 como aplicadas. El catálogo activo devolvió 18 controles OE1 disponibles. Con la cola vacía se actualizó el proceso del constructor y el diagnóstico local mostró 9/9 servicios disponibles. La prueba real de Overleaf requiere la aprobación y apertura del PR por el titular.
+La instalación local registró V15 y V16 como aplicadas. El catálogo activo devolvió 18 controles OE1 disponibles. Con la cola vacía se actualizó el proceso del constructor y el diagnóstico local mostró 9/9 servicios disponibles. El PR real fue evaluado con el perfil /3. La nueva revisión con el perfil /4 requiere un nuevo commit autorizable del titular.
+
+El 27 de diciembre de 2026 la suite del contrato y procedencia registró 83 pruebas integradas de backend superadas, 37 de Angular y dos tamaños de pantalla en navegador. Se observaron 27 controles acreditados en el caso sintético `a8e40dd9-ebcd-4f0d-9cc4-6819e0a59bb3`. El backend activo expone el contrato público y 25 controles OE1 disponibles y el constructor se actualizó con la cola vacía. Los 9/9 servicios están disponibles para una nueva ejecución autorizada. [Matriz y resultados](lote-4-controles.md).

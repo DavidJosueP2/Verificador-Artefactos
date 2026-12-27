@@ -143,7 +143,7 @@
         {
           "id": "CV-B06.2",
           "nombre": "Completitud recomendada de la declaración",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "BC2C.01",
             "BC3.07"
@@ -305,7 +305,7 @@
         {
           "id": "CV-B12.2",
           "nombre": "Autoridad de generación",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "BC2.06",
             "BC2.07",
@@ -331,7 +331,7 @@
         {
           "id": "CV-B13.2",
           "nombre": "Autoría y contraste por campo",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "BC3.05",
             "BC2E.01",
@@ -342,7 +342,7 @@
         {
           "id": "CV-B13.3",
           "nombre": "Transparencia del origen de los campos",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "BC2E.03",
             "FI.04"
@@ -479,7 +479,7 @@
         {
           "id": "CV-B18.1",
           "nombre": "Contrato suficiente de inicio",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "FE.01",
             "FE.10",
@@ -490,7 +490,7 @@
         {
           "id": "CV-B18.2",
           "nombre": "Justificación de valores internos o implícitos",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "FE.07",
             "FC.01",
@@ -567,7 +567,7 @@
         {
           "id": "CV-B21.2",
           "nombre": "Justificación de productos secundarios",
-          "disponible": false,
+          "disponible": true,
           "disposiciones": [
             "FR.02"
           ]

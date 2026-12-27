@@ -17,6 +17,13 @@ public final class Informe {
     public static final String INTERNO_V3 = "eeasa-build-v1/constructor-clave-interna/3";
     public static final String SPRING_V3 = "eeasa-build-v1/spring-angular-clave-interna/3";
 
+    public static final String INTERNO_V4 = "eeasa-build-v1/constructor-clave-interna/4";
+    public static final String SPRING_V4 = "eeasa-build-v1/spring-angular-clave-interna/4";
+
+    public static String perfilInternoVigente(boolean springAngular) {
+        return springAngular ? SPRING_V4 : INTERNO_V4;
+    }
+
     public enum Decision {
         SATISFACE_PERFIL, NO_SATISFACE_PERFIL, NO_DETERMINADA
     }
@@ -48,11 +55,14 @@ public final class Informe {
         Set<Resultado.Control> controles = EnumSet.of(ENVASE, INVENTARIO, TIPO, ESTRUCTURA, IDENTIDAD_CONSTRUCTOR,
             HUELLA, FIRMA, PAREJA, INVOCACION, PARAMETROS);
         switch (perfil == null ? "" : perfil) {
+            case INTERNO_V4:
+            case SPRING_V4:
+                controles.addAll(EnumSet.of(CONTRATO_INICIO, VALORES_INTERNOS, AUTORIDAD_EMISION,
+                    TRANSPARENCIA_CAMPOS, PRODUCTOS_SECUNDARIOS, AUTORIA_CAMPOS, COMPLETITUD));
+                // Los contratos vigentes incorporan las condiciones conservadas de sus versiones anteriores.
             case INTERNO_V3:
             case SPRING_V3:
                 controles.addAll(EnumSet.of(EMISION, PROCESO, DEPENDENCIAS, ACOMPANANTES, PERMANENCIA));
-                controles.addAll(EnumSet.of(ORIGEN, RESOLUCION, METADATOS, PRODUCTO, DISPONIBILIDAD));
-                break;
             case INTERNO_V2:
             case SPRING_V2:
                 controles.addAll(EnumSet.of(ORIGEN, RESOLUCION, METADATOS, PRODUCTO, DISPONIBILIDAD));

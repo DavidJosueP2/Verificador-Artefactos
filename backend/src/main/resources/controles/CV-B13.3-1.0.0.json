@@ -1,0 +1,158 @@
+{
+  "id": "CV-B13.3",
+  "version": "1.0.0",
+  "nombre": "Transparencia del origen de los campos",
+  "unidad": "B13",
+  "dimension": "Procedencia",
+  "descripcion": "Comparar catálogo de campos, datos del usuario y extensiones con el flujo real de generación.",
+  "objetivo": "La documentación distingue aportaciones del usuario y de la plataforma y concuerda con los orígenes registrados.",
+  "justificacion": "Comunicar el origen de los campos permite graduar la confianza del consumidor. Se compara lo publicado con el flujo real, preservando el tratamiento específico del sujeto.",
+  "riesgo": "Interpretar como observación de plataforma un valor originado en el proyecto o sin documentación.",
+  "obligatoriedad": "Obligatorio en los perfiles internos /4 de Servidor propio, conforme al alcance local de la condición.",
+  "responsabilidades": "El operador autoriza el plan y sus referencias. El worker registra observaciones. El servicio emite, publica y conserva el contrato y la evaluación. El titular revisa el resultado.",
+  "objeto": "Mapa publicado de campos de la procedencia y registro de origen.",
+  "aplicabilidad": "Construcción en Servidor propio con firma interna. Documentación publicada por quien ofrece el servicio.",
+  "precondiciones": "Documento de contrato con autoridad, procedencia de los campos y política de extensiones; registro contemporáneo de orígenes.",
+  "dependencias": "CV-B12.2 CV-B18.1. Se requiere autenticación de CV-B14.2 y estructura de CV-B07.1.",
+  "momento": "Después de la autenticación, durante la evaluación del expediente.",
+  "limitaciones": "BC2E.03 y FI.04 son recomendaciones. La salvedad de documentación de subject se conserva; el contrato documenta también esa parte por decisión local.",
+  "metodo": "Examen y Prueba según SP 800-53A. La entrevista y evaluación institucional de plataforma se documentan por separado.",
+  "herramientas": "Jackson, SHA-256, registros de la revisión, Cosign y los resultados de los cotejos del perfil.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "procedencia.json",
+      "formato": "JSON",
+      "fuente": "Servicio constructor y Cosign",
+      "requisito": "Bytes originales autenticados del Statement."
+    },
+    {
+      "id": "E2",
+      "nombre": "construccion.json",
+      "formato": "JSON",
+      "fuente": "Cola, receptor del worker y evento del servicio",
+      "requisito": "Documento de contrato con autoridad, procedencia de los campos y política de extensiones; registro contemporáneo de orígenes."
+    },
+    {
+      "id": "E3",
+      "nombre": "perfil.json",
+      "formato": "JSON",
+      "fuente": "Operador y política del verificador",
+      "requisito": "Tipo, constructor, versión de perfil y expectativas autorizadas."
+    },
+    {
+      "id": "E4",
+      "nombre": "contrato-construccion.json",
+      "formato": "JSON",
+      "fuente": "Documento versionado del servicio",
+      "requisito": "Copia fijada por SHA-256 en el registro de construcción."
+    }
+  ],
+  "parametros": [
+    "Documento de contrato con autoridad, procedencia de los campos y política de extensiones; registro contemporáneo de orígenes.",
+    "Identidad y revisión, versión de contrato, SHA-256 del producto y evidencias."
+  ],
+  "salidas": "Estado, causa, valores esperados y observados, duración, versión, SHA-256 del artefacto y evidencias por paso.",
+  "reevaluacion": "Corrige la condición señalada y genera una nueva revisión con su referencia correspondiente.",
+  "relacionados": [
+    {
+      "id": "CV-B12.2",
+      "relacion": "Autoridad de generación"
+    },
+    {
+      "id": "CV-B18.1",
+      "relacion": "Contrato suficiente de inicio"
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · BC2E.03 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L228-L230",
+      "uso": "L2 y remisión en L3 · Plataforma y proyecto. Quien ofrece la construcción debería indicar qué campos proceden del proceso controlado por el usuario."
+    },
+    {
+      "nombre": "SLSA v1.2 · FI.04 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L362-L370",
+      "uso": "Formato Build · Plataforma y consumidor. Documentar allí los campos que genere el usuario sin verificación del plano confiable, con excepción de subject, y el significado de las extensiones."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Métodos y determinaciones de evaluación por objeto."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "construccion.json",
+    "perfil.json",
+    "contrato-construccion.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "La documentación distingue aportaciones del usuario y de la plataforma y concuerda con los orígenes registrados."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "El origen registrado difiere de la documentación o existe un campo fuera de la representación admitida."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Sin mapa de generación solo se puede comprobar lo que el proveedor declara. También cuando falta un contraste necesario."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control completo se exige en el perfil interno indicado."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Se interrumpió la consulta o evaluación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B13.3.01",
+      "nombre": "Trabajo y confianza",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde al trabajo y la declaración Build v1 está autenticada.",
+      "remediacion": "Comprueba el expediente, la firma y las precondiciones de confianza.",
+      "disposiciones": [
+        "BC2E.03",
+        "FI.04"
+      ]
+    },
+    {
+      "id": "CV-B13.3.02",
+      "nombre": "Contrato documentado",
+      "metodo": "Examen",
+      "esperado": "El tipo, identidad, edición y huella del contrato conservado concuerdan con el documento publicado por el servicio.",
+      "remediacion": "Conserva el contrato que corresponde a la emisión.",
+      "disposiciones": [
+        "BC2E.03",
+        "FI.04"
+      ]
+    },
+    {
+      "id": "CV-B13.3.03",
+      "nombre": "Documento de origen",
+      "metodo": "Examen",
+      "esperado": "El mapa describe el significado y autoridad de los campos, las aportaciones del usuario y el tratamiento de extensiones.",
+      "remediacion": "Completa el documento público con los campos que se emiten y sus orígenes.",
+      "disposiciones": [
+        "BC2E.03",
+        "FI.04"
+      ]
+    },
+    {
+      "id": "CV-B13.3.04",
+      "nombre": "Orígenes observados",
+      "metodo": "Prueba",
+      "esperado": "El mapa grabado en la emisión corresponde a los grupos de campos existentes y su origen documentado.",
+      "remediacion": "Revisa la captura del origen y la descripción del emisor.",
+      "disposiciones": [
+        "BC2E.03",
+        "FI.04"
+      ]
+    }
+  ]
+}

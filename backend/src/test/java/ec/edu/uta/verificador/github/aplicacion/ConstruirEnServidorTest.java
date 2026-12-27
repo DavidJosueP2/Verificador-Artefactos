@@ -109,7 +109,7 @@ class ConstruirEnServidorTest {
     @ParameterizedTest
     @CsvSource({"SATISFACE_PERFIL,success,ACREDITADO", "NO_SATISFACE_PERFIL,failure,REFUTADO",
         "NO_DETERMINADA,neutral,INDETERMINADO", "NO_DETERMINADA,neutral,ERROR", "NO_DETERMINADA,neutral,NO_APLICA"})
-    void publicaEnElCheckLaDecisionYLosQuinceControlesDelExpediente(String decision, String conclusion,
+    void publicaEnElCheckLaDecisionYLosControlesDelExpediente(String decision, String conclusion,
                                                                    String estado) throws Exception {
         UUID id = UUID.randomUUID();
         Construccion c = new Construccion(id, proyecto.id, SHA, "refs/heads/equipo/cambio", 8,
@@ -135,7 +135,7 @@ class ConstruirEnServidorTest {
         ArgumentCaptor<String> resumen = ArgumentCaptor.forClass(String.class);
         verify(github).completarCheck(eq(proyecto.nombreRepositorio), eq("token-de-prueba"),
             eq(23L), eq(conclusion), resumen.capture(), eq(proyecto.id), eq(id));
-        assertEquals(20, Arrays.stream(resumen.getValue().split("\n")).filter(fila -> fila.startsWith("| CV-")
+        assertEquals(27, Arrays.stream(resumen.getValue().split("\n")).filter(fila -> fila.startsWith("| CV-")
             || fila.startsWith("| LOCAL-")).count());
         assertTrue(resumen.getValue().contains("| CV-B09.1 | " + estado + " |"));
         verify(cola).confirmarCheck(id);

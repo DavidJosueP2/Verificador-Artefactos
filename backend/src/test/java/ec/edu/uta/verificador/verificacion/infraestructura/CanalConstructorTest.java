@@ -86,6 +86,7 @@ class CanalConstructorTest {
     private static Path autoridadPrueba;
     private static final UUID ANTERIOR = UUID.randomUUID();
     private static final UUID ANTERIOR_QUINCE = UUID.randomUUID();
+    private static final UUID ANTERIOR_VEINTE = UUID.randomUUID();
     private static final UUID PARCIAL = UUID.randomUUID();
     private static final UUID PENDIENTE = UUID.randomUUID();
 
@@ -122,6 +123,16 @@ class CanalConstructorTest {
             insertar.setString(2, informeQuince.toString());
             insertar.setString(3, "[{\"id\":\"CV-B19.1\",\"version\":\"1.0.0\",\"estado\":\"ACREDITADO\"}]");
             insertar.executeUpdate();
+            ObjectNode informeVeinte = mapper.createObjectNode()
+                .put("perfil", Informe.INTERNO_V3).put("decision", "SATISFACE_PERFIL");
+            ArrayNode controlesVeinte = informeVeinte.putArray("controles");
+            for (Resultado.Control c : Informe.obligatorios(Informe.INTERNO_V3)) {
+                controlesVeinte.addObject().put("id",c.id).put("estado","ACREDITADO");
+            }
+            insertar.setObject(1, ANTERIOR_VEINTE);
+            insertar.setString(2, informeVeinte.toString());
+            insertar.setString(3, "[{\"id\":\"CV-B11.1\",\"version\":\"1.0.0\",\"estado\":\"ACREDITADO\"}]");
+            insertar.executeUpdate();
             insertar.setObject(1, PARCIAL);
             insertar.setString(2, "{\"controles\":[{\"id\":\"CV-B14.2\",\"estado\":\"INDETERMINADO\"}]}");
             insertar.setString(3, null);
@@ -133,6 +144,7 @@ class CanalConstructorTest {
                 "(id,proyecto,clave,revision,referencia,comando,salidas,estado,entrega) VALUES " +
                 "('" + ANTERIOR + "','" + ANTERIOR + "','previa','" + SHA + "','main','build','dist','COMPLETADA','" + ANTERIOR + "')," +
                 "('" + ANTERIOR_QUINCE + "','" + ANTERIOR + "','previa-quince','" + SHA + "','main','build','dist','COMPLETADA','" + ANTERIOR_QUINCE + "')," +
+                "('" + ANTERIOR_VEINTE + "','" + ANTERIOR + "','previa-veinte','" + SHA + "','main','build','dist','COMPLETADA','" + ANTERIOR_VEINTE + "')," +
                 "('" + PARCIAL + "','" + ANTERIOR + "','parcial','" + SHA + "','main','build','dist','COMPLETADA','" + PARCIAL + "')," +
                 "('" + PENDIENTE + "','" + ANTERIOR + "','cola','" + SHA + "','main','build','dist','EN_COLA',null)");
         }
@@ -253,6 +265,14 @@ class CanalConstructorTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.especificacion.version").value("1.0.0"));
         mvc.perform(get(base + ANTERIOR_QUINCE + "/controles/CV-B03.1").session(sesion(75))).andExpect(status().isNotFound());
         assertFalse(expedientes.publicacion(ANTERIOR_QUINCE).isPresent());
+        JsonNode historicoVeinte = json.valueToTree(revisiones.consultar(ANTERIOR_VEINTE).get().informe);
+        assertEquals(Informe.INTERNO_V3,historicoVeinte.path("perfil").asText());
+        assertEquals(20,historicoVeinte.path("controles").size());
+        assertEquals("SATISFACE_PERFIL",historicoVeinte.path("decision").asText());
+        mvc.perform(get(base + ANTERIOR_VEINTE + "/controles/CV-B11.1").session(sesion(75)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.especificacion.version").value("1.0.0"));
+        mvc.perform(get(base + ANTERIOR_VEINTE + "/controles/CV-B18.1").session(sesion(75)))
+            .andExpect(status().isNotFound());
         // El expediente histórico con sólo el resumen conserva la interpretación aplicable.
         jdbc.update("UPDATE verificacion_entrega SET evaluaciones_controles=NULL WHERE id=?",ANTERIOR_QUINCE);
         mvc.perform(get(base + ANTERIOR_QUINCE + "/controles/CV-B19.1").session(sesion(75)))
@@ -408,11 +428,11 @@ class CanalConstructorTest {
         }
         assertEquals(Estado.COMPLETADA, vista.estado);
         assertNull(vista.progreso);
-        assertEquals(Boolean.TRUE, jdbc.queryForObject("SELECT controles_evaluados=20 AND controles_total=20 " +
+        assertEquals(Boolean.TRUE, jdbc.queryForObject("SELECT controles_evaluados=27 AND controles_total=27 " +
             "AND control_actual IS NULL FROM verificacion_entrega WHERE id=?", Boolean.class, id));
         JsonNode informe = json.valueToTree(vista.informe);
-        assertEquals(Informe.INTERNO_V3, informe.path("perfil").asText());
-        assertEquals(20, vista.controlesDetallados.size());
+        assertEquals(Informe.INTERNO_V4, informe.path("perfil").asText());
+        assertEquals(27, vista.controlesDetallados.size());
         assertEquals("SATISFACE_PERFIL", informe.path("decision").asText(), informe.path("controles").toString());
         String ruta = "/api/verificaciones/" + id;
         MockHttpSession titular = sesion(75);
@@ -424,6 +444,15 @@ class CanalConstructorTest {
                 .andExpect(jsonPath("$.evaluacion.estado").value("ACREDITADO"))
                 .andExpect(jsonPath("$.especificacion.verificaciones.length()").value(evaluacion.path("verificaciones").size()));
         }
+        JsonNode constancia = json.readTree(disco.evidencia(id,"construccion.json").toFile());
+        String shaContrato = constancia.path("sha256Contrato").asText();
+        assertEquals(shaContrato, DiscoEvidencias.sha256(disco.evidencia(id,"contrato-construccion.json")));
+        mvc.perform(get("/api/verificaciones/tipos-construccion/constructor-contenedor/v1/1.0.0"))
+            .andExpect(status().isOk()).andExpect(content().bytes(Files.readAllBytes(disco.evidencia(id,"contrato-construccion.json"))));
+        assertEquals(constancia.path("sha256SbomWorkspace").asText(), constancia.at("/recibo/sha256SbomWorkspace").asText());
+        assertEquals("antes-del-comando", constancia.at("/recibo/momentoSbom").asText());
+        assertEquals("servicio-constructor", constancia.at("/emision/autoridad").asText());
+        assertEquals("recibo-worker", constancia.path("origenCampos").path("/predicate/buildDefinition/internalParameters/modulos").asText());
         JsonNode publicacion = expedientes.publicacion(id).get();
         assertEquals(id.toString(),publicacion.path("revision").asText());
         assertEquals(informe.path("evidencias").path("procedencia.json").asText(),publicacion.at("/archivos/0/sha256").asText());
@@ -435,7 +464,7 @@ class CanalConstructorTest {
             recibo.at("/0/recursos/0/huella").asText());
         assertFalse(recibo.at("/0/recursos/0/reutilizado").asBoolean());
         assertTrue(recibo.at("/1/recursos/0/reutilizado").asBoolean());
-        for (String nombre : new String[]{"procedencia.json", "construccion.json", "publicacion.json"}) {
+        for (String nombre : new String[]{"procedencia.json", "construccion.json", "publicacion.json", "contrato-construccion.json"}) {
             String url = ruta + "/evidencias/" + nombre;
             Path archivo = disco.evidencia(id, nombre);
             assertEquals(informe.path("evidencias").path(nombre).asText(), DiscoEvidencias.sha256(archivo));

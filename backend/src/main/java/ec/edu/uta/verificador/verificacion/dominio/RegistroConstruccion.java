@@ -1,6 +1,7 @@
 package ec.edu.uta.verificador.verificacion.dominio;
 
 import java.util.UUID;
+import java.util.Map;
 
 /** Instantánea del trabajo autorizado y de los dos extremos del intercambio privado. */
 public final class RegistroConstruccion {
@@ -24,11 +25,17 @@ public final class RegistroConstruccion {
     public String sha256Procedencia;
 
     public Emision emision;
+    public String sha256Contrato;
+    public String versionContrato;
+    public String sha256SbomWorkspace;
+    public Map<String, String> origenCampos;
 
     public static final class Emision {
         public UUID trabajo;
         public String instante;
         public String mecanismo;
+        public String autoridad;
+        public String canal;
         public String emisor;
         public String producto;
         public String sha256Producto;
@@ -77,5 +84,7 @@ public final class RegistroConstruccion {
         public String sha256Fuente;
         public String sha256Producto;
         public String sha256Salidas;
+        public String sha256SbomWorkspace;
+        public String momentoSbom;
     }
 }

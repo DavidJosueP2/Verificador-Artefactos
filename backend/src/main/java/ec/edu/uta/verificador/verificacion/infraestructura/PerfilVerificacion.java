@@ -98,7 +98,9 @@ class PerfilVerificacion {
 
     boolean requiereRegistroConstruccion() {
         return Arrays.asList(ORIGEN, RESOLUCION, METADATOS, PRODUCTO, DISPONIBILIDAD,
-            EMISION, PROCESO, DEPENDENCIAS, ACOMPANANTES, PERMANENCIA).stream().anyMatch(this::exige);
+            EMISION, PROCESO, DEPENDENCIAS, ACOMPANANTES, PERMANENCIA,
+            CONTRATO_INICIO, VALORES_INTERNOS, AUTORIDAD_EMISION, TRANSPARENCIA_CAMPOS,
+            PRODUCTOS_SECUNDARIOS, AUTORIA_CAMPOS, COMPLETITUD).stream().anyMatch(this::exige);
     }
 
     String version() {

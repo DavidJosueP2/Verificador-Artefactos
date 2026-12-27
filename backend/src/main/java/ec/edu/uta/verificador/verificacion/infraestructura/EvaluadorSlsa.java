@@ -147,6 +147,8 @@ class EvaluadorSlsa implements EvaluadorEntrega {
                 construccion.evaluar(declaracion, huella, resultados, evidencias);
                 new EvaluarProcedencia(disco, revisiones, json, registro, entrega, confianza)
                     .evaluar(construccion, declaracion, huella, resultados, evidencias);
+                new EvaluarContratoConstruccion(disco, json, registro, entrega, confianza)
+                    .evaluar(construccion, declaracion, resultados, evidencias);
             }
             progreso.informar(null, registro.evaluaciones.size(), total);
             return new Informe(confianza.version(), huella, resultados, evidencias, registro.evaluaciones);

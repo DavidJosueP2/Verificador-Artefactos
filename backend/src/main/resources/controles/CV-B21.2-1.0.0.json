@@ -1,0 +1,153 @@
+{
+  "id": "CV-B21.2",
+  "version": "1.0.0",
+  "nombre": "Justificación de productos secundarios",
+  "unidad": "B21",
+  "dimension": "Procedencia",
+  "descripcion": "Revisar finalidad, utilidad futura y posibilidad de reconstrucción según el proceso documentado.",
+  "objetivo": "El producto secundario tiene una finalidad futura documentada, se conserva y se vincula por huella con la ejecución.",
+  "justificacion": "La selección de evidencia auxiliar responde a su utilidad posterior y al costo de recuperarla. Se documenta qué pregunta resolvería cada elemento antes de justificar su conservación.",
+  "riesgo": "Conservar productos secundarios irrelevantes o asociarlos a un trabajo ajeno.",
+  "obligatoriedad": "Obligatorio en los perfiles internos /4 de Servidor propio, conforme al alcance local de la condición.",
+  "responsabilidades": "El operador autoriza el plan y sus referencias. El worker registra observaciones. El servicio emite, publica y conserva el contrato y la evaluación. El titular revisa el resultado.",
+  "objeto": "Descriptor de producto secundario y referencia del SBOM del workspace.",
+  "aplicabilidad": "Construcción en Servidor propio con firma interna. Si se conservan resultados intermedios en byproducts.",
+  "precondiciones": "Documento de retención, huella del worker al preparar el SBOM antes del comando, recepción y descriptor firmado.",
+  "dependencias": "CV-B03.1. Se requiere autenticación de CV-B14.2 y estructura de CV-B07.1.",
+  "momento": "Después de la autenticación, durante la evaluación del expediente.",
+  "limitaciones": "FR.02 recomienda priorizar productos útiles o costosos de reconstruir. El tipo local conserva el SBOM previo a la construcción. La validez y utilidad del inventario se evalúan también bajo LOCAL-02.",
+  "metodo": "Examen y Prueba según SP 800-53A. La entrevista y evaluación institucional de plataforma se documentan por separado.",
+  "herramientas": "Jackson, SHA-256, registros de la revisión, Cosign y los resultados de los cotejos del perfil.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "procedencia.json",
+      "formato": "JSON",
+      "fuente": "Servicio constructor y Cosign",
+      "requisito": "Bytes originales autenticados del Statement."
+    },
+    {
+      "id": "E2",
+      "nombre": "construccion.json",
+      "formato": "JSON",
+      "fuente": "Cola, receptor del worker y evento del servicio",
+      "requisito": "Documento de retención, huella del worker al preparar el SBOM antes del comando, recepción y descriptor firmado."
+    },
+    {
+      "id": "E3",
+      "nombre": "perfil.json",
+      "formato": "JSON",
+      "fuente": "Operador y política del verificador",
+      "requisito": "Tipo, constructor, versión de perfil y expectativas autorizadas."
+    },
+    {
+      "id": "E4",
+      "nombre": "contrato-construccion.json",
+      "formato": "JSON",
+      "fuente": "Documento versionado del servicio",
+      "requisito": "Copia fijada por SHA-256 en el registro de construcción."
+    },
+    {
+      "id": "E5",
+      "nombre": "sbom.workspace.cdx.json",
+      "formato": "JSON",
+      "fuente": "Worker y receptor",
+      "requisito": "SBOM generado de los manifiestos antes de ejecutar el comando."
+    }
+  ],
+  "parametros": [
+    "Documento de retención, huella del worker al preparar el SBOM antes del comando, recepción y descriptor firmado.",
+    "Identidad y revisión, versión de contrato, SHA-256 del producto y evidencias."
+  ],
+  "salidas": "Estado, causa, valores esperados y observados, duración, versión, SHA-256 del artefacto y evidencias por paso.",
+  "reevaluacion": "Corrige la condición señalada y genera una nueva revisión con su referencia correspondiente.",
+  "relacionados": [
+    {
+      "id": "CV-B03.1",
+      "relacion": "Emisión vinculada al trabajo"
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · FR.02 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L327-L338",
+      "uso": "Formato Build · Plataforma. En byproducts evitar almacenar indiscriminadamente los intermedios. Priorizar productos secundarios útiles en el futuro y difíciles de reconstruir."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Métodos y determinaciones de evaluación por objeto."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "construccion.json",
+    "perfil.json",
+    "contrato-construccion.json",
+    "sbom.workspace.cdx.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "El producto secundario tiene una finalidad futura documentada, se conserva y se vincula por huella con la ejecución."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "El descriptor, objeto, instante de preparación o huella contradicen la referencia del worker o el criterio previsto."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Sin criterio de utilidad no es posible calificar la selección. También cuando falta un contraste necesario."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control completo se exige en el perfil interno indicado."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Se interrumpió la consulta o evaluación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B21.2.01",
+      "nombre": "Trabajo y confianza",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde al trabajo y la declaración Build v1 está autenticada.",
+      "remediacion": "Comprueba el expediente, la firma y las precondiciones de confianza.",
+      "disposiciones": [
+        "FR.02"
+      ]
+    },
+    {
+      "id": "CV-B21.2.02",
+      "nombre": "Contrato documentado",
+      "metodo": "Examen",
+      "esperado": "El tipo, identidad, edición y huella del contrato conservado concuerdan con el documento publicado por el servicio.",
+      "remediacion": "Conserva el contrato que corresponde a la emisión.",
+      "disposiciones": [
+        "FR.02"
+      ]
+    },
+    {
+      "id": "CV-B21.2.03",
+      "nombre": "Finalidad de conservación",
+      "metodo": "Examen",
+      "esperado": "El contrato prevé el SBOM del workspace, su finalidad, reconstrucción, algoritmo y momento de preparación.",
+      "remediacion": "Documenta qué producto secundario se conserva y su utilidad.",
+      "disposiciones": [
+        "FR.02"
+      ]
+    },
+    {
+      "id": "CV-B21.2.04",
+      "nombre": "Vínculo del producto secundario",
+      "metodo": "Prueba",
+      "esperado": "La huella capturada antes del comando coincide con la recepción, la copia observada y el descriptor firmado.",
+      "remediacion": "Actualiza el worker y conserva el SBOM de origen exacto.",
+      "disposiciones": [
+        "FR.02"
+      ]
+    }
+  ]
+}

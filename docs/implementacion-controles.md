@@ -2,9 +2,9 @@
 
 ## 1. Estado y alcance del incremento
 
-Consta Origen evalúa una entrega vinculada a una revisión, un perfil y un conjunto conocido de evidencias. La [continuidad de la tesis](continuidad-tesis.md) contiene los veinte controles existentes, el alcance de investigación, la arquitectura, los flujos de usuario y los pilotos. Las [matrices de selección](lote-2-controles.md) y [validación más reciente](lote-3-controles.md) constituyen precedentes de análisis y documentación.
+Consta Origen evalúa una entrega vinculada a una revisión, un perfil y un conjunto conocido de evidencias. La [continuidad de la tesis](continuidad-tesis.md) contiene los veintisiete controles existentes, el alcance de investigación, la arquitectura, los flujos de usuario y los pilotos. Las [matrices de selección](lote-2-controles.md) y [validación más reciente](lote-4-controles.md) constituyen precedentes de análisis y documentación.
 
-Seleccionar los controles pendientes desde el catálogo OE1 y justificar cada incorporación. La cantidad de cinco fue el criterio de tamaño del lote anterior y se puede reutilizar cuando se solicite el siguiente grupo. Los candidatos cuyo diseño requiera evidencia institucional o otra plataforma permanecen pendientes hasta contar con ella.
+Seleccionar los controles pendientes desde el catálogo OE1 y justificar cada incorporación. Elegir un grupo pequeño y coherente según las referencias disponibles, las dependencias entre controles y el cierre de sus predicados. El tamaño del incremento se puede ajustar entre uno y nueve controles cuando permita verificar íntegramente sus condiciones. Los candidatos cuyo diseño requiera evidencia institucional o otra plataforma permanecen pendientes hasta contar con ella.
 
 ## 2. Fuentes de verdad y selección
 
@@ -62,6 +62,7 @@ Los estados por paso (`ACREDITADA`, `REFUTADA`, `INDETERMINADA`, `NO_APLICA`, `E
 - `eeasa-build-v1/1`, `eeasa-build-v1/constructor-clave-interna/1`, `eeasa-build-v1/spring-angular-clave-interna/1` exigen los diez iniciales.
 - `eeasa-build-v1/constructor-clave-interna/2` y `eeasa-build-v1/spring-angular-clave-interna/2` exigen los quince históricos.
 - `eeasa-build-v1/constructor-clave-interna/3` y `eeasa-build-v1/spring-angular-clave-interna/3` exigen veinte.
+- `eeasa-build-v1/constructor-clave-interna/4` y `eeasa-build-v1/spring-angular-clave-interna/4` exigen veintisiete.
 
 Para incorporar un nuevo conjunto obligatorio, definir una nueva versión, su selección desde `PerfilVerificacion` y el conjunto exacto en `Informe.obligatorios`. Mantener los conjuntos anteriores. Una refutación produce `NO_SATISFACE_PERFIL`; la acreditación de todos los miembros exactamente una vez produce `SATISFACE_PERFIL`; los restantes casos producen `NO_DETERMINADA`. La decisión persistida alimenta los checks y comentarios. Si una comprobación se incorpora como observación, delimitar su contrato y su relación con el veredicto. El análisis SCA actual es informativo, con resultados e historial propios.
 
@@ -73,7 +74,7 @@ Para incorporar un nuevo conjunto obligatorio, definir una nueva versión, su se
 | Responsabilidad | Puntos de entrada existentes |
 |---|---|
 | Dominio y decisión | `verificacion/dominio/Resultado`, `Informe`, `EvaluacionControl`, `VerificacionControl` |
-| Evaluación | `verificacion/infraestructura/EvaluadorSlsa`, `EvaluarConstruccion`, `EvaluarProcedencia`, `EvaluarContenedor`, `RegistroEvaluaciones`, `PerfilVerificacion` |
+| Evaluación | `verificacion/infraestructura/EvaluadorSlsa`, `EvaluarConstruccion`, `EvaluarProcedencia`, `EvaluarContratoConstruccion`, `EvaluarContenedor`, `RegistroEvaluaciones`, `PerfilVerificacion` |
 | Evidencias y persistencia | `verificacion/aplicacion/ArchivosRevision`, `RevisarEntrega`, `verificacion/infraestructura/DiscoEvidencias`, `PostgresRevisiones`, migraciones Flyway |
 | Autoridad y trabajo | `github/aplicacion/ConstruirEnServidor`, `FirmaDeConstruccion`, `autorizaciones/PoliticasFirma`, `entornos/CatalogoEntornos`, `scripts/constructor.py`, `scripts/dependencias.py` |
 | Política y firma | `backend/src/main/resources/slsa/verificacion.rego`, Cosign, OPA |
@@ -97,7 +98,7 @@ Aplicar [UI.md](../frontend/UI.md). Una ficha nueva aparece como una fila del re
 
 Desde la raíz, `./iniciar.ps1 -Estado` diagnostica los servicios locales y `./iniciar.ps1` levanta o reutiliza los necesarios. Los pilotos [FORIS](../README.md#proyecto-piloto-foris) y [Overleaf](piloto-overleaf.md) permiten reproducir el flujo en repositorios de prueba. Una revisión real requiere la instalación GitHub y autorización vigentes.
 
-Ejecutar las pruebas de backend con `./gradlew.bat test` desde `backend/` y las de frontend con `npm test -- --watch=false --browsers=ChromeHeadless` y `npm run build` desde `frontend/`. `CanalConstructorTest` realiza la integración con PostgreSQL desechable cuando `CONSTA_PRUEBA_JDBC` apunta al entorno de prueba; consultar [reproducción](lote-3-controles.md#reproducción). Las pruebas de trabajo del constructor pueden requerir Docker, Syft, Cosign, OPA y el worker.
+Ejecutar las pruebas de backend con `./gradlew.bat test` desde `backend/` y las de frontend con `npm test -- --watch=false --browsers=ChromeHeadless` y `npm run build` desde `frontend/`. `CanalConstructorTest` realiza la integración con PostgreSQL desechable cuando `CONSTA_PRUEBA_JDBC` apunta al entorno de prueba; consultar [reproducción](lote-4-controles.md#reproducción). Las pruebas de trabajo del constructor pueden requerir Docker, Syft, Cosign, OPA y el worker.
 
 Para cada control nuevo, comprobar el caso favorable, la contradicción, la evidencia ausente, la precondición incumplida, el estado no aplicable cuando corresponda y el fallo técnico. Verificar la cantidad de pasos, sus códigos y tiempos, y su correspondencia con la ficha. Probar perfiles históricos, nuevos y preliminares: controles faltantes, duplicados, errores y lectura de versión. Probar la API autorizada y el acceso ajeno, las huellas y nombres de las descargas y la vista en escritorio y móvil. En una ejecución representativa, recorrer la cola, construcción, registro, evaluación, expediente, check y comentario.
 

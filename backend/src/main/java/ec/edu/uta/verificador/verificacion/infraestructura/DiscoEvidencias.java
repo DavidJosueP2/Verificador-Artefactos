@@ -2,6 +2,7 @@ package ec.edu.uta.verificador.verificacion.infraestructura;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
+import ec.edu.uta.verificador.verificacion.aplicacion.ContratoConstruccion;
 import ec.edu.uta.verificador.verificacion.dominio.ContextoConfianza;
 import ec.edu.uta.verificador.verificacion.dominio.Entrega;
 import ec.edu.uta.verificador.verificacion.dominio.RegistroConstruccion;
@@ -41,7 +42,7 @@ class DiscoEvidencias implements ArchivosRevision {
     private static final String CONTEXTO = "configuracion-ci.json";
     private static final long LIMITE_EVIDENCIA = 2L * 1024 * 1024;
     private static final long LIMITE_ARTEFACTO = 150L * 1024 * 1024;
-    private static final List<String> ANEXOS = Arrays.asList(SBOM_WORKSPACE, FIRMA_INTERNA, CLAVE_PUBLICA, AUTORIZACION, RegistroConstruccion.ARCHIVO);
+    private static final List<String> ANEXOS = Arrays.asList(SBOM_WORKSPACE, FIRMA_INTERNA, CLAVE_PUBLICA, AUTORIZACION, RegistroConstruccion.ARCHIVO, ContratoConstruccion.ARCHIVO);
 
     private final Path raiz;
     private final ObjectMapper json;
@@ -124,7 +125,7 @@ class DiscoEvidencias implements ArchivosRevision {
 
     @Override
     public byte[] leerConstancia(UUID id, String nombre, String sha256) throws IOException {
-        if (!"publicacion.json".equals(nombre) && !PROCEDENCIA.equals(nombre) && !AUTORIZACION.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre)
+        if (!ContratoConstruccion.ARCHIVO.equals(nombre) && !"publicacion.json".equals(nombre) && !PROCEDENCIA.equals(nombre) && !AUTORIZACION.equals(nombre) && !RegistroConstruccion.ARCHIVO.equals(nombre)
                 && !SBOM.equals(nombre) && !SBOM_WORKSPACE.equals(nombre))
             throw new IllegalArgumentException("Constancia desconocida.");
         if (!Files.readAttributes(carpeta(id), java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS)

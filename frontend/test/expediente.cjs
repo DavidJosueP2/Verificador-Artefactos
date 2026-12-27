@@ -19,7 +19,10 @@ const ruta = '/proyectos/' + proyecto + '/revisiones/' + id;
 const controlApi = api + '/verificaciones/' + id;
 const dist = path.join(raiz, 'frontend/dist/verificador-frontend');
 const recursos = path.join(raiz, 'backend/src/main/resources');
-const ids = ['CV-B03.1', 'CV-B03.2', 'CV-B20.1', 'CV-B10.2', 'CV-B11.1'];
+const ids = ['CV-B03.1', 'CV-B03.2', 'CV-B20.1', 'CV-B10.2', 'CV-B11.1',
+  'CV-B18.1', 'CV-B18.2', 'CV-B12.2', 'CV-B13.3', 'CV-B21.2', 'CV-B13.2', 'CV-B06.2']
+  .filter(id => caso.evaluaciones.some(e => e.id === id));
+const totalControles = caso.informe.controles.length;
 const nombresVisibles = {};
 const nombresDescarga = {};
 for (const nombre of Object.keys(caso.informe.evidencias)) {
@@ -126,12 +129,19 @@ async function probar() {
       await llamar('Emulation.setDeviceMetricsOverride',{width:vista.width,height:vista.height,deviceScaleFactor:1,mobile:false});
       await llamar('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:vista.tema}]});
       await llamar('Page.navigate',{url: origen+ruta});
-      await esperar(() => evaluar("document.body.innerText.includes('20 de 20 acreditados')"));
+      await esperar(() => evaluar("document.body.innerText.includes('" + totalControles + " de " + totalControles + " acreditados')"));
       assert.equal(await evaluar('document.documentElement.classList.contains("dark")'),vista.tema==='dark');
       assert.equal(await evaluar('document.documentElement.scrollWidth <= window.innerWidth + 1'),true);
-      const pagina = await evaluar("document.querySelector('[aria-label=\"Página 2\"]')?.click(); true");
-      assert.equal(pagina,true);
-      await esperar(() => evaluar("document.body.innerText.includes('11–20 de 20 controles')"));
+      if (totalControles > 10) {
+        const pagina = await evaluar("document.querySelector('[aria-label=\"Página 2\"]')?.click(); true");
+        assert.equal(pagina,true);
+        await esperar(() => evaluar("document.body.innerText.includes('11–" + Math.min(20,totalControles)
+          + " de " + totalControles + " controles')"));
+      }
+      if (totalControles > 20) {
+        await evaluar("document.querySelector('[aria-label=\"Página 3\"]')?.click(); true");
+        await esperar(() => evaluar("document.body.innerText.includes('21–" + totalControles + " de " + totalControles + " controles')"));
+      }
       for (const control of ids) {
         await llamar('Page.navigate',{url: origen+ruta+'/controles/'+control});
         await esperar(() => evaluar('document.querySelector("#control-titulo")?.textContent.includes('+JSON.stringify(control)+')'));
@@ -140,12 +150,14 @@ async function probar() {
         assert.equal(await evaluar('document.documentElement.scrollWidth <= window.innerWidth + 1'),true);
         await llamar('Page.navigate',{url: origen+ruta+'/controles/'+control+'?seccion=evidencias'});
         await esperar(() => evaluar('document.querySelector("app-detalle-control a[download]")?.href'));
-        const enlace = await evaluar('document.querySelector("app-detalle-control a[download]").href');
-        const nombre = enlace.split('/').pop();
-        const bytes = Buffer.from(await (await fetch(enlace)).arrayBuffer());
-        assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),caso.informe.evidencias[nombre]);
+        const enlaces = await evaluar('Array.from(document.querySelectorAll("app-detalle-control a[download]"), a => a.href)');
+        for (const enlace of enlaces) {
+          const nombre = enlace.split('/').pop();
+          const bytes = Buffer.from(await (await fetch(enlace)).arrayBuffer());
+          assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),caso.informe.evidencias[nombre]);
+        }
       }
-      console.log(vista.width+'x'+vista.height+' '+vista.tema+': resultado, cinco fichas y descargas verificadas');
+      console.log(vista.width+'x'+vista.height+' '+vista.tema+': resultado, fichas del contrato y descargas verificadas');
     }
   } finally {
     if (conexion) conexion.close();

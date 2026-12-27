@@ -10,6 +10,7 @@ import ec.edu.uta.verificador.github.aplicacion.GithubRemoto;
 import ec.edu.uta.verificador.cuentas.dominio.Cuenta;
 import ec.edu.uta.verificador.cuentas.interfaces.SesionCuenta;
 import ec.edu.uta.verificador.verificacion.aplicacion.ArchivosRevision;
+import ec.edu.uta.verificador.verificacion.aplicacion.ContratoConstruccion;
 import ec.edu.uta.verificador.verificacion.aplicacion.NombreDescarga;
 import ec.edu.uta.verificador.verificacion.aplicacion.RevisarEntrega;
 import ec.edu.uta.verificador.verificacion.aplicacion.VistaRevision;
@@ -77,6 +78,12 @@ class VerificacionesController {
             contenido.set("fichas", json.valueToTree(especificaciones.ids()));
             this.catalogo = contenido;
         }
+    }
+
+    @GetMapping(ContratoConstruccion.RUTA)
+    ResponseEntity<byte[]> contratoConstruccion() throws IOException {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+            .cacheControl(CacheControl.noCache()).body(ContratoConstruccion.documento());
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -225,7 +232,7 @@ class VerificacionesController {
         exigirAcceso(id, solicitud, indice || "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre));
         if (!Arrays.asList("sbom.cdx.json", "sbom.workspace.cdx.json", "firma.constructor.sig", "clave-constructor.pem",
                 "autorizacion.json", "inventario.json", "evaluacion-opa.json", "procedencia.json", RegistroConstruccion.ARCHIVO,
-                           "firma.sigstore.json", "perfil.json", "publicacion.json", "verificacion.rego").contains(nombre)) {
+                           "firma.sigstore.json", "perfil.json", "publicacion.json", ContratoConstruccion.ARCHIVO, "verificacion.rego").contains(nombre)) {
             return ResponseEntity.notFound().build();
         }
         VistaRevision revision = servicio.consultar(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -250,7 +257,7 @@ class VerificacionesController {
         }
         if (!huella.matches("[a-f0-9]{64}")) throw noDisponible();
         Resource recurso;
-        if (indice || "procedencia.json".equals(nombre) || "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre)) {
+        if (indice || ContratoConstruccion.ARCHIVO.equals(nombre) || "procedencia.json".equals(nombre) || "autorizacion.json".equals(nombre) || RegistroConstruccion.ARCHIVO.equals(nombre)) {
             try {
                 recurso = new ByteArrayResource(archivos.leerConstancia(id, nombre, huella));
             } catch (NoSuchFileException error) {

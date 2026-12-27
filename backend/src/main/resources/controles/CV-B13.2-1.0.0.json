@@ -1,0 +1,220 @@
+{
+  "id": "CV-B13.2",
+  "version": "1.0.0",
+  "nombre": "Autoría y contraste por campo",
+  "unidad": "B13",
+  "dimension": "Procedencia",
+  "descripcion": "Comparar linaje de datos con valores obtenidos independientemente por el plano confiable y con la lista expresa de excepciones.",
+  "objetivo": "Cada grupo de campos emitidos en el contrato tiene una atribución documentada y cotejos de sus valores.",
+  "justificacion": "La regla atribuye responsabilidad por campo y admite aportes delimitados. Se necesita identificar quién suministró el dato y qué autoridad lo comprobó.",
+  "riesgo": "Que un campo impuesto por el proyecto se acepte como observación verificada.",
+  "obligatoriedad": "Obligatorio en los perfiles internos /4 de Servidor propio, conforme al alcance local de la condición.",
+  "responsabilidades": "El operador autoriza el plan y sus referencias. El worker registra observaciones. El servicio emite, publica y conserva el contrato y la evaluación. El titular revisa el resultado.",
+  "objeto": "Campos emitidos, autoridades de aportación y contrastes.",
+  "aplicabilidad": "Construcción en Servidor propio con firma interna. Cada campo aportado por un paso del proyecto y, en L3, todos los campos de la procedencia.",
+  "precondiciones": "Mapa contemporáneo de orígenes, representación documentada y resultados previos que contrastan los campos.",
+  "dependencias": "CV-B12.2 CV-B13.3 CV-B18.1 CV-B18.2 CV-B21.2 CV-B04.2 CV-B20.1 CV-B21.1 CV-B17.1. Se requiere autenticación de CV-B14.2 y estructura de CV-B07.1.",
+  "momento": "Después de la autenticación, durante la evaluación del expediente.",
+  "limitaciones": "BC3.05 y BC3.06 pertenecen al nivel L3 con salvedades expresas. Se comprueba la autoría y el contraste del ejemplar local; la resistencia global a la intervención requiere CV-B13.1 y evaluación de plataforma.",
+  "metodo": "Examen y Prueba según SP 800-53A. La entrevista y evaluación institucional de plataforma se documentan por separado.",
+  "herramientas": "Jackson, SHA-256, registros de la revisión, Cosign y los resultados de los cotejos del perfil.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "procedencia.json",
+      "formato": "JSON",
+      "fuente": "Servicio constructor y Cosign",
+      "requisito": "Bytes originales autenticados del Statement."
+    },
+    {
+      "id": "E2",
+      "nombre": "construccion.json",
+      "formato": "JSON",
+      "fuente": "Cola, receptor del worker y evento del servicio",
+      "requisito": "Mapa contemporáneo de orígenes, representación documentada y resultados previos que contrastan los campos."
+    },
+    {
+      "id": "E3",
+      "nombre": "perfil.json",
+      "formato": "JSON",
+      "fuente": "Operador y política del verificador",
+      "requisito": "Tipo, constructor, versión de perfil y expectativas autorizadas."
+    },
+    {
+      "id": "E4",
+      "nombre": "contrato-construccion.json",
+      "formato": "JSON",
+      "fuente": "Documento versionado del servicio",
+      "requisito": "Copia fijada por SHA-256 en el registro de construcción."
+    },
+    {
+      "id": "E5",
+      "nombre": "autorizacion.json",
+      "formato": "JSON",
+      "fuente": "Operador",
+      "requisito": "Parámetros aprobados."
+    },
+    {
+      "id": "E6",
+      "nombre": "sbom.workspace.cdx.json",
+      "formato": "JSON",
+      "fuente": "Worker",
+      "requisito": "Producto secundario de manifiestos."
+    }
+  ],
+  "parametros": [
+    "Mapa contemporáneo de orígenes, representación documentada y resultados previos que contrastan los campos.",
+    "Identidad y revisión, versión de contrato, SHA-256 del producto y evidencias."
+  ],
+  "salidas": "Estado, causa, valores esperados y observados, duración, versión, SHA-256 del artefacto y evidencias por paso.",
+  "reevaluacion": "Corrige la condición señalada y genera una nueva revisión con su referencia correspondiente.",
+  "relacionados": [
+    {
+      "id": "CV-B12.2",
+      "relacion": "Autoridad de generación"
+    },
+    {
+      "id": "CV-B13.3",
+      "relacion": "Transparencia del origen de los campos"
+    },
+    {
+      "id": "CV-B18.1",
+      "relacion": "Contrato suficiente de inicio"
+    },
+    {
+      "id": "CV-B18.2",
+      "relacion": "Justificación de valores internos o implícitos"
+    },
+    {
+      "id": "CV-B21.2",
+      "relacion": "Justificación de productos secundarios"
+    },
+    {
+      "id": "CV-B04.2",
+      "relacion": "Correspondencia por producto y ejecución"
+    },
+    {
+      "id": "CV-B20.1",
+      "relacion": "Registro de dependencias observables"
+    },
+    {
+      "id": "CV-B21.1",
+      "relacion": "Correlación de los metadatos de ejecución"
+    },
+    {
+      "id": "CV-B17.1",
+      "relacion": "Correspondencia de la invocación con la política"
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · BC3.05 · Obligación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L248-L251",
+      "uso": "L3 · Plataforma. Generar o verificar cada campo de la procedencia en un plano de control confiable de la plataforma."
+    },
+    {
+      "nombre": "SLSA v1.2 · BC2E.01 · Permiso u opción",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L221-L225",
+      "uso": "L2 y remisión en L3 · Plataforma y proyecto. El proyecto puede generar nombres y huellas criptográficas de las salidas. En el formato recomendado corresponden a subject."
+    },
+    {
+      "nombre": "SLSA v1.2 · BC2E.02 · Permiso u opción",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L226-L228",
+      "uso": "L2 y remisión en L3 · Plataforma y proyecto. También puede generar campos sin marca de obligatoriedad para Build L2. El ejemplo expreso es resolvedDependencies en L2."
+    },
+    {
+      "nombre": "SLSA v1.2 · BC3.06 · Prohibición",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L249-L253",
+      "uso": "L3 · Plataforma. Los pasos controlados por el usuario no deben poder inyectar ni alterar el contenido, con la salvedad de las excepciones que la cláusula de autenticidad identifica expresamente."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Métodos y determinaciones de evaluación por objeto."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "construccion.json",
+    "perfil.json",
+    "contrato-construccion.json",
+    "autorizacion.json",
+    "sbom.workspace.cdx.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "Cada grupo de campos emitidos en el contrato tiene una atribución documentada y cotejos de sus valores."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "Un campo queda fuera del esquema o su contraste independiente refuta el valor declarado."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Una salvedad cuya extensión no esté resuelta mantiene abierto el juicio sobre el campo afectado. También cuando falta un contraste necesario."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control completo se exige en el perfil interno indicado."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Se interrumpió la consulta o evaluación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B13.2.01",
+      "nombre": "Trabajo y confianza",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde al trabajo y la declaración Build v1 está autenticada.",
+      "remediacion": "Comprueba el expediente, la firma y las precondiciones de confianza.",
+      "disposiciones": [
+        "BC3.05",
+        "BC2E.01",
+        "BC2E.02",
+        "BC3.06"
+      ]
+    },
+    {
+      "id": "CV-B13.2.02",
+      "nombre": "Contrato documentado",
+      "metodo": "Examen",
+      "esperado": "El tipo, identidad, edición y huella del contrato conservado concuerdan con el documento publicado por el servicio.",
+      "remediacion": "Conserva el contrato que corresponde a la emisión.",
+      "disposiciones": [
+        "BC3.05",
+        "BC2E.01",
+        "BC2E.02",
+        "BC3.06"
+      ]
+    },
+    {
+      "id": "CV-B13.2.03",
+      "nombre": "Campo y atribución admisibles",
+      "metodo": "Examen",
+      "esperado": "Cada campo presente corresponde a la representación documentada y se acredita el origen y la autoridad del emisor.",
+      "remediacion": "Identifica las fuentes de datos y contrasta los campos bajo la política.",
+      "disposiciones": [
+        "BC3.05",
+        "BC2E.01",
+        "BC2E.02",
+        "BC3.06"
+      ]
+    },
+    {
+      "id": "CV-B13.2.04",
+      "nombre": "Contraste por campo",
+      "metodo": "Prueba",
+      "esperado": "Cada grupo de campos presentes tiene cotejos específicos acreditados, incluidos producto, parámetros, fuente, dependencias, metadata y SBOM.",
+      "remediacion": "Corrige los cotejos y conserva la constancia independiente para cada campo.",
+      "disposiciones": [
+        "BC3.05",
+        "BC3.06",
+        "BC2E.01",
+        "BC2E.02"
+      ]
+    }
+  ]
+}

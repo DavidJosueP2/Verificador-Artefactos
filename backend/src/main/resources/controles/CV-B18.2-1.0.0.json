@@ -1,0 +1,192 @@
+{
+  "id": "CV-B18.2",
+  "version": "1.0.0",
+  "nombre": "Justificación de valores internos o implícitos",
+  "unidad": "B18",
+  "dimension": "Procedencia",
+  "descripcion": "Comparar origen efectivo y posibilidad de modificación con el análisis de incidencia y la definición versionada.",
+  "objetivo": "Los valores internos y las constantes del servicio tienen origen justificable y corresponden al plan registrado.",
+  "justificacion": "La clasificación de un valor depende de quién puede variarlo y de su efecto. Una constante implícita o una omisión requieren una justificación comprobable bajo el tipo declarado.",
+  "riesgo": "Ocultar una entrada de usuario bajo una constante o valor interno.",
+  "obligatoriedad": "Obligatorio en los perfiles internos /4 de Servidor propio, conforme al alcance local de la condición.",
+  "responsabilidades": "El operador autoriza el plan y sus referencias. El worker registra observaciones. El servicio emite, publica y conserva el contrato y la evaluación. El titular revisa el resultado.",
+  "objeto": "Clasificación de parámetros externos, internos y valores implícitos.",
+  "aplicabilidad": "Construcción en Servidor propio con firma interna. Valores clasificados como internos, constantes, versionados u omitidos.",
+  "precondiciones": "Contrato con clasificación, registro de los módulos, gestores y plan, fuente resuelta y datos aprobados.",
+  "dependencias": "CV-B18.1 CV-B17.1 CV-B03.2 CV-B19.1. Se requiere autenticación de CV-B14.2 y estructura de CV-B07.1.",
+  "momento": "Después de la autenticación, durante la evaluación del expediente.",
+  "limitaciones": "FE.07 hace opcionales los parámetros internos. Se comprueban las decisiones de este contrato sobre valores derivados, constantes y configuración incluida en la fuente. La cobertura de todas las posibles influencias externas requiere B16.1.",
+  "metodo": "Examen y Prueba según SP 800-53A. La entrevista y evaluación institucional de plataforma se documentan por separado.",
+  "herramientas": "Jackson, SHA-256, registros de la revisión, Cosign y los resultados de los cotejos del perfil.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "procedencia.json",
+      "formato": "JSON",
+      "fuente": "Servicio constructor y Cosign",
+      "requisito": "Bytes originales autenticados del Statement."
+    },
+    {
+      "id": "E2",
+      "nombre": "construccion.json",
+      "formato": "JSON",
+      "fuente": "Cola, receptor del worker y evento del servicio",
+      "requisito": "Contrato con clasificación, registro de los módulos, gestores y plan, fuente resuelta y datos aprobados."
+    },
+    {
+      "id": "E3",
+      "nombre": "perfil.json",
+      "formato": "JSON",
+      "fuente": "Operador y política del verificador",
+      "requisito": "Tipo, constructor, versión de perfil y expectativas autorizadas."
+    },
+    {
+      "id": "E4",
+      "nombre": "contrato-construccion.json",
+      "formato": "JSON",
+      "fuente": "Documento versionado del servicio",
+      "requisito": "Copia fijada por SHA-256 en el registro de construcción."
+    },
+    {
+      "id": "E5",
+      "nombre": "autorizacion.json",
+      "formato": "JSON",
+      "fuente": "Operador",
+      "requisito": "Plan firmado."
+    }
+  ],
+  "parametros": [
+    "Contrato con clasificación, registro de los módulos, gestores y plan, fuente resuelta y datos aprobados.",
+    "Identidad y revisión, versión de contrato, SHA-256 del producto y evidencias."
+  ],
+  "salidas": "Estado, causa, valores esperados y observados, duración, versión, SHA-256 del artefacto y evidencias por paso.",
+  "reevaluacion": "Corrige la condición señalada y genera una nueva revisión con su referencia correspondiente.",
+  "relacionados": [
+    {
+      "id": "CV-B18.1",
+      "relacion": "Contrato suficiente de inicio"
+    },
+    {
+      "id": "CV-B17.1",
+      "relacion": "Correspondencia de la invocación con la política"
+    },
+    {
+      "id": "CV-B03.2",
+      "relacion": "Descripción del proceso de producción"
+    },
+    {
+      "id": "CV-B19.1",
+      "relacion": "Resolución de recursos de entrada"
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · FE.07 · Permiso u opción",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L77-L82",
+      "uso": "Formato Build · Plataforma y consumidor. Los parámetros internos son opcionales y se consideran bajo control de la plataforma. Pueden servir para reproducir la construcción, depurar o investigar incidentes y no requieren comprobación posterior."
+    },
+    {
+      "nombre": "SLSA v1.2 · FC.01 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L258-L263",
+      "uso": "Formato Build · Plataforma y cliente. Dejar implícitos en buildType los valores constantes que se repiten en todas las construcciones."
+    },
+    {
+      "nombre": "SLSA v1.2 · FC.02 · Guía",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L263-L269",
+      "uso": "Formato Build · Plataforma y cliente. Cuando sea viable, incorporar configuración a los artefactos de entrada para reducir los parámetros independientes."
+    },
+    {
+      "nombre": "SLSA v1.2 · FC.03 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-provenance.md?plain=1#L269-L274",
+      "uso": "Formato Build · Plataforma y cliente. Omitir parámetros externos sin efecto sobre el comportamiento solo después de analizar cuidadosamente que carecen de incidencia en la seguridad."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Métodos y determinaciones de evaluación por objeto."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "construccion.json",
+    "perfil.json",
+    "contrato-construccion.json",
+    "autorizacion.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "Los valores internos y las constantes del servicio tienen origen justificable y corresponden al plan registrado."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "La clasificación es incompatible con los campos o las constantes y el plan contradicen el registro."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Si se desconoce el efecto de una omisión no se afirma que sea inocua. También cuando falta un contraste necesario."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control completo se exige en el perfil interno indicado."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Se interrumpió la consulta o evaluación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B18.2.01",
+      "nombre": "Trabajo y confianza",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde al trabajo y la declaración Build v1 está autenticada.",
+      "remediacion": "Comprueba el expediente, la firma y las precondiciones de confianza.",
+      "disposiciones": [
+        "FE.07",
+        "FC.01",
+        "FC.02",
+        "FC.03"
+      ]
+    },
+    {
+      "id": "CV-B18.2.02",
+      "nombre": "Contrato documentado",
+      "metodo": "Examen",
+      "esperado": "El tipo, identidad, edición y huella del contrato conservado concuerdan con el documento publicado por el servicio.",
+      "remediacion": "Conserva el contrato que corresponde a la emisión.",
+      "disposiciones": [
+        "FE.07",
+        "FC.01",
+        "FC.02",
+        "FC.03"
+      ]
+    },
+    {
+      "id": "CV-B18.2.03",
+      "nombre": "Clasificación y configuración",
+      "metodo": "Examen",
+      "esperado": "Cada campo de entrada está clasificado, se documenta la configuración contenida en la fuente y el tratamiento de datos operativos.",
+      "remediacion": "Documenta el origen y la incidencia de los campos de entrada.",
+      "disposiciones": [
+        "FE.07",
+        "FC.01",
+        "FC.02",
+        "FC.03"
+      ]
+    },
+    {
+      "id": "CV-B18.2.04",
+      "nombre": "Constantes y observaciones por módulo",
+      "metodo": "Prueba",
+      "esperado": "El ejecutor y la red corresponden a las constantes, el plan existe cuando se observan gestores y las referencias de proceso y fuente están acreditadas.",
+      "remediacion": "Comprueba el plan, la fuente, la imagen y el registro del worker.",
+      "disposiciones": [
+        "FE.07",
+        "FC.01",
+        "FC.02",
+        "FC.03"
+      ]
+    }
+  ]
+}

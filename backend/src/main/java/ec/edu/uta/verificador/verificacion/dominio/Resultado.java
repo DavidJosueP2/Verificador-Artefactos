@@ -58,7 +58,14 @@ public final class Resultado {
         PROCESO("CV-B03.2", "BC1.03 BB1.01"),
         DEPENDENCIAS("CV-B20.1", "FE.09 FP.04 FI.05"),
         ACOMPANANTES("CV-B10.2", "DP.06 DL.04 AS.02"),
-        PERMANENCIA("CV-B11.1", "DF.01 DF.02 DL.05");
+        PERMANENCIA("CV-B11.1", "DF.01 DF.02 DL.05"),
+        CONTRATO_INICIO("CV-B18.1", "FE.01 FE.10 FE.05 FE.11"),
+        VALORES_INTERNOS("CV-B18.2", "FE.07 FC.01 FC.02 FC.03"),
+        AUTORIDAD_EMISION("CV-B12.2", "BC2.06 BC2.07 BB2.01"),
+        TRANSPARENCIA_CAMPOS("CV-B13.3", "BC2E.03 FI.04"),
+        PRODUCTOS_SECUNDARIOS("CV-B21.2", "FR.02"),
+        AUTORIA_CAMPOS("CV-B13.2", "BC3.05 BC2E.01 BC2E.02 BC3.06"),
+        COMPLETITUD("CV-B06.2", "BC2C.01 BC3.07");
 
         public final String id;
         private final String disposiciones;

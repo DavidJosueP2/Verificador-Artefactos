@@ -1,0 +1,186 @@
+{
+  "id": "CV-B06.2",
+  "version": "1.0.0",
+  "nombre": "Completitud recomendada de la declaración",
+  "unidad": "B06",
+  "dimension": "Procedencia",
+  "descripcion": "Contrastar lo declarado con las entradas y hechos que el servicio estaba en condiciones de registrar.",
+  "objetivo": "La declaración cubre las categorías observadas y los campos previstos en el contrato local.",
+  "justificacion": "La recomendación abarca el conjunto informativo. Las exigencias puntuales de un nivel se deciden también en sus propios controles, incluso si la completitud general resulta favorable.",
+  "riesgo": "Omitir una categoría conocida aunque el mensaje sea sintácticamente válido.",
+  "obligatoriedad": "Obligatorio en los perfiles internos /4 de Servidor propio, conforme al alcance local de la condición.",
+  "responsabilidades": "El operador autoriza el plan y sus referencias. El worker registra observaciones. El servicio emite, publica y conserva el contrato y la evaluación. El titular revisa el resultado.",
+  "objeto": "Cobertura de las categorías observables de la declaración.",
+  "aplicabilidad": "Construcción en Servidor propio con firma interna. Una evaluación distinta por mensaje y nivel L2 o L3.",
+  "precondiciones": "Registro del trabajo, categorías del contrato, observaciones contemporáneas y resultados de los cotejos por categoría.",
+  "dependencias": "CV-B19.1 CV-B04.2 CV-B17.1 CV-B03.2 CV-B20.1 CV-B21.1 CV-B21.2. Se requiere autenticación de CV-B14.2 y estructura de CV-B07.1.",
+  "momento": "Después de la autenticación, durante la evaluación del expediente.",
+  "limitaciones": "BC2C.01 y BC3.07 recomiendan completitud. La cobertura se limita a lo observado en el servicio y a los campos previstos; no demuestra exhaustividad de dependencias ni un nivel global.",
+  "metodo": "Examen y Prueba según SP 800-53A. La entrevista y evaluación institucional de plataforma se documentan por separado.",
+  "herramientas": "Jackson, SHA-256, registros de la revisión, Cosign y los resultados de los cotejos del perfil.",
+  "entradas": [
+    {
+      "id": "E1",
+      "nombre": "procedencia.json",
+      "formato": "JSON",
+      "fuente": "Servicio constructor y Cosign",
+      "requisito": "Bytes originales autenticados del Statement."
+    },
+    {
+      "id": "E2",
+      "nombre": "construccion.json",
+      "formato": "JSON",
+      "fuente": "Cola, receptor del worker y evento del servicio",
+      "requisito": "Registro del trabajo, categorías del contrato, observaciones contemporáneas y resultados de los cotejos por categoría."
+    },
+    {
+      "id": "E3",
+      "nombre": "perfil.json",
+      "formato": "JSON",
+      "fuente": "Operador y política del verificador",
+      "requisito": "Tipo, constructor, versión de perfil y expectativas autorizadas."
+    },
+    {
+      "id": "E4",
+      "nombre": "contrato-construccion.json",
+      "formato": "JSON",
+      "fuente": "Documento versionado del servicio",
+      "requisito": "Copia fijada por SHA-256 en el registro de construcción."
+    },
+    {
+      "id": "E5",
+      "nombre": "sbom.workspace.cdx.json",
+      "formato": "JSON",
+      "fuente": "Worker",
+      "requisito": "Referencia del producto secundario observado."
+    }
+  ],
+  "parametros": [
+    "Registro del trabajo, categorías del contrato, observaciones contemporáneas y resultados de los cotejos por categoría.",
+    "Identidad y revisión, versión de contrato, SHA-256 del producto y evidencias."
+  ],
+  "salidas": "Estado, causa, valores esperados y observados, duración, versión, SHA-256 del artefacto y evidencias por paso.",
+  "reevaluacion": "Corrige la condición señalada y genera una nueva revisión con su referencia correspondiente.",
+  "relacionados": [
+    {
+      "id": "CV-B19.1",
+      "relacion": "Resolución de recursos de entrada"
+    },
+    {
+      "id": "CV-B04.2",
+      "relacion": "Correspondencia por producto y ejecución"
+    },
+    {
+      "id": "CV-B17.1",
+      "relacion": "Correspondencia de la invocación con la política"
+    },
+    {
+      "id": "CV-B03.2",
+      "relacion": "Descripción del proceso de producción"
+    },
+    {
+      "id": "CV-B20.1",
+      "relacion": "Registro de dependencias observables"
+    },
+    {
+      "id": "CV-B21.1",
+      "relacion": "Correlación de los metadatos de ejecución"
+    },
+    {
+      "id": "CV-B21.2",
+      "relacion": "Justificación de productos secundarios"
+    }
+  ],
+  "referencias": [
+    {
+      "nombre": "SLSA v1.2 · BC2C.01 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L231-L232",
+      "uso": "L2 · Plataforma. Se recomienda que el contenido de la procedencia esté completo."
+    },
+    {
+      "nombre": "SLSA v1.2 · BC3.07 · Recomendación",
+      "url": "https://github.com/slsa-framework/slsa/blob/ae7fc76215004e8fae250c877eff8919bf048e3b/spec/build-requirements.md?plain=1#L254-L255",
+      "uso": "L3 · Plataforma. La procedencia debería ser completa."
+    },
+    {
+      "nombre": "NIST SP 800-53A Rev. 5",
+      "url": "https://doi.org/10.6028/NIST.SP.800-53Ar5",
+      "uso": "Métodos y determinaciones de evaluación por objeto."
+    }
+  ],
+  "evidencias": [
+    "procedencia.json",
+    "construccion.json",
+    "perfil.json",
+    "contrato-construccion.json",
+    "sbom.workspace.cdx.json"
+  ],
+  "criterios": [
+    {
+      "estado": "Acreditado",
+      "descripcion": "La declaración cubre las categorías observadas y los campos previstos en el contrato local."
+    },
+    {
+      "estado": "Refutado",
+      "descripcion": "El mensaje omite un campo exigido por referencia o existe una contradicción conocida de cobertura."
+    },
+    {
+      "estado": "Indeterminado",
+      "descripcion": "Si no se dispone de fuente de contraste solo puede informarse presencia. También cuando falta un contraste necesario."
+    },
+    {
+      "estado": "No aplica",
+      "descripcion": "El control completo se exige en el perfil interno indicado."
+    },
+    {
+      "estado": "Error técnico",
+      "descripcion": "Se interrumpió la consulta o evaluación técnica de una referencia necesaria."
+    }
+  ],
+  "verificaciones": [
+    {
+      "id": "CV-B06.2.01",
+      "nombre": "Trabajo y confianza",
+      "metodo": "Examen",
+      "esperado": "El registro corresponde al trabajo y la declaración Build v1 está autenticada.",
+      "remediacion": "Comprueba el expediente, la firma y las precondiciones de confianza.",
+      "disposiciones": [
+        "BC2C.01",
+        "BC3.07"
+      ]
+    },
+    {
+      "id": "CV-B06.2.02",
+      "nombre": "Contrato documentado",
+      "metodo": "Examen",
+      "esperado": "El tipo, identidad, edición y huella del contrato conservado concuerdan con el documento publicado por el servicio.",
+      "remediacion": "Conserva el contrato que corresponde a la emisión.",
+      "disposiciones": [
+        "BC2C.01",
+        "BC3.07"
+      ]
+    },
+    {
+      "id": "CV-B06.2.03",
+      "nombre": "Presencia prevista",
+      "metodo": "Examen",
+      "esperado": "Las condiciones del contrato y las constancias de tiempos y SBOM determinan campos exigibles; esos campos están presentes en el mensaje.",
+      "remediacion": "Incluye las categorías y campos de los que se dispone de referencia.",
+      "disposiciones": [
+        "BC2C.01",
+        "BC3.07"
+      ]
+    },
+    {
+      "id": "CV-B06.2.04",
+      "nombre": "Cobertura por categoría",
+      "metodo": "Prueba",
+      "esperado": "Existen referencias de módulos, tiempos y SBOM y los cotejos de fuente, producto, parámetros, ejecución y recursos están acreditados.",
+      "remediacion": "Completa la captura o resuelve las discrepancias en los controles relacionados.",
+      "disposiciones": [
+        "BC2C.01",
+        "BC3.07"
+      ]
+    }
+  ]
+}

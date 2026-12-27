@@ -10,7 +10,7 @@ Este arranque presupone el entorno del piloto ya instalado, incluido `.env`, las
 
 Marco de verificación previa a la liberación de software para la tesis de EEASA. La aplicación vincula repositorios de GitHub, obtiene las salidas de compilación en un WAR, JAR o ZIP y conserva el veredicto, las versiones del perfil y las huellas de las evidencias.
 
-[Continuidad de la tesis y decisiones del software](docs/continuidad-tesis.md) · [Guía para implementar los siguientes controles](docs/implementacion-controles.md) · [Selección y validación de controles](docs/lote-3-controles.md)
+[Continuidad de la tesis y decisiones del software](docs/continuidad-tesis.md) · [Guía para implementar los siguientes controles](docs/implementacion-controles.md) · [Selección y validación de controles](docs/lote-4-controles.md)
 
 ## Inicio local
 
@@ -29,7 +29,7 @@ docker compose ps
 
 ## Controles del perfil
 
-Las nuevas construcciones de **Servidor propio** autorizadas con clave interna emplean el perfil `/3` con veinte controles. El operador configura repositorios, comandos, referencias y salidas. Actualiza el worker junto con el backend para registrar la fuente, la ejecución, las dependencias observables, el producto y la publicación. Los expedientes históricos `/1` y `/2` conservan sus contratos de diez y quince controles. Las entregas de Actions y las cargas de diagnóstico emplean su contrato de diez controles.
+Las nuevas construcciones de **Servidor propio** autorizadas con clave interna emplean el perfil `/4` con veintisiete controles. El operador configura repositorios, comandos, referencias y salidas. Actualiza el worker junto con el backend para registrar la fuente, ejecución, dependencias observables, producto, publicación, autoridad de emisión y huella del SBOM generado antes del comando. Los expedientes históricos `/1`, `/2` y `/3` conservan sus contratos de diez, quince y veinte controles. Las entregas de Actions y las cargas de diagnóstico emplean su contrato de diez controles.
 
 [Selección, versiones, evidencias y reproducción del segundo lote](docs/lote-2-controles.md)
 
@@ -73,6 +73,20 @@ Los resultados distinguen `ACREDITADO`, `REFUTADO`, `INDETERMINADO`, `NO_APLICA`
 | CV-B11.1 | Conservación de la declaración durante el intervalo observado | Constancia previa de publicación y lectura posterior |
 
 La declaración incorpora los recursos registrados durante la preparación aislada. El alcance de mejor esfuerzo depende de las entradas observables y el registro de cada componente. El índice de publicación se fija al registrar la revisión. Las fichas y evidencias se consultan desde el expediente autorizado. [Selección, especificaciones y reproducción](docs/lote-3-controles.md).
+
+### Contrato, autoría y cobertura de la procedencia
+
+| Control | Afirmación comprobada | Referencia |
+|---|---|---|
+| CV-B18.1 | Contrato suficiente de inicio y entradas | Documento versionado, esquemas y aprobación |
+| CV-B18.2 | Justificación de los valores internos e implícitos | Clasificación, constantes, fuente y plan por componente |
+| CV-B12.2 | Autoridad de generación del Statement | Evento del servicio, canal privado y constancias de plataforma |
+| CV-B13.3 | Transparencia del origen de los campos | Mapa publicado y registro de emisión |
+| CV-B21.2 | Justificación y asociación de productos secundarios | Criterio de conservación y huella del SBOM de origen |
+| CV-B13.2 | Autoría y contraste de los campos presentes | Controles previos y mapa contemporáneo de orígenes |
+| CV-B06.2 | Cobertura de las categorías observables | Contrato y constancias del trabajo |
+
+El tipo de construcción mantiene su URN y tiene un [contrato público local](http://localhost:8080/verificador-artefactos/api/verificaciones/tipos-construccion/constructor-contenedor/v1/1.0.0) con esquemas, instrucciones, ejemplo, origen de campos y propósito de los productos secundarios. El expediente fija la copia exacta del documento como `contrato-construccion.json`. En la nueva serie se conserva también la huella del SBOM calculada por el worker antes del comando y se coteja con los bytes recibidos y el descriptor firmado. El alcance corresponde a las categorías observables del tipo local. [Criterios, límites y validación](docs/lote-4-controles.md).
 
 ### Política y confianza
 

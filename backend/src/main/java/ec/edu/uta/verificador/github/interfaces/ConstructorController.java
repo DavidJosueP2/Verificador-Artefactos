@@ -125,6 +125,8 @@ class ConstructorController {
             @RequestParam(value = "sha256Fuente", required = false) String fuente,
             @RequestParam(value = "sha256Producto", required = false) String producto,
             @RequestParam(value = "sha256Salidas", required = false) String salidas,
+            @RequestParam(value = "sha256SbomWorkspace", required = false) String sha256SbomWorkspace,
+            @RequestParam(value = "momentoSbom", required = false) String momentoSbom,
             @RequestParam(value = "bitacora", required = false) String bitacora) throws IOException {
         autorizar(token);
         if (sbomWorkspace != null && (entrega == null || sbomWorkspace.isEmpty()
@@ -143,6 +145,14 @@ class ConstructorController {
             recibo.sha256Fuente = fuente;
             recibo.sha256Producto = producto;
             recibo.sha256Salidas = salidas;
+            if (sha256SbomWorkspace != null && !digestValido(sha256SbomWorkspace)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Huella del SBOM del worker inválida.");
+            }
+            if (momentoSbom != null && !"antes-del-comando".equals(momentoSbom)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Momento del SBOM inválido.");
+            }
+            recibo.sha256SbomWorkspace = sha256SbomWorkspace;
+            recibo.momentoSbom = momentoSbom;
             if (ejecucion != null) {
                 if (ejecucion.getSize() > 1024 * 1024) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Registro de ejecución demasiado grande.");

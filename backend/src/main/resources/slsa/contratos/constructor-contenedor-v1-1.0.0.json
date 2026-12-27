@@ -1,0 +1,641 @@
+{
+  "version": "1.0.0",
+  "buildType": "urn:eeasa:constructor-contenedor:v1",
+  "builder": "urn:eeasa:constructor-local",
+  "ruta": "/verificaciones/tipos-construccion/constructor-contenedor/v1/1.0.0",
+  "descripcion": "Construcción aislada de uno o varios componentes en Docker. La fuente se recibe por SHA, se preparan las dependencias y se ejecuta el comando autorizado sin red. El ZIP se ensambla y su procedencia se genera y firma en el servicio.",
+  "inicio": {
+    "modalidad": "Servidor propio con clave interna",
+    "operaciones": [
+      "Vincular repositorio administrado y elegir uno o varios componentes, entorno, comando y rutas de salida.",
+      "Aprobar el alcance y las imágenes con la autorización firmada del operador.",
+      "Solicitar compilación manual de rama autorizada o enviar un commit a un PR del mismo repositorio.",
+      "La cola fija UUID, SHA y referencia. El worker reclama, descarga, prepara, ejecuta, empaqueta y devuelve recibo autenticado."
+    ],
+    "entrada": "Repositorio canónico, SHA Git, referencia autorizada, comandos, salidas, aprobación firmada e imágenes inmutables.",
+    "maxComponentes": 12,
+    "redFinal": "none",
+    "canalResultado": "/api/constructor/{id}/resultado",
+    "generador": "servicio-constructor",
+    "mecanismo": "automatico/statement-v1"
+  },
+  "esquemaDeclaracion": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "_type": {
+        "type": "string",
+        "const": "https://in-toto.io/Statement/v1"
+      },
+      "predicateType": {
+        "type": "string",
+        "const": "https://slsa.dev/provenance/v1"
+      },
+      "subject": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "const": "entrega.zip"
+            },
+            "digest": {
+              "type": "object",
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "sha256"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "name",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 1
+      },
+      "predicate": {
+        "type": "object",
+        "properties": {
+          "buildDefinition": {
+            "type": "object",
+            "properties": {
+              "buildType": {
+                "type": "string",
+                "const": "urn:eeasa:constructor-contenedor:v1"
+              },
+              "externalParameters": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "pattern": "^refs/heads/.+$"
+                  },
+                  "command": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "outputs": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "authorizationSha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "image": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "revision",
+                  "ref",
+                  "command",
+                  "outputs",
+                  "authorizationSha256",
+                  "image"
+                ],
+                "additionalProperties": false
+              },
+              "internalParameters": {
+                "type": "object",
+                "properties": {
+                  "ejecutor": {
+                    "type": "string",
+                    "const": "docker/offline-v1"
+                  },
+                  "modulos": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "directorio": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9._/-]*$"
+                        },
+                        "imagen": {
+                          "type": "string",
+                          "pattern": "^sha256:[0-9a-f]{64}$"
+                        },
+                        "red": {
+                          "type": "string",
+                          "const": "none"
+                        },
+                        "sha256Comando": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "sha256Salidas": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "plan": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^[0-9a-f]{64}$"
+                        }
+                      },
+                      "required": [
+                        "directorio",
+                        "imagen",
+                        "red",
+                        "sha256Comando",
+                        "sha256Salidas",
+                        "plan"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 12
+                  }
+                },
+                "required": [
+                  "ejecutor",
+                  "modulos"
+                ],
+                "additionalProperties": false
+              },
+              "resolvedDependencies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "uri": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "digest": {
+                      "type": "object",
+                      "properties": {
+                        "gitCommit": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{40}$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "sha384": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{96}$"
+                        },
+                        "sha512": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{128}$"
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false,
+                      "minProperties": 1,
+                      "maxProperties": 1
+                    }
+                  },
+                  "required": [
+                    "uri",
+                    "digest"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "buildType",
+              "externalParameters",
+              "internalParameters",
+              "resolvedDependencies"
+            ],
+            "additionalProperties": false
+          },
+          "runDetails": {
+            "type": "object",
+            "properties": {
+              "builder": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "const": "urn:eeasa:constructor-local"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "metadata": {
+                "type": "object",
+                "properties": {
+                  "invocationId": {
+                    "type": "string",
+                    "pattern": "^urn:uuid:[0-9a-f-]{36}$"
+                  },
+                  "startedOn": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "finishedOn": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "invocationId"
+                ],
+                "additionalProperties": false
+              },
+              "byproducts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "const": "sbom.workspace.cdx.json"
+                    },
+                    "digest": {
+                      "type": "object",
+                      "properties": {
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        }
+                      },
+                      "required": [
+                        "sha256"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "digest"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 1
+              }
+            },
+            "required": [
+              "builder",
+              "metadata"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "buildDefinition",
+          "runDetails"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "_type",
+      "predicateType",
+      "subject",
+      "predicate"
+    ],
+    "additionalProperties": false
+  },
+  "campos": {
+    "/_type": {
+      "origen": "contrato-servidor",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B07.1"
+      ],
+      "significado": "Tipo del Statement fijado por el servicio.",
+      "condicion": "siempre"
+    },
+    "/predicateType": {
+      "origen": "contrato-servidor",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B08.1"
+      ],
+      "significado": "Tipo de predicado Build v1.",
+      "condicion": "siempre"
+    },
+    "/subject/0/name": {
+      "origen": "contrato-servidor",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B04.2"
+      ],
+      "significado": "Nombre del ZIP ensamblado por el servicio.",
+      "condicion": "siempre"
+    },
+    "/subject/0/digest/sha256": {
+      "origen": "recepcion-producto",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B04.1",
+        "CV-B04.2"
+      ],
+      "significado": "SHA-256 calculado al recibir los bytes del ZIP y cotejado con el recibo del worker.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/buildType": {
+      "origen": "contrato-servidor",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B18.1"
+      ],
+      "significado": "Identidad del contrato de construcción.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/externalParameters/repository": {
+      "origen": "proyecto-autorizado",
+      "autoridad": "usuario-contrastado",
+      "contrastes": [
+        "CV-B17.1",
+        "CV-B17.2",
+        "CV-B14.2"
+      ],
+      "significado": "Repositorio vinculado y autorizado, confirmado por la instalación.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/externalParameters/revision": {
+      "origen": "cola-autorizada",
+      "autoridad": "usuario-contrastado",
+      "contrastes": [
+        "CV-B17.1",
+        "CV-B17.2",
+        "CV-B14.2"
+      ],
+      "significado": "SHA de la solicitud del trabajo y fuente resuelta.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/externalParameters/ref": {
+      "origen": "cola-autorizada",
+      "autoridad": "usuario-contrastado",
+      "contrastes": [
+        "CV-B17.1",
+        "CV-B17.2",
+        "CV-B14.2"
+      ],
+      "significado": "Referencia de rama admitida por el operador.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/externalParameters/command": {
+      "origen": "cola-autorizada",
+      "autoridad": "usuario-contrastado",
+      "contrastes": [
+        "CV-B17.1",
+        "CV-B17.2",
+        "CV-B14.2"
+      ],
+      "significado": "Comando o representación ordenada de componentes que autoriza el operador.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/externalParameters/outputs": {
+      "origen": "cola-autorizada",
+      "autoridad": "usuario-contrastado",
+      "contrastes": [
+        "CV-B17.1",
+        "CV-B17.2",
+        "CV-B14.2"
+      ],
+      "significado": "Raíces de salida que autoriza el operador.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/externalParameters/authorizationSha256": {
+      "origen": "politica-operador",
+      "autoridad": "usuario-contrastado",
+      "contrastes": [
+        "CV-B17.1",
+        "CV-B17.2",
+        "CV-B14.2"
+      ],
+      "significado": "Huella de la aprobación firmada, validada por el servicio.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/externalParameters/image": {
+      "origen": "politica-operador",
+      "autoridad": "usuario-contrastado",
+      "contrastes": [
+        "CV-B17.1",
+        "CV-B17.2",
+        "CV-B14.2"
+      ],
+      "significado": "Identidad de la imagen o conjunto de imágenes aprobadas.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/internalParameters/ejecutor": {
+      "origen": "contrato-servidor",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B18.2"
+      ],
+      "significado": "Mecanismo de ejecución fijado por la plataforma.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/internalParameters/modulos": {
+      "origen": "recibo-worker",
+      "autoridad": "plataforma-contrastada",
+      "contrastes": [
+        "CV-B03.2",
+        "CV-B18.2"
+      ],
+      "significado": "Directorio, imagen, red, huellas de comando, salidas y plan por módulo. Los valores reflejan el plan autorizado y las observaciones del worker.",
+      "condicion": "siempre"
+    },
+    "/predicate/buildDefinition/resolvedDependencies": {
+      "origen": "fuente-y-recibo-worker",
+      "autoridad": "plataforma-contrastada",
+      "contrastes": [
+        "CV-B19.1",
+        "CV-B20.1"
+      ],
+      "significado": "Fuente Git solicitada y recursos observados de preparación. Los manifiestos pueden ser controlados por el proyecto; la plataforma coteja la transferencia y los objetos que prepara.",
+      "condicion": "siempre"
+    },
+    "/predicate/runDetails/builder/id": {
+      "origen": "contrato-servidor",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B07.2",
+        "CV-B15.3"
+      ],
+      "significado": "Identidad del ámbito de confianza del servicio.",
+      "condicion": "siempre"
+    },
+    "/predicate/runDetails/metadata/invocationId": {
+      "origen": "cola-autorizada",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B21.1"
+      ],
+      "significado": "UUID de la ejecución asignado por el servicio.",
+      "condicion": "siempre"
+    },
+    "/predicate/runDetails/metadata/startedOn": {
+      "origen": "cola-autorizada",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B21.1"
+      ],
+      "significado": "Instante de inicio registrado por la cola.",
+      "condicion": "si-hay-inicio"
+    },
+    "/predicate/runDetails/metadata/finishedOn": {
+      "origen": "cola-autorizada",
+      "autoridad": "servicio",
+      "contrastes": [
+        "CV-B21.1"
+      ],
+      "significado": "Instante de recepción registrado por la cola.",
+      "condicion": "si-hay-recepcion"
+    },
+    "/predicate/runDetails/byproducts": {
+      "origen": "sbom-worker",
+      "autoridad": "plataforma-contrastada",
+      "contrastes": [
+        "CV-B21.2"
+      ],
+      "significado": "Descriptor del inventario de manifiestos preparado antes del comando del proyecto y cotejado por huella.",
+      "condicion": "si-hay-sbom"
+    }
+  },
+  "clasificacion": {
+    "externos": {
+      "repository": "Repositorio elegido por el operador.",
+      "revision": "Revisión de fuente solicitada.",
+      "ref": "Rama del trabajo.",
+      "command": "Comando autorizado, incluyendo la representación ordenada de los componentes.",
+      "outputs": "Rutas de salida aprobadas.",
+      "authorizationSha256": "Referencia al documento de autorización.",
+      "image": "Imagen o conjunto de imágenes autorizado."
+    },
+    "internos": {
+      "ejecutor": "Constante del servicio para el comando final aislado.",
+      "modulos": "Representación que calcula el worker a partir del plan autorizado, observaciones de imagen, red, comandos y salidas. El plan de preparación vincula manifiestos y configuración. El plan es nulo únicamente cuando no se detectan gestores."
+    },
+    "constantes": {
+      "ejecutor": "docker/offline-v1",
+      "red": "none"
+    },
+    "configuracionEnFuente": "Los manifiestos, archivos de bloqueo y demás configuración de construcción pertenecen a la fuente Git resuelta. El registro de preparación vincula los manifiestos y la imagen al plan.",
+    "valoresOperativos": "El token, el identificador de reclamo y demás credenciales autentican el canal y no se publican. El UUID del trabajo y el documento de autorización conservan el vínculo de confianza. El mecanismo de aislamiento, límites y almacén de caché son parte de la plataforma; este contrato registra los recursos observados y no presupone invariancia de la caché."
+  },
+  "autoridad": {
+    "emisor": "servicio-constructor",
+    "canal": "resultado-worker-autenticado",
+    "perimetro": "El backend de Consta Origen recibe productos y recibos mediante la API privada del constructor, compara la autorización, obtiene los datos de cola y firma los bytes en el servicio. El worker prepara, ejecuta y aporta observaciones; el proyecto controla sus fuentes y comandos autorizados. La clave de firma se custodia en el servicio. La garantía de resistencia del conjunto requiere evaluación aparte."
+  },
+  "extensiones": {
+    "admitidas": [],
+    "politica": "El emisor interno utiliza los campos del esquema. No se admiten extensiones adicionales en este contrato. El identificador de dependencia por módulo usa el campo estándar name de ResourceDescriptor."
+  },
+  "productosSecundarios": {
+    "sbom.workspace.cdx.json": {
+      "origen": "worker antes del comando",
+      "finalidad": "Inventario de manifiestos y dependencias declaradas de la revisión fuente para contrastar composición e investigar discrepancias posteriores.",
+      "reconstruccion": "Conservar la salida de Syft obtenida antes de compilar evita reconstruir el estado del workspace y la versión de las herramientas.",
+      "algoritmo": "sha256",
+      "momento": "antes-del-comando"
+    }
+  },
+  "ejemplo": {
+    "descripcion": "Ejemplo sintético de una ejecución; las huellas son ilustrativas.",
+    "declaracion": {
+      "_type": "https://in-toto.io/Statement/v1",
+      "predicateType": "https://slsa.dev/provenance/v1",
+      "subject": [
+        {
+          "name": "entrega.zip",
+          "digest": {
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      ],
+      "predicate": {
+        "buildDefinition": {
+          "buildType": "urn:eeasa:constructor-contenedor:v1",
+          "externalParameters": {
+            "repository": "sintetico/proyecto",
+            "revision": "1234567890abcdef1234567890abcdef12345678",
+            "ref": "refs/heads/main",
+            "command": "npm ci --offline && npm run build",
+            "outputs": "dist",
+            "authorizationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "image": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "internalParameters": {
+            "ejecutor": "docker/offline-v1",
+            "modulos": [
+              {
+                "directorio": "",
+                "imagen": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "red": "none",
+                "sha256Comando": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "sha256Salidas": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "plan": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            ]
+          },
+          "resolvedDependencies": [
+            {
+              "uri": "git+https://github.com/sintetico/proyecto",
+              "digest": {
+                "gitCommit": "1234567890abcdef1234567890abcdef12345678"
+              }
+            },
+            {
+              "name": "modulo-1",
+              "uri": "urn:docker:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "digest": {
+                "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            }
+          ]
+        },
+        "runDetails": {
+          "builder": {
+            "id": "urn:eeasa:constructor-local"
+          },
+          "metadata": {
+            "invocationId": "urn:uuid:00000000-0000-4000-8000-000000000001",
+            "startedOn": "2026-01-01T00:00:00Z",
+            "finishedOn": "2026-01-01T00:00:10Z"
+          },
+          "byproducts": [
+            {
+              "name": "sbom.workspace.cdx.json",
+              "digest": {
+                "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

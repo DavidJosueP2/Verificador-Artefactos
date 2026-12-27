@@ -614,6 +614,7 @@ def procesar(servicio, job, args):
         entrega = base / "entrega.zip"
         bitacora = []
         sbom = None
+        sha_sbom = None
         spring_angular = job.get("perfil") == "spring-angular"
         imagen = args.imagen_java if spring_angular else args.imagen
         cache = (args.cache_java or args.cache) if spring_angular else args.cache
@@ -626,6 +627,8 @@ def procesar(servicio, job, args):
                 progreso.etapa("MANIFIESTOS", "Lectura de los manifiestos para el SBOM.")
                 try:
                     sbom = sbom_workspace(espacio, base, args.syft, spring_angular)
+                    if sbom is not None:
+                        sha_sbom = huella_archivo(sbom)
                 except (OSError, AttributeError, ValueError, subprocess.SubprocessError):
                     bitacora.append(evento("Syft no pudo catalogar los manifiestos del repositorio."))
                 progreso.etapa("PREPARACION", "Preparación de dependencias sin scripts npm.")
@@ -663,6 +666,9 @@ def procesar(servicio, job, args):
                     "sha256Producto": huella_archivo(entrega),
                     "sha256Salidas": hashlib.sha256("\n".join(emitidas).encode("utf-8")).hexdigest(),
                 }
+                if sha_sbom is not None:
+                    recibo["sha256SbomWorkspace"] = sha_sbom
+                    recibo["momentoSbom"] = "antes-del-comando"
                 if job.get("autorizacion"):
                     recibo.update(imagen=imagen, autorizacion=job["autorizacion"],
                                   ejecucion=guardar_ejecucion(base, modulos))

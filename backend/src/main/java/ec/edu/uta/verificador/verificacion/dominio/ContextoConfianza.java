@@ -39,9 +39,12 @@ public final class ContextoConfianza {
     }
 
     public ContextoConfianza conPublicacion(RegistroConstruccion registro, String huella) {
+        return conPublicacion(registro, huella, Informe.perfilInternoVigente(springAngular));
+    }
+
+    public ContextoConfianza conPublicacion(RegistroConstruccion registro, String huella, String version) {
         return new ContextoConfianza(identidad, emisor, constructor, tipo, parametros, huellaClave, springAngular,
-            huella, registro.sha256Producto, registro.sha256Procedencia,
-            springAngular ? Informe.SPRING_V3 : Informe.INTERNO_V3);
+            huella, registro.sha256Producto, registro.sha256Procedencia, version);
     }
 
     @JsonCreator
